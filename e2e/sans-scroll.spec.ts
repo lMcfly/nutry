@@ -150,15 +150,28 @@ for (const viewport of VIEWPORTS) {
       await rayons.nth(1).click();
       await expectFits(page, 'Courses, 2e rayon');
 
-      // Moi : Nutry, série et progrès en cartes, réglages dans le ⚙.
+      // Moi : Chez Nutry, la pièce et ses objets de progrès, réglages dans le ⚙ (ADR 0016).
       await page.getByRole('link', { name: 'Moi' }).click();
-      await expect(page.getByRole('heading', { name: 'Moi', level: 1 })).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Chez Nutry', level: 1 })).toBeVisible();
       await expect(page.getByRole('img', { name: /^Nutry, la petite boule/ })).toBeVisible();
-      await expect(page.getByRole('button', { name: 'Noter ma mesure' })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Ma mesure de la semaine' })).toBeVisible();
       await expect(page.getByRole('note')).toContainText('ne remplace pas');
       const moi = await expectFits(page, 'Moi');
       if (viewport.size?.height === 640) {
         expect(moi.spare, `réserve sous Moi : ${JSON.stringify(moi)}`).toBeGreaterThanOrEqual(10);
+      }
+      for (const action of ['Boutique', /^Missions/, 'Succès', 'Personnaliser Nutry']) {
+        await expectReachable(page.getByRole('button', { name: action }));
+      }
+      for (const [action, dialog] of [
+        ['Boutique', 'Boutique'],
+        [/^Missions/, 'Missions'],
+        ['Succès', 'Succès'],
+      ] as const) {
+        await page.getByRole('button', { name: action }).click();
+        await expect(page.getByRole('dialog', { name: dialog })).toBeVisible();
+        await expectFits(page, `Chez Nutry, ${dialog}`);
+        await page.keyboard.press('Escape');
       }
 
       // Crédits photos : la longue liste défile dans sa carte, jamais la page.
@@ -360,11 +373,11 @@ test.describe('Texte zoomé, clavier ouvert, explication dépliée', () => {
     await expectReachable(page.getByRole('button', { name: 'J’ai aimé' }));
 
     await page.getByRole('link', { name: 'Moi' }).click();
-    await expect(page.getByRole('heading', { name: 'Moi', level: 1 })).toBeVisible();
-    for (const name of [/équilibre/i, /Favoris/, /Historique/]) {
+    await expect(page.getByRole('heading', { name: 'Chez Nutry', level: 1 })).toBeVisible();
+    for (const name of [/équilibre/i, /favorites/, 'Ma série', 'Boutique', /^Missions/]) {
       await expectReachable(page.getByRole('button', { name }));
     }
-    await expectReachable(page.getByRole('button', { name: 'Noter ma mesure' }));
+    await expectReachable(page.getByRole('button', { name: 'Ma mesure de la semaine' }));
   });
 
   test('clavier ouvert (360 × 340) : Courses, Moi et les réglages gardent champ et validation à portée', async ({
@@ -383,7 +396,7 @@ test.describe('Texte zoomé, clavier ouvert, explication dépliée', () => {
     await page.keyboard.press('Escape');
 
     await page.getByRole('link', { name: 'Moi' }).click();
-    await page.getByRole('button', { name: 'Noter ma mesure' }).click();
+    await page.getByRole('button', { name: 'Ma mesure de la semaine' }).click();
     const measure = page.getByRole('dialog').last();
     await measure.getByLabel('Tour de taille').fill('80');
     await expectReachable(measure.getByLabel('Tour de taille'));

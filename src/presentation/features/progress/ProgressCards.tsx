@@ -26,15 +26,6 @@ import { useAsync } from '../../hooks/useAsync';
 import { formatDateFull, formatDayShort, formatDecimal, plural } from '../../i18n/labels';
 import styles from './ProgressCards.module.css';
 
-interface ProgressData {
-  readonly progress: ProgressView;
-  readonly history: PlanHistory;
-  readonly favorites: readonly Recipe[];
-  readonly balance: readonly BalanceGauge[];
-}
-
-type SheetId = 'mesure' | 'favoris' | 'historique' | 'equilibre';
-
 /** Rangées de pastilles « 3 sur 4 » : le chiffre exact se lit dans l'étiquette, pas à l'écran. */
 function Dots({ count, target }: { readonly count: number; readonly target: number }) {
   const total = Math.max(1, Math.min(target, 7));
@@ -48,14 +39,19 @@ function Dots({ count, target }: { readonly count: number; readonly target: numb
   );
 }
 
-/**
- * Les progrès de l'onglet « Moi », en cartes visuelles : équilibre de la semaine (pastilles
- * par famille), favoris, menus passés, mesures. Aucun pourcentage. Les détails s'ouvrent
- * dans des feuilles.
- */
-export function ProgressCards() {
-  const { getProgressSummary, getPlanHistory, getFavorites, getWeekBalance, setWeightTracking } =
-    useDependencies();
+export interface ProgressData {
+  readonly progress: ProgressView;
+  readonly history: PlanHistory;
+  readonly favorites: readonly Recipe[];
+  readonly balance: readonly BalanceGauge[];
+}
+
+export type ProgressSheetId = 'mesure' | 'favoris' | 'historique' | 'equilibre';
+
+/** Données des progrès (équilibre, favoris, menus passés, mesures), rechargeables. */
+// eslint-disable-next-line react-refresh/only-export-components -- hook couplé aux feuilles
+export function useProgressData() {
+  const { getProgressSummary, getPlanHistory, getFavorites, getWeekBalance } = useDependencies();
   const load = useCallback(async (): Promise<ProgressData> => {
     const [progress, history, favorites, balance] = await Promise.all([
       getProgressSummary(),
@@ -65,9 +61,79 @@ export function ProgressCards() {
     ]);
     return { progress, history, favorites, balance };
   }, [getProgressSummary, getPlanHistory, getFavorites, getWeekBalance]);
-  const { state, reload } = useAsync(load);
+  return useAsync(load);
+}
+
+interface ProgressSheetsProps {
+  readonly data: ProgressData;
+  readonly sheet: ProgressSheetId | undefined;
+  readonly onOpen: (sheet: ProgressSheetId | undefined) => void;
+  readonly onChange: () => void;
+}
+
+/** Les feuilles de détail des progrès (aussi ouvertes depuis les objets de Chez Nutry). */
+export function ProgressSheets({ data, sheet, onOpen, onChange }: ProgressSheetsProps) {
+  const close = () => {
+    onOpen(undefined);
+  };
+  return (
+    <>
+      <Sheet
+        open={sheet === 'equilibre'}
+        title="L’équilibre de ta semaine"
+        description="De la variété, sans rien compter."
+        onClose={close}
+      >
+        <div className={styles.gauges}>
+          {data.balance.map((g) => (
+            <Gauge
+              key={g.key}
+              label={g.label}
+              count={g.count}
+              target={g.target}
+              tone={BALANCE_TONES[g.key]}
+            />
+          ))}
+        </div>
+      </Sheet>
+      <Sheet open={sheet === 'mesure'} title="Ma mesure de la semaine" onClose={close}>
+        <MeasureForm progress={data.progress} onChange={onChange} onDone={close} />
+      </Sheet>
+      <Sheet
+        open={sheet === 'favoris'}
+        title="Mes recettes favorites"
+        onClose={close}
+        footer={
+          <Button
+            variant="secondary"
+            block
+            onClick={() => {
+              onOpen('historique');
+            }}
+          >
+            Mes menus passés
+          </Button>
+        }
+      >
+        <FavoritesList favorites={data.favorites} />
+      </Sheet>
+      <Sheet open={sheet === 'historique'} title="Mes menus passés" onClose={close}>
+        <HistoryList history={data.history} />
+      </Sheet>
+    </>
+  );
+}
+
+/**
+ * Les progrès de l'onglet « Moi » (page sobre, sans gamification), en cartes visuelles :
+ * équilibre de la semaine (pastilles par famille), favoris, menus passés, mesures. Aucun
+ * pourcentage. Les détails s'ouvrent dans des feuilles.
+ */
+export function ProgressCards() {
+  const { setWeightTracking } = useDependencies();
+  const { state, reload } = useProgressData();
   const data = state.status === 'ready' ? state.data : undefined;
-  const [sheet, setSheet] = useState<SheetId | undefined>();
+  const [sheet, setSheet] = useState<ProgressSheetId | undefined>();
 
   const progress = data?.progress;
   const tracking = progress?.weightTracking;
@@ -199,60 +265,7 @@ export function ProgressCards() {
             </section>
           </div>
 
-          <Sheet
-            open={sheet === 'equilibre'}
-            title="L’équilibre de ta semaine"
-            description="De la variété, sans rien compter."
-            onClose={() => {
-              setSheet(undefined);
-            }}
-          >
-            <div className={styles.gauges}>
-              {data.balance.map((g) => (
-                <Gauge
-                  key={g.key}
-                  label={g.label}
-                  count={g.count}
-                  target={g.target}
-                  tone={BALANCE_TONES[g.key]}
-                />
-              ))}
-            </div>
-          </Sheet>
-
-          <Sheet
-            open={sheet === 'mesure'}
-            title="Ma mesure de la semaine"
-            onClose={() => {
-              setSheet(undefined);
-            }}
-          >
-            <MeasureForm
-              progress={progress}
-              onChange={reload}
-              onDone={() => {
-                setSheet(undefined);
-              }}
-            />
-          </Sheet>
-          <Sheet
-            open={sheet === 'favoris'}
-            title="Mes recettes favorites"
-            onClose={() => {
-              setSheet(undefined);
-            }}
-          >
-            <FavoritesList favorites={data.favorites} />
-          </Sheet>
-          <Sheet
-            open={sheet === 'historique'}
-            title="Mes menus passés"
-            onClose={() => {
-              setSheet(undefined);
-            }}
-          >
-            <HistoryList history={data.history} />
-          </Sheet>
+          <ProgressSheets data={data} sheet={sheet} onOpen={setSheet} onChange={reload} />
         </>
       )}
     </>

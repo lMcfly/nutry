@@ -5,6 +5,8 @@ import type { AppPorts } from './context';
 import { createCompanionUseCases } from './companion';
 import type { CompanionUseCases } from './companion';
 import { createDataUseCases } from './data';
+import { createHomeUseCases } from './home';
+import type { HomeUseCases } from './home';
 import type { DataUseCases } from './data';
 import { createFridgeUseCases } from './fridge';
 import type { FridgeUseCases } from './fridge';
@@ -37,6 +39,7 @@ export type UseCases = ProfileUseCases &
   DataUseCases &
   CatalogUseCases &
   CompanionUseCases &
+  HomeUseCases &
   TrainingUseCases;
 
 /**
@@ -58,6 +61,7 @@ export function createUseCases(appPorts: AppPorts): UseCases {
     ...createDataUseCases(ports, serial),
     ...createCatalogUseCases(ports),
     ...createCompanionUseCases(ports, serial),
+    ...createHomeUseCases(ports, serial),
     ...createTrainingUseCases(ports, serial),
   };
 }
@@ -81,6 +85,16 @@ export {
 export type { PhotoCreditView, PhotoImage } from './catalog';
 export { PHOTO_CREDITS_TEXTS } from './catalog';
 export type { CompanionView, CustomizeResult } from './companion';
+export type {
+  AchievementView,
+  HomeActionResult,
+  HomeFixtures,
+  HomeNewsView,
+  HomeView,
+  MissionView,
+  RoomView,
+  ShopEntry,
+} from './home';
 export type { FridgeResult } from './fridge';
 export type {
   MealAlternative,

@@ -96,4 +96,24 @@ export const DB_VERSIONS: readonly DbVersion[] = [
       painReports: 'id, date, exerciseId',
     },
   },
+  {
+    // Chez Nutry (ADR 0016) : table singleton `home` (graines, missions, objets, succès). Table
+    // nouvelle : pas de transformation (sans ligne = état initial).
+    version: 5,
+    stores: {
+      profile: 'id',
+      plans: 'weekStart',
+      ratings: 'id, ratedAt',
+      progress: 'date',
+      quiz: 'id',
+      shopping: 'weekStart',
+      settings: 'id',
+      companion: 'id',
+      trainingProfile: 'id',
+      trainingPlans: 'weekStart',
+      sessionLogs: 'id, weekStart, date',
+      painReports: 'id, date, exerciseId',
+      home: 'id',
+    },
+  },
 ];

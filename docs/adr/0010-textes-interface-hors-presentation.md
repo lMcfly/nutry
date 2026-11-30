@@ -36,6 +36,7 @@ testées, jamais construites dans un composant :
 | `application/usecases/catalog.ts`                                    | `PHOTO_CREDITS_TEXTS` (écran Crédits photos, attributions Unsplash, mention CC BY-SA)                                                                                                 |
 | `domain/training/safety.constants.ts`, `notices.ts`, `onboarding.ts` | `TRAINING_SAFETY_MESSAGES`, `TRAINING_DISCLAIMER`, `TRAINING_NOTICES`, questions et réponses de l'onboarding Sport (`TRAINING_QUESTIONS`, `TRAINING_ANSWERS`), messages de validation |
 | `application/usecases/training.ts`                                   | `TRAINING_FAILURE_MESSAGES`, `TRAINING_MESSAGES` (séance introuvable, série refusée, rien de coché, pas de remplaçant), `EXERCISE_CREDITS_TEXTS` (écran Crédits exercices)            |
+| `domain/home/home.constants.ts`, `home.catalog.ts`                   | `HOME_TEXTS` (phrases de Nutry, refus doux), titres des missions et des succès, répliques des objets de Chez Nutry (ADR 0016)                                                         |
 
 Les **libellés des identifiants** (niveaux, régimes, allergènes, thèmes, et pour le Sport : muscles,
 matériel, ressentis, conseils de progression…) restent dans

@@ -71,18 +71,33 @@ export function companionMessage(state: CompanionState, today: IsoDate): string 
 }
 
 /**
- * Un élément est débloqué par le RECORD de série ou par le nombre cumulé de séances terminées
- * (`sessions`, dérivé des journaux du Sport) : rien ne se reperd.
+ * Un élément est débloqué par le RECORD de série, par le nombre cumulé de séances terminées
+ * (`sessions`, dérivé des journaux du Sport) ou par un achat en boutique (`owned`, tenues de
+ * Chez Nutry) : rien ne se reperd.
  */
-export function isUnlocked(item: CompanionItem, state: CompanionState, sessions = 0): boolean {
-  return item.unlockAt.kind === 'serie'
-    ? item.unlockAt.days <= state.best
-    : item.unlockAt.count <= sessions;
+export function isUnlocked(
+  item: CompanionItem,
+  state: CompanionState,
+  sessions = 0,
+  owned: readonly string[] = [],
+): boolean {
+  switch (item.unlockAt.kind) {
+    case 'serie':
+      return item.unlockAt.days <= state.best;
+    case 'seances':
+      return item.unlockAt.count <= sessions;
+    case 'boutique':
+      return owned.includes(item.id);
+  }
 }
 
-/** Éléments débloqués (série et séances). */
-export function unlockedItems(state: CompanionState, sessions = 0): readonly CompanionItem[] {
-  return COMPANION_CATALOG.filter((item) => isUnlocked(item, state, sessions));
+/** Éléments débloqués (série, séances et tenues achetées). */
+export function unlockedItems(
+  state: CompanionState,
+  sessions = 0,
+  owned: readonly string[] = [],
+): readonly CompanionItem[] {
+  return COMPANION_CATALOG.filter((item) => isUnlocked(item, state, sessions, owned));
 }
 
 /**
@@ -124,10 +139,15 @@ function findItem(kind: CompanionItem['kind'], id: string): CompanionItem | unde
 
 /**
  * Applique une apparence. Refuse (sans rien changer) un élément inconnu, un accessoire
- * rangé dans le mauvais emplacement ou un élément non débloqué (record de série, ou séances
- * terminées pour les accessoires sportifs).
+ * rangé dans le mauvais emplacement ou un élément non débloqué (record de série, séances
+ * terminées pour les accessoires sportifs, achat pour les tenues de la boutique).
  */
-export function equip(state: CompanionState, look: CompanionLook, sessions = 0): EquipResult {
+export function equip(
+  state: CompanionState,
+  look: CompanionLook,
+  sessions = 0,
+  owned: readonly string[] = [],
+): EquipResult {
   const chosen: { kind: CompanionItem['kind']; id: string }[] = [
     { kind: 'color', id: look.color },
     { kind: 'eyes', id: look.eyes },
@@ -144,7 +164,7 @@ export function equip(state: CompanionState, look: CompanionLook, sessions = 0):
   for (const { kind, id } of chosen) {
     const item = findItem(kind, id);
     if (!item) return { ok: false, reason: 'unknown', id };
-    if (!isUnlocked(item, state, sessions)) return { ok: false, reason: 'locked', item };
+    if (!isUnlocked(item, state, sessions, owned)) return { ok: false, reason: 'locked', item };
   }
   return { ok: true, state: { ...state, look: normalizeLook(look) } };
 }

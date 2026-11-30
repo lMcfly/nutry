@@ -30,10 +30,12 @@ export const HEAD_ACCESSORY_IDS = [
   'couronne-de-fruits',
   'bandeau',
   'casquette',
+  'chapeau-de-paille',
+  'couronne-de-fleurs',
 ] as const;
-export const FACE_ACCESSORY_IDS = ['lunettes-rondes'] as const;
-export const NECK_ACCESSORY_IDS = ['echarpe', 'serviette', 'medaille'] as const;
-export const BODY_ACCESSORY_IDS = ['tablier'] as const;
+export const FACE_ACCESSORY_IDS = ['lunettes-rondes', 'lunettes-de-soleil'] as const;
+export const NECK_ACCESSORY_IDS = ['echarpe', 'serviette', 'medaille', 'noeud-papillon'] as const;
+export const BODY_ACCESSORY_IDS = ['tablier', 'pull-tricot'] as const;
 
 export const ACCESSORY_IDS = [
   ...HEAD_ACCESSORY_IDS,
@@ -63,12 +65,14 @@ export const COMPANION_MOODS = ['joyeux', 'content', 'sieste'] as const;
 export type CompanionMood = (typeof COMPANION_MOODS)[number];
 
 /**
- * Ce qui débloque un élément : le record de série (jours ; 0 = d'emblée) ou le nombre cumulé de
- * séances de Sport terminées (ADR 0015, phase 5). Dans les deux cas, rien ne se reperd.
+ * Ce qui débloque un élément : le record de série (jours ; 0 = d'emblée), le nombre cumulé de
+ * séances de Sport terminées (ADR 0015, phase 5) ou un achat dans la boutique de Chez Nutry
+ * (tenues, ADR 0016). Dans tous les cas, rien ne se reperd.
  */
 export type Unlock =
   | { readonly kind: 'serie'; readonly days: number }
-  | { readonly kind: 'seances'; readonly count: number };
+  | { readonly kind: 'seances'; readonly count: number }
+  | { readonly kind: 'boutique' };
 
 /** Élément du catalogue, avec son déblocage. */
 interface ItemBase {

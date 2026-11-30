@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { INITIAL_COMPANION_STATE } from '@domain/companion';
+import { INITIAL_HOME_STATE } from '@domain/home';
 import { makeProfile } from '@domain/testing/fixtures';
 import type { ProgressEntry } from '@domain/progress';
 import { startOfWeek } from '@domain/shared';
 import { NutryDatabase } from './NutryDatabase';
 import {
   DexieCompanionRepository,
+  DexieHomeRepository,
   DexieProfileRepository,
   DexieProgressRepository,
   DexieQuizStateRepository,
@@ -20,6 +22,7 @@ const LATEST = DB_VERSIONS.at(-1);
 const V1 = DB_VERSIONS.slice(0, 1);
 const V2 = DB_VERSIONS.slice(0, 2);
 const V3 = DB_VERSIONS.slice(0, 3);
+const V4 = DB_VERSIONS.slice(0, 4);
 
 /**
  * Une future version imaginaire : nouvel index sur `progress` et donnée dérivée
@@ -40,8 +43,8 @@ const FUTURE: DbVersion = {
 };
 
 describe('migrations du schéma IndexedDB', () => {
-  it('la version 4 est la version courante', () => {
-    expect(DB_VERSIONS.map((v) => v.version)).toEqual([1, 2, 3, 4]);
+  it('la version 5 est la version courante', () => {
+    expect(DB_VERSIONS.map((v) => v.version)).toEqual([1, 2, 3, 4, 5]);
     const versions = DB_VERSIONS.map((v) => v.version);
     expect(versions).toEqual([...versions].sort((a, b) => a - b));
   });
@@ -230,7 +233,7 @@ describe('migrations du schéma IndexedDB', () => {
     for (const name of SPORT_TABLES) expect(v3.tables.map((t) => t.name)).not.toContain(name);
     v3.close();
 
-    const v4 = new NutryDatabase({ ...idb, name: 'sport' });
+    const v4 = new NutryDatabase({ ...idb, name: 'sport', versions: V4 });
     await v4.open();
     expect(v4.verno).toBe(4);
     for (const name of SPORT_TABLES) expect(v4.tables.map((t) => t.name)).toContain(name);
@@ -241,14 +244,9 @@ describe('migrations du schéma IndexedDB', () => {
       { date: '2026-11-25', weightKg: 62 },
     ]);
     // … et le Sport n'est pas activé : aucune ligne, aucun profil sportif.
-    const exported = await new DexieUserDataStore(v4).exportAll();
-    expect(exported).toMatchObject({
-      schemaVersion: 4,
-      trainingPlans: [],
-      sessionLogs: [],
-      painReports: [],
-    });
-    expect(exported.training).toBeUndefined();
+    for (const table of [v4.trainingProfile, v4.trainingPlans, v4.sessionLogs, v4.painReports]) {
+      await expect(table.count()).resolves.toBe(0);
+    }
     // Les index prévus servent : semaine et date des journaux, date et exercice des douleurs.
     const sessionLogs = new DexieSessionLogRepository(v4);
     await sessionLogs.save({
@@ -269,17 +267,52 @@ describe('migrations du schéma IndexedDB', () => {
     v4.close();
   });
 
-  it('v1 → v4 directement : les quatre versions s’enchaînent', async () => {
+  it('v4 → v5 : la table de Chez Nutry apparaît vide (état initial), le reste est conservé', async () => {
+    const idb = fakeIndexedDb();
+    const v4 = new NutryDatabase({ ...idb, name: 'maison', versions: V4 });
+    await new DexieProfileRepository(v4).save(makeProfile({ age: 35 }));
+    const companion = {
+      ...INITIAL_COMPANION_STATE,
+      lastActiveDay: '2026-11-29',
+      streak: 3,
+      best: 3,
+    };
+    await new DexieCompanionRepository(v4).save(companion);
+    expect(v4.tables.map((t) => t.name)).not.toContain('home');
+    v4.close();
+
+    const v5 = new NutryDatabase({ ...idb, name: 'maison' });
+    await v5.open();
+    expect(v5.verno).toBe(5);
+    expect(v5.tables.map((t) => t.name)).toContain('home');
+    expect((await new DexieProfileRepository(v5).get())?.age).toBe(35);
+    await expect(new DexieCompanionRepository(v5).get()).resolves.toEqual(companion);
+    const home = new DexieHomeRepository(v5);
+    await expect(home.get()).resolves.toEqual(INITIAL_HOME_STATE);
+    await home.save({ ...INITIAL_HOME_STATE, seeds: 7, lifetimeSeeds: 7 });
+    const exported = await new DexieUserDataStore(v5).exportAll();
+    expect(exported.schemaVersion).toBe(5);
+    expect(exported.home.seeds).toBe(7);
+    v5.close();
+  });
+
+  it('v1 → v5 directement : les cinq versions s’enchaînent', async () => {
     const idb = fakeIndexedDb();
     const v1 = new NutryDatabase({ ...idb, name: 'tout', versions: V1 });
     await new DexieProfileRepository(v1).save(makeProfile({ age: 30 }));
     v1.close();
     const v4 = new NutryDatabase({ ...idb, name: 'tout' });
     await v4.open();
-    expect(v4.verno).toBe(4);
+    expect(v4.verno).toBe(5);
     expect((await new DexieProfileRepository(v4).get())?.age).toBe(30);
     expect(v4.userTables.map((t) => t.name)).toEqual(
-      expect.arrayContaining(['trainingProfile', 'trainingPlans', 'sessionLogs', 'painReports']),
+      expect.arrayContaining([
+        'trainingProfile',
+        'trainingPlans',
+        'sessionLogs',
+        'painReports',
+        'home',
+      ]),
     );
     v4.close();
   });

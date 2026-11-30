@@ -1,5 +1,6 @@
 import type {
   CompanionRepository,
+  HomeRepository,
   PainReportRepository,
   PlanRepository,
   ProfileRepository,
@@ -14,6 +15,8 @@ import type {
 } from '@application/ports';
 import { INITIAL_COMPANION_STATE } from '@domain/companion';
 import type { CompanionState } from '@domain/companion';
+import { INITIAL_HOME_STATE } from '@domain/home';
+import type { HomeState } from '@domain/home';
 import type { Profile } from '@domain/profile';
 import type { ProgressEntry } from '@domain/progress';
 import { INITIAL_QUIZ_STATE } from '@domain/quiz';
@@ -97,6 +100,16 @@ export class DexieCompanionRepository implements CompanionRepository {
   }
   async save(state: CompanionState): Promise<void> {
     await this.db.companion.put({ id: SINGLETON_KEY, state });
+  }
+}
+
+export class DexieHomeRepository implements HomeRepository {
+  constructor(private readonly db: NutryDatabase) {}
+  async get(): Promise<HomeState> {
+    return (await this.db.home.get(SINGLETON_KEY))?.state ?? INITIAL_HOME_STATE;
+  }
+  async save(state: HomeState): Promise<void> {
+    await this.db.home.put({ id: SINGLETON_KEY, state });
   }
 }
 
@@ -185,6 +198,7 @@ export class DexieUserDataStore implements UserDataStore {
         trainingPlans,
         sessionLogs,
         painReports,
+        home,
       ] = await Promise.all([
         db.profile.get(SINGLETON_KEY),
         db.plans.toArray(),
@@ -198,6 +212,7 @@ export class DexieUserDataStore implements UserDataStore {
         db.trainingPlans.toArray(),
         db.sessionLogs.toArray(),
         db.painReports.toArray(),
+        db.home.get(SINGLETON_KEY),
       ]);
       return {
         schemaVersion: SNAPSHOT_SCHEMA_VERSION,
@@ -213,6 +228,7 @@ export class DexieUserDataStore implements UserDataStore {
         trainingPlans,
         sessionLogs,
         painReports,
+        home: home?.state ?? INITIAL_HOME_STATE,
       };
     });
   }
@@ -236,6 +252,7 @@ export class DexieUserDataStore implements UserDataStore {
         db.trainingPlans.bulkPut([...snapshot.trainingPlans]),
         db.sessionLogs.bulkPut([...snapshot.sessionLogs]),
         db.painReports.bulkPut([...snapshot.painReports]),
+        db.home.put({ id: SINGLETON_KEY, state: snapshot.home }),
       ]);
     });
   }

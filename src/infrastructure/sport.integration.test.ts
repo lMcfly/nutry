@@ -26,6 +26,7 @@ import { InMemoryRecipeRepository } from '@application/testing';
 import type { NutryDatabase } from './db/NutryDatabase';
 import {
   DexieCompanionRepository,
+  DexieHomeRepository,
   DexiePlanRepository,
   DexieProfileRepository,
   DexieProgressRepository,
@@ -61,6 +62,7 @@ function env() {
     quizBank: new InMemoryQuizRepository([]),
     quizState: new DexieQuizStateRepository(db),
     companion: new DexieCompanionRepository(db),
+    home: new DexieHomeRepository(db),
     shopping: new DexieShoppingRepository(db),
     settings: new DexieSettingsRepository(db),
     recipes: new InMemoryRecipeRepository(FIXTURE_RECIPES),
@@ -246,7 +248,7 @@ describe('sauvegarde du Sport avec Dexie et Zod', { timeout: 60_000 }, () => {
     expect(before.painReports).toHaveLength(1);
     expect(await e.uc.exportData()).toMatchObject({ status: 'exported' });
     const content = e.fileSaver.files[0]?.content ?? '';
-    expect(JSON.parse(content)).toMatchObject({ schemaVersion: 4 });
+    expect(JSON.parse(content)).toMatchObject({ schemaVersion: 5 });
 
     expect(await e.uc.wipeAllData()).toEqual({ status: 'wiped' });
     for (const table of [

@@ -122,7 +122,7 @@ export function createQuizUseCases(ports: ResolvedPorts, serial: SerialRunner): 
         const result = answerQuestion(question, state, answerIndex, sessionId);
         if (result.state !== state) {
           await ports.quizState.save(result.state);
-          await recordCompanionActivity(ports);
+          await recordCompanionActivity(ports, { kind: 'quiz', correct: result.correct });
         }
         return toAnswerView(
           question,

@@ -26,7 +26,7 @@ import { Nutry } from './Nutry';
 import styles from './CustomizeSheet.module.css';
 import { LockIcon } from '../../components/icons';
 
-type CustomizeTab = 'couleur' | 'yeux' | 'accessoires' | 'sport';
+type CustomizeTab = 'couleur' | 'yeux' | 'accessoires' | 'sport' | 'tenues';
 
 const HINT = 'Touche une bulle pour l’essayer sur Nutry.';
 
@@ -35,6 +35,7 @@ const TAB_TITLES = {
   yeux: 'Yeux',
   accessoires: 'Accessoires',
   sport: 'Accessoires de sport',
+  tenues: 'Tenues de la boutique',
 } as const;
 
 const TABS = [
@@ -42,11 +43,14 @@ const TABS = [
   { id: 'yeux', label: 'Yeux' },
   { id: 'accessoires', label: 'Accessoires' },
   { id: 'sport', label: 'Sport' },
+  { id: 'tenues', label: 'Tenues' },
 ] as const;
 
 /** Accessoires de série (le reste du catalogue) et accessoires de sport (séances cumulées). */
 const SERIE_ACCESSORIES = COMPANION_ACCESSORIES.filter((a) => a.unlockAt.kind === 'serie');
 const SPORT_ACCESSORIES = COMPANION_ACCESSORIES.filter((a) => a.unlockAt.kind === 'seances');
+/** Tenues achetées dans la boutique de Chez Nutry (ADR 0016). */
+const SHOP_OUTFITS = COMPANION_ACCESSORIES.filter((a) => a.unlockAt.kind === 'boutique');
 
 interface CustomizeSheetProps {
   readonly open: boolean;
@@ -141,7 +145,9 @@ export function CustomizeSheet({ open, companion, onClose, onSaved }: CustomizeS
         ? COMPANION_EYES
         : tab === 'sport'
           ? SPORT_ACCESSORIES
-          : SERIE_ACCESSORIES;
+          : tab === 'tenues'
+            ? SHOP_OUTFITS
+            : SERIE_ACCESSORIES;
 
   const isSelected = (item: CompanionItem): boolean => {
     if (item.kind === 'color') return look.color === item.id;
@@ -233,7 +239,7 @@ export function CustomizeSheet({ open, companion, onClose, onSaved }: CustomizeS
           <p className={styles.caption} aria-live="polite">
             {caption}
           </p>
-          {(tab === 'accessoires' || tab === 'sport') && (
+          {(tab === 'accessoires' || tab === 'sport' || tab === 'tenues') && (
             <Button
               variant="ghost"
               small

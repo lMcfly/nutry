@@ -11,6 +11,7 @@ import type {
 
 const serie = (days: number): Unlock => ({ kind: 'serie', days });
 const seances = (count: number): Unlock => ({ kind: 'seances', count });
+const boutique: Unlock = { kind: 'boutique' };
 
 /**
  * Catalogue des options de Nutry. `unlockAt` : record de série (en jours ; 0 = disponible
@@ -126,6 +127,47 @@ export const COMPANION_ACCESSORIES: readonly Accessory[] = [
     label: 'Médaille',
     emoji: '🏅',
     unlockAt: seances(20),
+  },
+  // Tenues de la boutique de Chez Nutry (ADR 0016) : portées une fois achetées.
+  {
+    kind: 'accessory',
+    id: 'chapeau-de-paille',
+    slot: 'tete',
+    label: 'Chapeau de paille',
+    emoji: '👒',
+    unlockAt: boutique,
+  },
+  {
+    kind: 'accessory',
+    id: 'couronne-de-fleurs',
+    slot: 'tete',
+    label: 'Couronne de fleurs',
+    emoji: '🌸',
+    unlockAt: boutique,
+  },
+  {
+    kind: 'accessory',
+    id: 'lunettes-de-soleil',
+    slot: 'visage',
+    label: 'Lunettes de soleil',
+    emoji: '🕶️',
+    unlockAt: boutique,
+  },
+  {
+    kind: 'accessory',
+    id: 'noeud-papillon',
+    slot: 'cou',
+    label: 'Nœud papillon',
+    emoji: '🎀',
+    unlockAt: boutique,
+  },
+  {
+    kind: 'accessory',
+    id: 'pull-tricot',
+    slot: 'corps',
+    label: 'Pull tricoté',
+    emoji: '🧶',
+    unlockAt: boutique,
   },
 ];
 

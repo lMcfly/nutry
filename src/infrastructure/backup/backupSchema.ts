@@ -20,6 +20,24 @@ import {
   equip,
 } from '@domain/companion';
 import type { CompanionState } from '@domain/companion';
+import {
+  ACHIEVEMENT_IDS,
+  DAILY_MISSION_IDS,
+  GESTURE_KINDS,
+  HOME_ITEM_IDS,
+  HOME_MAX_VALUE,
+  INITIAL_HOME_STATE,
+  OUTFIT_IDS,
+  ROOM_IDS,
+  SEED_SOURCES,
+  SHOP_ITEMS,
+  SLOT_IDS,
+  WEEKLY_MISSION_IDS,
+  levelOf,
+  ownedOutfitIds,
+  placementIssue,
+} from '@domain/home';
+import type { HomeState, RoomId, SlotId } from '@domain/home';
 import { RATING_REASONS } from '@domain/preferences';
 import { ACTIVITY_LEVELS, GOALS, SEXES } from '@domain/profile';
 import type { Profile } from '@domain/profile';
@@ -303,6 +321,55 @@ const settingsSchema = z.object({
   lastBackupReminderOn: isoDate.optional(),
   persistenceGranted: z.boolean().optional(),
   activitySuggestionDismissedOn: isoDate.optional(),
+  gamification: z.boolean().optional(),
+});
+
+// ---------------------------------------------------------------------------- Chez Nutry
+
+const homeValue = z.number().int().nonnegative().max(HOME_MAX_VALUE);
+const countsOf = <const T extends readonly [string, ...string[]]>(keys: T) =>
+  z.partialRecord(z.enum(keys), homeValue);
+const SHOP_ITEM_IDS = [...HOME_ITEM_IDS, ...OUTFIT_IDS] as const;
+const roomLayoutSchema = z.partialRecord(z.enum(SLOT_IDS), z.enum(HOME_ITEM_IDS));
+
+const homeSchema = z.object({
+  seeds: homeValue,
+  lifetimeSeeds: homeValue,
+  xp: homeValue,
+  totals: z.object({
+    gestures: homeValue,
+    quizCorrect: homeValue,
+    missions: homeValue,
+    recipesTried: homeValue,
+  }),
+  day: z
+    .object({
+      day: isoDate,
+      missions: list(z.enum(DAILY_MISSION_IDS), 3),
+      done: list(z.enum(DAILY_MISSION_IDS), 3),
+      counts: countsOf(GESTURE_KINDS),
+      seeds: countsOf(SEED_SOURCES),
+    })
+    .optional(),
+  week: z
+    .object({
+      weekStart: isoDate,
+      missions: list(z.enum(WEEKLY_MISSION_IDS), 3),
+      done: list(z.enum(WEEKLY_MISSION_IDS), 3),
+      counts: countsOf(GESTURE_KINDS),
+    })
+    .optional(),
+  owned: list(z.enum(SHOP_ITEM_IDS), SHOP_ITEMS.length).superRefine(unique((id) => id, 'objet')),
+  rooms: z.partialRecord(z.enum(ROOM_IDS), roomLayoutSchema),
+  achievements: list(
+    z.object({ id: z.enum(ACHIEVEMENT_IDS), on: isoDate }),
+    ACHIEVEMENT_IDS.length,
+  ).superRefine(unique((a) => a.id, 'succès')),
+  seen: z.object({
+    seeds: homeValue,
+    level: z.number().int().min(1).max(99),
+    achievements: homeValue,
+  }),
 });
 
 // ---------------------------------------------------------------------------- Sport
@@ -509,6 +576,7 @@ export const backupFileSchema = z.object({
   painReports: list(painReportSchema, BACKUP_LIMITS.painReports).superRefine(
     unique((r) => r.id, 'signalement'),
   ),
+  home: homeSchema,
 });
 
 /** Marge tolérée après `exportedAt` (horloges et fuseaux décalés). */
@@ -523,6 +591,7 @@ type ParsedBackup = z.infer<typeof backupFileSchema>;
 function checkCompanion(
   companion: ParsedBackup['companion'],
   sessions: number,
+  outfits: readonly string[],
   ctx: z.RefinementCtx,
 ): void {
   const issue = (path: string, message: string) => {
@@ -535,8 +604,49 @@ function checkCompanion(
   if ((companion.lastActiveDay === undefined) !== (companion.best === 0)) {
     issue('lastActiveDay', 'jour actif incohérent avec le record');
   }
-  if (!equip(companion as CompanionState, companion.look as CompanionState['look'], sessions).ok) {
+  if (
+    !equip(companion as CompanionState, companion.look as CompanionState['look'], sessions, outfits)
+      .ok
+  ) {
     issue('look', 'apparence non débloquée');
+  }
+}
+
+/**
+ * Cohérence de Chez Nutry (ADR 0016) : cumul ≥ solde, déjà-vu ≤ courant, missions faites parmi
+ * celles du jour, placements valides (pièce ouverte, emplacement existant, objet possédé d'après
+ * le fichier lui-même, compatible).
+ */
+function checkHome(backup: ParsedBackup, ctx: z.RefinementCtx): void {
+  const home = backup.home as HomeState;
+  const issue = (path: (string | number)[], message: string) => {
+    ctx.addIssue({ code: 'custom', path: ['home', ...path], message });
+  };
+  if (home.lifetimeSeeds < home.seeds) issue(['seeds'], 'solde supérieur au cumul');
+  const level = levelOf(home.xp);
+  if (home.seen.level > level) issue(['seen', 'level'], 'niveau célébré supérieur au niveau');
+  if (home.seen.seeds > home.lifetimeSeeds) issue(['seen', 'seeds'], 'graines célébrées en trop');
+  if (home.seen.achievements > home.achievements.length) {
+    issue(['seen', 'achievements'], 'succès célébrés en trop');
+  }
+  for (const scope of ['day', 'week'] as const) {
+    const ledger = home[scope];
+    if (ledger && ledger.done.some((id) => !(ledger.missions as readonly string[]).includes(id))) {
+      issue([scope, 'done'], 'mission faite hors programme');
+    }
+  }
+  const progress = {
+    best: backup.companion.best,
+    sessions: backup.sessionLogs.filter((log) => log.status === 'terminee').length,
+    recipesTried: new Set(backup.ratings.map((r) => r.recipeId)).size,
+    quizCorrect: home.totals.quizCorrect,
+    level,
+  };
+  for (const [room, layout] of Object.entries(home.rooms) as [RoomId, Record<string, string>][]) {
+    for (const [slot, itemId] of Object.entries(layout)) {
+      const problem = placementIssue(home, room, slot as SlotId, itemId as never, progress);
+      if (problem) issue(['rooms', room, slot], `placement invalide (${problem})`);
+    }
   }
 }
 
@@ -677,8 +787,15 @@ function checkCoherence(backup: ParsedBackup, ctx: z.RefinementCtx): void {
   checkCompanion(
     backup.companion,
     backup.sessionLogs.filter((log) => log.status === 'terminee').length,
+    ownedOutfitIds(backup.home as HomeState),
     ctx,
   );
+  checkHome(backup, ctx);
+  day(backup.home.day?.day, ['home', 'day', 'day']);
+  day(backup.home.week?.weekStart, ['home', 'week', 'weekStart']);
+  backup.home.achievements.forEach((a, i) => {
+    day(a.on, ['home', 'achievements', i, 'on']);
+  });
   day(backup.companion.lastActiveDay, ['companion', 'lastActiveDay']);
   const { settings } = backup;
   instant(settings.profileCreatedAt, ['settings', 'profileCreatedAt']);
@@ -737,6 +854,7 @@ type Checks = [
   Same<Plain<z.infer<typeof exerciseLogSchema>>, Plain<ExerciseLog>>,
   Same<Plain<z.infer<typeof sessionLogSchema>>, Plain<SessionLog>>,
   Same<Plain<z.infer<typeof painReportSchema>>, Plain<PainReport>>,
+  Same<Plain<z.infer<typeof homeSchema>>, Plain<HomeState>>,
   Same<keyof z.infer<typeof backupFileSchema>, keyof BackupFile>,
   Same<Plain<z.infer<typeof encryptedPayloadSchema>>, Plain<EncryptedPayload>>,
 ];
@@ -768,6 +886,9 @@ export const SNAPSHOT_MIGRATIONS: Readonly<Record<number, SnapshotMigration>> = 
     const { training, ...rest } = raw;
     return { ...rest, schemaVersion: 4, trainingPlans: [], sessionLogs: [], painReports: [] };
   },
+  // v4 → v5 : Chez Nutry (ADR 0016). Un export v4 n'a pas de maison : état initial (une clé
+  // `home` éventuelle d'un fichier v4 est écrasée, jamais reprise).
+  4: (raw) => ({ ...raw, schemaVersion: 5, home: INITIAL_HOME_STATE }),
 };
 
 const MAX_ERRORS = 5;

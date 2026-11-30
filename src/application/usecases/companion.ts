@@ -10,9 +10,12 @@ import {
   recordActivity,
   unlockedItems,
 } from '@domain/companion';
+import { ownedOutfitIds } from '@domain/home';
+import type { HomeGesture } from '@domain/home';
 import { completedSessionCount } from '@domain/training';
 import type { CompanionItem, CompanionLook, CompanionMood, NextUnlock } from '@domain/companion';
 import type { AppPorts, SerialRunner } from './context';
+import { recordHomeGesture } from './home';
 
 /** Ce que l'interface affiche de Nutry. */
 export interface CompanionView {
@@ -50,18 +53,50 @@ export interface CompanionUseCases {
   readonly acknowledgeUnlocks: () => Promise<CompanionView>;
 }
 
+/** Geste vu par la série et la maison ; pour un repas, le nombre de recettes testées est relu. */
+export type CompanionGesture = Exclude<HomeGesture, { kind: 'repas' }> | { readonly kind: 'repas' };
+
 /**
- * Note un geste (quiz répondu, repas noté, article coché) pour la série du jour.
+ * Note un geste (quiz répondu, repas noté, article coché, séance terminée) pour la série du jour
+ * et pour la maison de Nutry (graines, missions, succès ; ADR 0016).
  * À appeler depuis un cas d'usage DÉJÀ sérialisé (aucun verrou ici : interblocage sinon).
- * Au mieux : un échec du compagnon ne doit jamais faire échouer le geste lui-même.
+ * Au mieux : un échec du compagnon ou de la maison ne doit jamais faire échouer le geste.
  */
-export async function recordCompanionActivity(ports: AppPorts): Promise<void> {
+export async function recordCompanionActivity(
+  ports: AppPorts,
+  gesture: CompanionGesture,
+): Promise<void> {
+  let streakContinued = false;
   try {
     const state = await ports.companion.get();
     const next = recordActivity(state, ports.clock.today());
-    if (next !== state) await ports.companion.save(next);
+    if (next !== state) {
+      await ports.companion.save(next);
+      streakContinued = next.streak >= 2;
+    }
   } catch {
     // Geste déjà enregistré par l'appelant ; la série se rattrapera au prochain geste.
+  }
+  try {
+    const home: HomeGesture =
+      gesture.kind === 'repas'
+        ? {
+            kind: 'repas',
+            recipesTried: new Set((await ports.ratings.getAll()).map((r) => r.recipeId)).size,
+          }
+        : gesture;
+    await recordHomeGesture(ports, home, streakContinued);
+  } catch {
+    // Même règle : la maison se rattrapera.
+  }
+}
+
+/** Tenues achetées dans la boutique de Chez Nutry ; aucune si la lecture échoue. */
+async function ownedOutfits(ports: AppPorts): Promise<readonly string[]> {
+  try {
+    return ownedOutfitIds(await ports.home.get());
+  } catch {
+    return [];
   }
 }
 
@@ -79,6 +114,7 @@ export function createCompanionUseCases(ports: AppPorts, serial: SerialRunner): 
     const state = await ports.companion.get();
     const today = ports.clock.today();
     const sessions = await sessionsCompleted(ports);
+    const owned = await ownedOutfits(ports);
     return {
       look: state.look,
       mood: moodOf(state, today),
@@ -86,7 +122,7 @@ export function createCompanionUseCases(ports: AppPorts, serial: SerialRunner): 
       streak: currentStreak(state, today),
       best: state.best,
       sessionsCompleted: sessions,
-      unlocked: unlockedItems(state, sessions),
+      unlocked: unlockedItems(state, sessions, owned),
       nextUnlock: nextUnlock(state, today),
       newlyUnlocked: newlyUnlockedItems(state),
     };
@@ -97,7 +133,12 @@ export function createCompanionUseCases(ports: AppPorts, serial: SerialRunner): 
 
     customizeCompanion: (look) =>
       serial(async () => {
-        const result = equip(await ports.companion.get(), look, await sessionsCompleted(ports));
+        const result = equip(
+          await ports.companion.get(),
+          look,
+          await sessionsCompleted(ports),
+          await ownedOutfits(ports),
+        );
         if (!result.ok) {
           return {
             status: 'refused',

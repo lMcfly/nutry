@@ -16,7 +16,7 @@ async function openTile(user: User, name: string | RegExp): Promise<HTMLElement>
 
 describe('<MePage />', () => {
   it('Nutry en grand, tuiles, bandeau médical : modifie et enregistre les réponses', async () => {
-    const { user, ports } = renderScreen(<MePage />);
+    const { user, ports } = renderScreen(<MePage />, { gamification: false });
     expect(await screen.findByText(MEDICAL_DISCLAIMER)).toBeVisible();
     expect(await screen.findByRole('img', { name: /^Nutry, la petite boule/ })).toBeVisible();
     expect(screen.getByRole('button', { name: 'Personnaliser Nutry' })).toBeVisible();
@@ -49,7 +49,7 @@ describe('<MePage />', () => {
   });
 
   it('fermer une feuille sans enregistrer abandonne les changements', async () => {
-    const { user, ports } = renderScreen(<MePage />);
+    const { user, ports } = renderScreen(<MePage />, { gamification: false });
     const sheet = await openTile(user, 'Goûts');
     await user.click(
       within(within(sheet).getByRole('group', { name: /Je n’aime pas/ })).getByRole('checkbox', {
@@ -67,14 +67,14 @@ describe('<MePage />', () => {
   });
 
   it('Nutry : humeur, série et prochain déblocage', async () => {
-    renderScreen(<MePage />);
+    renderScreen(<MePage />, { gamification: false });
     expect(await screen.findByRole('img', { name: /il est content/ })).toBeVisible();
     expect(screen.getByText(/Pas de série en cours/)).toBeVisible();
     expect(screen.getByText('Encore 1 jour pour la feuille sur la tête !')).toBeVisible();
   });
 
   it('change le thème sur <html data-theme>', async () => {
-    const { user, ports } = renderScreen(<MePage />);
+    const { user, ports } = renderScreen(<MePage />, { gamification: false });
     const sheet = await openTile(user, 'Apparence et suivi');
     await user.click(within(sheet).getByRole('radio', { name: 'Sombre' }));
     expect(document.documentElement.dataset['theme']).toBe('dark');
@@ -85,6 +85,7 @@ describe('<MePage />', () => {
 
   it('profil protégé : messages bienveillants et perte grisée', async () => {
     const { user } = renderScreen(<MePage />, {
+      gamification: false,
       profile: { ...TEST_PROFILE, healthCondition: true },
     });
     const messages = await screen.findAllByText(
@@ -96,7 +97,7 @@ describe('<MePage />', () => {
   });
 
   it('montre le détail énergétique seulement sur demande', async () => {
-    const { user } = renderScreen(<MePage />);
+    const { user } = renderScreen(<MePage />, { gamification: false });
     await openTile(user, 'Moi');
     const summary = await screen.findByText(/Mon détail énergétique/);
     const details = summary.closest('details');
@@ -105,9 +106,9 @@ describe('<MePage />', () => {
   });
 
   it('chargement : bandeau médical déjà là, place réservée, pas encore de « Mes données »', () => {
-    const { ports, useCases } = createTestUseCases({ profile: TEST_PROFILE });
+    const { ports, useCases } = createTestUseCases({ gamification: false, profile: TEST_PROFILE });
     const pending = { ...useCases, getProfile: () => new Promise<never>(() => undefined) };
-    renderScreen(<MePage />, { existing: { ports, useCases: pending } });
+    renderScreen(<MePage />, { gamification: false, existing: { ports, useCases: pending } });
     expect(screen.getByText(MEDICAL_DISCLAIMER)).toBeVisible();
     expect(screen.getByTestId('profile-skeleton')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Mes données' })).toBeNull();
@@ -115,9 +116,12 @@ describe('<MePage />', () => {
   });
 
   it('erreur de chargement : bandeau médical, message doux et « Mes données »', async () => {
-    const { ports, useCases } = createTestUseCases({ profile: TEST_PROFILE });
+    const { ports, useCases } = createTestUseCases({ gamification: false, profile: TEST_PROFILE });
     const failing = { ...useCases, getProfile: () => Promise.reject(new Error('base')) };
-    const { user } = renderScreen(<MePage />, { existing: { ports, useCases: failing } });
+    const { user } = renderScreen(<MePage />, {
+      gamification: false,
+      existing: { ports, useCases: failing },
+    });
     expect(await screen.findByText(/Ton profil n’a pas pu être chargé/)).toBeVisible();
     expect(screen.getByText(MEDICAL_DISCLAIMER)).toBeVisible();
     await user.click(screen.getByRole('button', { name: 'Réglages' }));
@@ -128,9 +132,12 @@ describe('<MePage />', () => {
   });
 
   it('un enregistrement raté affiche un message, sans planter', async () => {
-    const { ports, useCases } = createTestUseCases({ profile: TEST_PROFILE });
+    const { ports, useCases } = createTestUseCases({ gamification: false, profile: TEST_PROFILE });
     const failing = { ...useCases, saveProfile: () => Promise.reject(new Error('quota')) };
-    const { user } = renderScreen(<MePage />, { existing: { ports, useCases: failing } });
+    const { user } = renderScreen(<MePage />, {
+      gamification: false,
+      existing: { ports, useCases: failing },
+    });
     const sheet = await openTile(user, 'Goûts');
     const dislikes = within(sheet).getByRole('group', { name: /Je n’aime pas/ });
     await user.click(within(dislikes).getByRole('checkbox', { name: /Champignons/ }));
@@ -141,6 +148,7 @@ describe('<MePage />', () => {
 
   it('l’objectif retenu par l’application remplace « perdre » pour un profil protégé', async () => {
     const { user, ports } = renderScreen(<MePage />, {
+      gamification: false,
       profile: { ...TEST_PROFILE, age: 16, goal: 'perdre-en-douceur' },
     });
     const tastes = await openTile(user, 'Goûts');

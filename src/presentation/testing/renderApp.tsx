@@ -59,6 +59,8 @@ export interface SetupOptions {
   readonly quizState?: QuizState;
   /** Session de quiz déjà ouverte (portée `session` de l'appareil) : même ouverture. */
   readonly quizSessionId?: string;
+  /** Chez Nutry affiché (ADR 0016) ; `false` : la page Moi sobre. */
+  readonly gamification?: boolean;
 }
 
 export interface Setup {
@@ -80,6 +82,9 @@ export function createTestUseCases(options: SetupOptions = {}): {
   });
   if (options.profile) ports.state.profile = options.profile;
   if (options.quizState) ports.state.quiz = options.quizState;
+  if (options.gamification !== undefined) {
+    ports.state.settings = { ...ports.state.settings, gamification: options.gamification };
+  }
   if (options.quizSessionId) {
     ports.device.set('session', DEVICE_KEYS.quizSessionId, options.quizSessionId);
   }

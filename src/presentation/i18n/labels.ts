@@ -293,6 +293,11 @@ export const UNLOCK_PHRASES: Readonly<Record<string, string>> = {
   serviette: 'la serviette',
   casquette: 'la casquette',
   medaille: 'la médaille',
+  'chapeau-de-paille': 'le chapeau de paille',
+  'couronne-de-fleurs': 'la couronne de fleurs',
+  'lunettes-de-soleil': 'les lunettes de soleil',
+  'noeud-papillon': 'le nœud papillon',
+  'pull-tricot': 'le pull tricoté',
   aurore: 'la teinte Aurore',
   cosmos: 'la teinte Cosmos',
   'arc-en-ciel': 'la teinte Arc-en-ciel',
@@ -300,18 +305,26 @@ export const UNLOCK_PHRASES: Readonly<Record<string, string>> = {
 
 /** « 5 jours de série » ou « 5 séances » : ce qui débloque un élément de Nutry. */
 export function unlockCondition(item: CompanionItem): string {
-  return item.unlockAt.kind === 'serie'
-    ? `${plural(item.unlockAt.days, 'jour')} de série`
-    : plural(item.unlockAt.count, 'séance');
+  switch (item.unlockAt.kind) {
+    case 'serie':
+      return `${plural(item.unlockAt.days, 'jour')} de série`;
+    case 'seances':
+      return plural(item.unlockAt.count, 'séance');
+    case 'boutique':
+      return 'la boutique de Chez Nutry';
+  }
 }
 
 /** « à 5 jours » ou « à 5 séances » (bulle verrouillée). */
 export function unlockHint(item: CompanionItem): string {
-  return `à ${
-    item.unlockAt.kind === 'serie'
-      ? plural(item.unlockAt.days, 'jour')
-      : plural(item.unlockAt.count, 'séance')
-  }`;
+  switch (item.unlockAt.kind) {
+    case 'serie':
+      return `à ${plural(item.unlockAt.days, 'jour')}`;
+    case 'seances':
+      return `à ${plural(item.unlockAt.count, 'séance')}`;
+    case 'boutique':
+      return 'en boutique';
+  }
 }
 
 /** « la toque de chef » (sinon le libellé du catalogue en minuscules). */

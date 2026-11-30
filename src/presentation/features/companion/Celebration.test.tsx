@@ -114,4 +114,39 @@ describe('<CelebrationProvider />', () => {
   it('les confettis sont décoratifs et coupés si le mouvement est réduit', () => {
     expect(celebrationCss).toMatch(/@media \(prefers-reduced-motion: reduce\)[\s\S]*display: none/);
   });
+
+  it('Chez Nutry : badge non modal « +N graines », succès et niveau, puis acquittement', async () => {
+    const existing = setup(0);
+    existing.ports.state.home = {
+      ...existing.ports.state.home,
+      seeds: 8,
+      lifetimeSeeds: 8,
+      xp: 45,
+      achievements: [{ id: 'premier-pas', on: '2026-11-23' }],
+    };
+    const { user } = renderScreen(
+      <CelebrationProvider>
+        <Gesture />
+      </CelebrationProvider>,
+      { existing },
+    );
+    const pill = await screen.findByTestId('home-news');
+    await waitFor(() => {
+      expect(pill).toHaveTextContent('Niveau 2 ! · Succès : Premier pas 👣 · +8 graines 🌱');
+    });
+    expect(pill).toHaveAttribute('role', 'status');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    await waitFor(() => {
+      expect(existing.ports.state.home.seen).toEqual({ seeds: 8, level: 2, achievements: 1 });
+    });
+    // Gamification désactivée : plus rien n'est annoncé.
+    existing.ports.state.settings = { ...existing.ports.state.settings, gamification: false };
+    existing.ports.state.home = { ...existing.ports.state.home, lifetimeSeeds: 9, seeds: 9 };
+    await user.click(screen.getByRole('button', { name: 'geste' }));
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(existing.ports.state.home.seen.seeds).toBe(8);
+    expect(celebrationCss).toMatch(/\.pill,\s*\.pill\[data-visible='oui'\]/);
+  });
 });

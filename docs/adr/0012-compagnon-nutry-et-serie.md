@@ -63,6 +63,14 @@ régularité, sans jamais culpabiliser. Seule la logique est décidée ici (pas 
   (les accessoires sportifs sont célébrés à la fin de la séance).
 - « Personnaliser Nutry » : onglet Sport, bulles verrouillées avec « à N séances ».
 
+## Complément (ADR 0016) : tenues de la boutique
+
+- `Unlock` gagne `{ kind: 'boutique' }` : cinq tenues (chapeau de paille, couronne de fleurs,
+  lunettes de soleil, nœud papillon, pull tricoté) achetées en graines dans Chez Nutry.
+  `isUnlocked`, `unlockedItems` et `equip` reçoivent la liste des tenues achetées (`owned`, lue
+  dans la maison) ; la validation d'une sauvegarde la tire du fichier importé. Onglet « Tenues »
+  dans « Personnaliser Nutry ».
+
 ## Conséquences
 
 - Changer un seuil ne reperd rien (déblocage = record) mais peut en débloquer de nouveaux.

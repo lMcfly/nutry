@@ -217,6 +217,114 @@ function Medal() {
   );
 }
 
+/** Chapeau de paille : large bord ondulé, calotte ronde, ruban sauge et petite fleur. */
+function StrawHat() {
+  return (
+    <g>
+      <ellipse cx="60" cy="44" rx="50" ry="10" fill="#e9c77b" />
+      <path d="M14 44 Q60 58 106 44" stroke="#cfa95a" strokeWidth="1.6" fill="none" />
+      <path d="M36 44 C36 18 84 18 84 44 Z" fill="#f1d38f" />
+      <path d="M36 40 Q60 47 84 40 L84 44 Q60 51 36 44 Z" fill="#6f9e7f" />
+      <path
+        d="M42 30 Q60 24 78 30 M38 37 Q60 31 82 37"
+        stroke="#d8b467"
+        strokeWidth="1.3"
+        fill="none"
+      />
+      <circle cx="76" cy="42" r="4.2" fill="#ff9fb4" />
+      <circle cx="76" cy="42" r="1.6" fill="#ffe08a" />
+    </g>
+  );
+}
+
+/** Couronne de fleurs : tige verte et cinq fleurs pastel. */
+function FlowerCrown() {
+  const flowers = [
+    { x: 34, y: 46, c: '#ffb3c6' },
+    { x: 46, y: 37, c: '#fff1a8' },
+    { x: 60, y: 34, c: '#c9b6ff' },
+    { x: 74, y: 37, c: '#ffc59e' },
+    { x: 86, y: 46, c: '#ffb3c6' },
+  ];
+  return (
+    <g>
+      <path d="M30 48 Q60 26 90 48" stroke="#6aa86f" strokeWidth="3.4" fill="none" />
+      <path
+        d="M40 41 l-5 -3 M54 35 l-3 -5 M68 35 l3 -5 M82 41 l5 -3"
+        stroke="#6aa86f"
+        strokeWidth="2"
+        strokeLinecap="round"
+      />
+      {flowers.map((f) => (
+        <g key={f.x}>
+          {[0, 72, 144, 216, 288].map((a) => (
+            <circle
+              key={a}
+              cx={f.x + Math.cos((a * Math.PI) / 180) * 3.6}
+              cy={f.y + Math.sin((a * Math.PI) / 180) * 3.6}
+              r="3"
+              fill={f.c}
+            />
+          ))}
+          <circle cx={f.x} cy={f.y} r="2.2" fill="#f2b632" />
+        </g>
+      ))}
+    </g>
+  );
+}
+
+/** Lunettes de soleil : verres sombres arrondis avec un reflet. */
+function Sunglasses() {
+  return (
+    <g>
+      <path d="M33 62 H57 Q57 78 45 78 Q33 78 33 62 Z" fill="#2f3a3f" />
+      <path d="M63 62 H87 Q87 78 75 78 Q63 78 63 62 Z" fill="#2f3a3f" />
+      <path d="M57 64 Q60 61 63 64" stroke="#2f3a3f" strokeWidth="2.6" fill="none" />
+      <path
+        d="M33 63 L27 60 M87 63 L93 60"
+        stroke="#2f3a3f"
+        strokeWidth="2.6"
+        strokeLinecap="round"
+      />
+      <path d="M37 66 L44 66" stroke="#8fb9d0" strokeWidth="2.2" strokeLinecap="round" />
+      <path d="M67 66 L74 66" stroke="#8fb9d0" strokeWidth="2.2" strokeLinecap="round" />
+    </g>
+  );
+}
+
+/** Nœud papillon corail à pois. */
+function BowTie() {
+  return (
+    <g>
+      <path d="M60 104 L42 95 Q38 104 42 113 Z" fill="#e2735a" />
+      <path d="M60 104 L78 95 Q82 104 78 113 Z" fill="#e2735a" />
+      <rect x="55" y="99" width="10" height="10" rx="3" fill="#c95a43" />
+      <circle cx="46" cy="101" r="1.4" fill="#ffe1d6" />
+      <circle cx="47" cy="108" r="1.4" fill="#ffe1d6" />
+      <circle cx="74" cy="101" r="1.4" fill="#ffe1d6" />
+      <circle cx="73" cy="108" r="1.4" fill="#ffe1d6" />
+    </g>
+  );
+}
+
+/** Pull tricoté : bas de la boule couvert de maille sauge, col côtelé. */
+function Sweater({ clipId }: AccessoryProps) {
+  return (
+    <g clipPath={`url(#${clipId})`}>
+      <path d="M10 98 Q60 88 110 98 V130 H10 Z" fill="#7fae8f" />
+      <path d="M10 98 Q60 88 110 98 V104 Q60 94 10 104 Z" fill="#6a9a7b" />
+      <path
+        d="M30 110 l4 5 4 -5 M46 108 l4 5 4 -5 M62 108 l4 5 4 -5 M78 110 l4 5 4 -5"
+        stroke="#e7f1ea"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        fill="none"
+      />
+    </g>
+  );
+}
+
 /** Calque d'un accessoire (dessin dans le repère de Nutry). */
 export function AccessoryLayer({
   id,
@@ -248,5 +356,15 @@ export function AccessoryLayer({
       return <Towel clipId={clipId} />;
     case 'medaille':
       return <Medal />;
+    case 'chapeau-de-paille':
+      return <StrawHat />;
+    case 'couronne-de-fleurs':
+      return <FlowerCrown />;
+    case 'lunettes-de-soleil':
+      return <Sunglasses />;
+    case 'noeud-papillon':
+      return <BowTie />;
+    case 'pull-tricot':
+      return <Sweater clipId={clipId} />;
   }
 }

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import { useLocation } from 'react-router-dom';
-import type { ProfileView, WeightTrackingStatus } from '@application/usecases';
+import type { HomeView, ProfileView, WeightTrackingStatus } from '@application/usecases';
 import { MEDICAL_DISCLAIMER } from '@domain/profile';
 import { THEMES } from '@domain/userdata';
 import type { Theme } from '@domain/userdata';
@@ -33,6 +33,8 @@ import { CustomizeSheet } from '../features/companion/CustomizeSheet';
 import { Nutry } from '../features/companion/Nutry';
 import { useCompanion } from '../features/companion/useCompanion';
 import { DataSection } from '../features/data/DataSection';
+import { ChezNutry } from '../features/home/ChezNutry';
+import { useHome } from '../features/home/useHome';
 import { ActivitySuggestionCard } from '../features/training/ActivitySuggestionCard';
 import { SportSettingsSheet } from '../features/training/SportSettingsSheet';
 import { PrivacyContent } from '../features/privacy/PrivacyContent';
@@ -102,10 +104,13 @@ export function MePage() {
   const data = state.status === 'ready' ? state.data : undefined;
 
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const { home, setHome } = useHome();
+  const gamified = home?.enabled === true;
 
   return (
     <Page
       title="Moi"
+      heading={gamified ? 'Chez Nutry' : 'Moi'}
       actions={
         <RoundIconButton
           icon={<SettingsIcon />}
@@ -144,6 +149,8 @@ export function MePage() {
         <ProfileContent
           data={data}
           view={data.view}
+          home={home}
+          onHome={setHome}
           settingsOpen={settingsOpen}
           onCloseSettings={() => {
             setSettingsOpen(false);
@@ -295,6 +302,9 @@ function FallbackSettings({
 interface ProfileContentProps {
   readonly data: ProfileData;
   readonly view: ProfileView;
+  /** Maison de Nutry ; `enabled` : l'appartement remplace la page sobre (ADR 0016). */
+  readonly home: HomeView | undefined;
+  readonly onHome: (home: HomeView) => void;
   readonly settingsOpen: boolean;
   readonly onCloseSettings: () => void;
   readonly onSaved: (view: ProfileView) => void;
@@ -305,13 +315,15 @@ interface ProfileContentProps {
 function ProfileContent({
   data,
   view,
+  home,
+  onHome,
   settingsOpen,
   onCloseSettings,
   onSaved,
   onTheme,
   onTracking,
 }: ProfileContentProps) {
-  const { getProfile, previewProfile, saveProfile, setTheme, setWeightTracking } =
+  const { getProfile, previewProfile, saveProfile, setTheme, setWeightTracking, setGamification } =
     useDependencies();
   const toast = useToast();
   const location = useLocation();
@@ -455,6 +467,16 @@ function ProfileContent({
                 void setWeightTracking(enabled).then(onTracking);
               }}
             />
+            {home && (
+              <Toggle
+                label="Chez Nutry : graines, missions et succès"
+                hint="Désactivé, l’onglet Moi redevient simple. Rien n’est perdu si tu le réactives."
+                checked={home.enabled}
+                onChange={(enabled) => {
+                  void setGamification(enabled).then(onHome);
+                }}
+              />
+            )}
           </div>
         );
       case 'sport':
@@ -489,45 +511,49 @@ function ProfileContent({
         }}
       />
 
-      <div className={`${styles.layout} ${suggesting ? styles.compact : ''}`}>
-        {companion && (
-          <section className={styles.hero} aria-label="Nutry">
-            <button
-              type="button"
-              className={styles.heroNutry}
-              aria-label="Personnaliser Nutry"
-              onClick={() => {
-                setCustomizing(true);
-              }}
-            >
-              <Nutry look={companion.look} mood={companion.mood} size="l" />
-              <span className={styles.customizeHint} aria-hidden="true">
-                <PaletteIcon size={16} />
-                Personnaliser
-              </span>
-            </button>
-            <div className={styles.heroText}>
-              <p className={styles.streak}>
-                <FlameIcon size={20} />
-                {companion.streak > 0
-                  ? `${plural(companion.streak, 'jour')} de suite`
-                  : 'Pas de série en cours'}
-                {companion.best > 0 && ` · record : ${companion.best}`}
-              </p>
-              <p className={styles.message}>{companion.message}</p>
-              <p className={styles.next}>
-                {companion.nextUnlock
-                  ? `Encore ${plural(companion.nextUnlock.inDays, 'jour')} pour ${unlockPhrase(companion.nextUnlock.item)} !`
-                  : 'Tu as tout débloqué, bravo !'}
-              </p>
-            </div>
-          </section>
-        )}
+      {home?.enabled && companion ? (
+        <ChezNutry home={home} companion={companion} onHome={onHome} onCompanion={setCompanion} />
+      ) : (
+        <div className={`${styles.layout} ${suggesting ? styles.compact : ''}`}>
+          {companion && (
+            <section className={styles.hero} aria-label="Nutry">
+              <button
+                type="button"
+                className={styles.heroNutry}
+                aria-label="Personnaliser Nutry"
+                onClick={() => {
+                  setCustomizing(true);
+                }}
+              >
+                <Nutry look={companion.look} mood={companion.mood} size="l" />
+                <span className={styles.customizeHint} aria-hidden="true">
+                  <PaletteIcon size={16} />
+                  Personnaliser
+                </span>
+              </button>
+              <div className={styles.heroText}>
+                <p className={styles.streak}>
+                  <FlameIcon size={20} />
+                  {companion.streak > 0
+                    ? `${plural(companion.streak, 'jour')} de suite`
+                    : 'Pas de série en cours'}
+                  {companion.best > 0 && ` · record : ${companion.best}`}
+                </p>
+                <p className={styles.message}>{companion.message}</p>
+                <p className={styles.next}>
+                  {companion.nextUnlock
+                    ? `Encore ${plural(companion.nextUnlock.inDays, 'jour')} pour ${unlockPhrase(companion.nextUnlock.item)} !`
+                    : 'Tu as tout débloqué, bravo !'}
+                </p>
+              </div>
+            </section>
+          )}
 
-        <div className={styles.progress}>
-          <ProgressCards />
+          <div className={styles.progress}>
+            <ProgressCards />
+          </div>
         </div>
-      </div>
+      )}
 
       <Sheet open={settingsOpen} title="Réglages" onClose={onCloseSettings}>
         <SettingsList
@@ -568,7 +594,7 @@ function ProfileContent({
         {sheet && sectionFor(sheet)}
       </Sheet>
 
-      {companion && (
+      {companion && !home?.enabled && (
         <CustomizeSheet
           open={customizing}
           companion={companion}

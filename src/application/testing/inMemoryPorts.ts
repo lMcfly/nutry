@@ -13,6 +13,7 @@ import type {
   EncryptedPayload,
   FileSaver,
   FileToSave,
+  HomeRepository,
   ExerciseCatalog,
   ExerciseMedia,
   PainReportRepository,
@@ -39,6 +40,8 @@ import type {
 import type { AppPorts } from '../usecases/context';
 import { INITIAL_COMPANION_STATE } from '@domain/companion';
 import type { CompanionState } from '@domain/companion';
+import { INITIAL_HOME_STATE } from '@domain/home';
+import type { HomeState } from '@domain/home';
 import type { Profile } from '@domain/profile';
 import type {
   Exercise,
@@ -106,6 +109,7 @@ export interface InMemoryState {
   progress: Map<IsoDate, ProgressEntry>;
   quiz: QuizState;
   companion: CompanionState;
+  home: HomeState;
   shopping: Map<IsoDate, ShoppingRecord>;
   settings: UserSettings;
   training?: TrainingProfile;
@@ -121,6 +125,7 @@ export function emptyState(): InMemoryState {
     progress: new Map(),
     quiz: INITIAL_QUIZ_STATE,
     companion: INITIAL_COMPANION_STATE,
+    home: INITIAL_HOME_STATE,
     shopping: new Map(),
     settings: DEFAULT_SETTINGS,
     trainingPlans: new Map(),
@@ -208,6 +213,17 @@ export class InMemoryCompanionRepository implements CompanionRepository {
   }
   save(companion: CompanionState) {
     this.state.companion = companion;
+    return Promise.resolve();
+  }
+}
+
+export class InMemoryHomeRepository implements HomeRepository {
+  constructor(private readonly state: InMemoryState) {}
+  get() {
+    return Promise.resolve(this.state.home);
+  }
+  save(home: HomeState) {
+    this.state.home = home;
     return Promise.resolve();
   }
 }
@@ -329,6 +345,7 @@ export class InMemoryUserDataStore implements UserDataStore {
       trainingPlans: [...s.trainingPlans.values()],
       sessionLogs: [...s.sessionLogs.values()],
       painReports: [...s.painReports.values()],
+      home: s.home,
     });
   }
   importAll(snapshot: UserDataSnapshot) {
@@ -348,6 +365,7 @@ export class InMemoryUserDataStore implements UserDataStore {
       trainingPlans: [],
       sessionLogs: [],
       painReports: [],
+      home: INITIAL_HOME_STATE,
     });
     return Promise.resolve();
   }
@@ -367,6 +385,7 @@ export class InMemoryUserDataStore implements UserDataStore {
     s.trainingPlans = new Map(snapshot.trainingPlans.map((p) => [p.weekStart, p]));
     s.sessionLogs = new Map(snapshot.sessionLogs.map((l) => [l.id, l]));
     s.painReports = new Map(snapshot.painReports.map((r) => [r.id, r]));
+    s.home = snapshot.home;
   }
 }
 
@@ -547,6 +566,7 @@ export function createInMemoryPorts(
     quizBank: new InMemoryQuizRepository(options.questions ?? []),
     quizState: new InMemoryQuizStateRepository(state),
     companion: new InMemoryCompanionRepository(state),
+    home: new InMemoryHomeRepository(state),
     shopping: new InMemoryShoppingRepository(state),
     settings: new InMemorySettingsRepository(state),
     recipes: new InMemoryRecipeRepository(options.recipes ?? []),

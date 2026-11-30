@@ -1,0 +1,213 @@
+import { render, screen, waitFor, within } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
+import { HOME_ITEM_IDS, HOME_TEXTS, ROOM_IDS } from '@domain/home';
+import { SEASONS } from '@domain/season';
+import { MePage } from '../../pages/MePage';
+import { TEST_PROFILE, createTestUseCases, renderScreen } from '../../testing/renderApp';
+import { ITEM_DRAWINGS, ItemThumb } from './drawings';
+import { Room } from './Room';
+import roomCss from './Room.module.css?raw';
+import homeRoomCss from './HomeRoom.module.css?raw';
+
+const rich = (seeds: number) => {
+  const existing = createTestUseCases({ profile: TEST_PROFILE });
+  existing.ports.state.home = { ...existing.ports.state.home, seeds, lifetimeSeeds: seeds };
+  return existing;
+};
+
+describe('Chez Nutry (onglet Moi)', () => {
+  it('l’appartement : titre, pièces, objets de progrès, niveau et actions', async () => {
+    renderScreen(<MePage />);
+    expect(await screen.findByRole('heading', { name: 'Chez Nutry', level: 1 })).toBeVisible();
+    expect(await screen.findByTestId('home-room')).toBeVisible();
+    for (const name of [
+      'Ma semaine : l’équilibre des repas',
+      /Mes recettes favorites/,
+      'Ma série',
+      'Mon coin sport',
+      'Pouf tressé',
+      'Boutique',
+      /^Missions/,
+      'Succès',
+      'Personnaliser Nutry',
+    ]) {
+      expect(screen.getByRole('button', { name })).toBeVisible();
+    }
+    // Balance seulement avec le suivi du poids (profil standard : activé).
+    expect(screen.getByRole('button', { name: 'Ma mesure de la semaine' })).toBeVisible();
+    expect(screen.getByRole('group', { name: 'Pièces' })).toBeVisible();
+    expect(screen.getByRole('button', { name: /Cuisine, s’ouvre au niveau 2/ })).toBeVisible();
+    expect(screen.getByRole('img', { name: 'Tu as 0 graine' })).toBeVisible();
+    expect(document.body.textContent).not.toMatch(/\d\s?%/);
+  });
+
+  it('toucher Nutry le fait parler ; toucher un objet aussi', async () => {
+    const { user } = renderScreen(<MePage />);
+    const nutry = await screen.findByRole('button', { name: /^Nutry/ });
+    await user.click(nutry);
+    const status = screen.getAllByRole('status').find((el) => el.textContent !== '');
+    expect([...HOME_TEXTS.pets, HOME_TEXTS.sleeping]).toContain(status?.textContent);
+    await user.click(screen.getByRole('button', { name: 'Pouf tressé' }));
+    expect(await screen.findByText('Mon coin préféré pour rêvasser.')).toBeInTheDocument();
+  });
+
+  it('les objets de progrès ouvrent leurs feuilles', async () => {
+    const { user } = renderScreen(<MePage />);
+    await user.click(
+      await screen.findByRole('button', { name: 'Ma semaine : l’équilibre des repas' }),
+    );
+    const balance = await screen.findByRole('dialog', { name: 'L’équilibre de ta semaine' });
+    expect(within(balance).getAllByRole('meter')).toHaveLength(4);
+    await user.click(within(balance).getByRole('button', { name: 'Fermer' }));
+    await user.click(screen.getByRole('button', { name: /Mes recettes favorites/ }));
+    const favorites = await screen.findByRole('dialog', { name: 'Mes recettes favorites' });
+    await user.click(within(favorites).getByRole('button', { name: 'Mes menus passés' }));
+    expect(await screen.findByRole('dialog', { name: 'Mes menus passés' })).toBeVisible();
+    await user.keyboard('{Escape}');
+    await user.click(screen.getByRole('button', { name: 'Ma série' }));
+    expect(await screen.findByRole('dialog', { name: 'Ma série' })).toBeVisible();
+    await user.keyboard('{Escape}');
+    await user.click(screen.getByRole('button', { name: 'Mon coin sport' }));
+    const sport = await screen.findByRole('dialog', { name: 'Mon coin sport' });
+    expect(within(sport).getByRole('link', { name: 'Aller au Sport' })).toBeVisible();
+    await user.keyboard('{Escape}');
+    await user.click(screen.getByRole('button', { name: 'Ma mesure de la semaine' }));
+    expect(await screen.findByRole('dialog', { name: 'Ma mesure de la semaine' })).toBeVisible();
+  });
+
+  it('boutique : aperçu, achat, puis placement en touchant un emplacement', async () => {
+    const existing = rich(100);
+    const { user, ports } = renderScreen(<MePage />, { existing });
+    await user.click(await screen.findByRole('button', { name: 'Boutique' }));
+    const shop = await screen.findByRole('dialog', { name: 'Boutique' });
+    expect(within(shop).getByTestId('shop-preview')).toBeVisible();
+    await user.click(within(shop).getByRole('button', { name: /^Canapé sauge, 90 graines/ }));
+    await user.click(
+      within(shop).getByRole('button', { name: 'Acheter : Canapé sauge, 90 graines' }),
+    );
+    await waitFor(() => {
+      expect(ports.state.home.owned).toContain('canape');
+    });
+    await user.click(await within(shop).findByRole('button', { name: 'Placer : Canapé sauge' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog', { name: 'Boutique' })).toBeNull();
+    });
+    expect(screen.getByText(/Où poser/)).toBeVisible();
+    await user.click(screen.getByRole('button', { name: /Placer ici : le sol, à droite/ }));
+    await waitFor(() => {
+      expect(ports.state.home.rooms.salon?.['sol-droit']).toBe('canape');
+    });
+    expect(await screen.findByRole('button', { name: 'Canapé sauge' })).toBeVisible();
+  });
+
+  it('boutique : objet trop cher, objet à palier, papier peint posé directement, tenue portée', async () => {
+    const existing = rich(120);
+    const { user, ports } = renderScreen(<MePage />, { existing });
+    await user.click(await screen.findByRole('button', { name: 'Boutique' }));
+    const shop = await screen.findByRole('dialog', { name: 'Boutique' });
+    await user.click(within(shop).getByRole('button', { name: /^Bibliothèque, se débloque/ }));
+    expect(
+      within(shop).getByRole('button', { name: /Se débloque à 10 bonnes réponses/ }),
+    ).toBeDisabled();
+    await user.click(within(shop).getByRole('button', { name: 'Murs' }));
+    await user.click(within(shop).getByRole('button', { name: /^Papier peint à pois/ }));
+    await user.click(within(shop).getByRole('button', { name: /^Acheter : Papier peint à pois/ }));
+    await user.click(
+      await within(shop).findByRole('button', { name: 'Placer : Papier peint à pois' }),
+    );
+    await waitFor(() => {
+      expect(ports.state.home.rooms.salon?.murs).toBe('papier-pois');
+    });
+    await user.click(screen.getByRole('button', { name: 'Boutique' }));
+    const again = await screen.findByRole('dialog', { name: 'Boutique' });
+    await user.click(within(again).getByRole('button', { name: 'Tenues' }));
+    expect(
+      within(again).getByRole('group', { name: /Bandeau, se débloque à 1 séance/ }),
+    ).toBeVisible();
+    await user.click(within(again).getByRole('button', { name: /^Lunettes de soleil/ }));
+    await user.click(within(again).getByRole('button', { name: /^Acheter : Lunettes de soleil/ }));
+    await user.click(
+      await within(again).findByRole('button', { name: 'Porter : Lunettes de soleil' }),
+    );
+    await waitFor(() => {
+      expect(ports.state.companion.look.accessories.visage).toBe('lunettes-de-soleil');
+    });
+    await user.click(within(again).getByRole('button', { name: 'Murs' }));
+    await user.click(within(again).getByRole('button', { name: /^Papier peint feuillage/ }));
+    expect(within(again).getByRole('button', { name: /^Encore \d+ graines/ })).toBeDisabled();
+  });
+
+  it('missions : « C’est fait » crédite des graines ; vitrine des succès', async () => {
+    const { user, ports } = renderScreen(<MePage />);
+    await user.click(await screen.findByRole('button', { name: /^Missions/ }));
+    const sheet = await screen.findByRole('dialog', { name: 'Missions' });
+    expect(within(sheet).getByText('Aujourd’hui')).toBeVisible();
+    expect(within(sheet).getByText('Cette semaine')).toBeVisible();
+    await user.click(within(sheet).getByRole('button', { name: /^C’est fait/ }));
+    await waitFor(() => {
+      expect(ports.state.home.seeds).toBeGreaterThanOrEqual(5);
+    });
+    expect(await within(sheet).findByText('Bravo')).toBeVisible();
+    await user.keyboard('{Escape}');
+    await user.click(screen.getByRole('button', { name: 'Succès' }));
+    const trophies = await screen.findByRole('dialog', { name: 'Succès' });
+    expect(within(trophies).getByText('En mission')).toBeVisible();
+    expect(within(trophies).getByText(/Obtenu le/)).toBeVisible();
+  });
+
+  it('désactiver la gamification ramène la page Moi sobre', async () => {
+    const { user, ports } = renderScreen(<MePage />);
+    await screen.findByTestId('home-room');
+    await user.click(screen.getByRole('button', { name: 'Réglages' }));
+    const settings = await screen.findByRole('dialog', { name: 'Réglages' });
+    await user.click(within(settings).getByRole('button', { name: 'Apparence et suivi' }));
+    const sheet = await screen.findByRole('dialog', { name: 'Apparence et suivi' });
+    await user.click(within(sheet).getByRole('switch', { name: /Chez Nutry/ }));
+    await waitFor(() => {
+      expect(ports.state.settings.gamification).toBe(false);
+    });
+    await user.keyboard('{Escape}');
+    expect(await screen.findByRole('heading', { name: 'Moi', level: 1 })).toBeVisible();
+    expect(screen.queryByTestId('home-room')).toBeNull();
+    expect(screen.getByRole('button', { name: /Favoris/ })).toBeVisible();
+  });
+});
+
+describe('dessins de la maison', () => {
+  it('chaque objet a son dessin et sa vignette', () => {
+    for (const id of HOME_ITEM_IDS) {
+      expect(ITEM_DRAWINGS[id], id).toBeDefined();
+      const { container, unmount } = render(<ItemThumb id={id} uid={id} lit />);
+      expect(container.querySelector('svg')?.childElementCount, id).toBeGreaterThan(0);
+      unmount();
+    }
+  });
+
+  it('chaque pièce se dessine, de jour comme de nuit, en toute saison', () => {
+    const layout = {
+      murs: 'papier-nuit',
+      sol: 'sol-damier',
+      fenetre: 'fenetre-hublot',
+      plafond: 'guirlande',
+      tapis: 'tapis-arc',
+    } as const;
+    for (const room of ROOM_IDS) {
+      for (const season of SEASONS) {
+        for (const period of ['matin', 'jour', 'soir', 'nuit'] as const) {
+          const { container, unmount } = render(
+            <Room room={room} layout={layout} period={period} season={season} />,
+          );
+          expect(container.querySelector('svg')).toHaveAttribute('data-period', period);
+          unmount();
+        }
+      }
+    }
+  });
+
+  it('les animations sont coupées par prefers-reduced-motion', () => {
+    for (const css of [roomCss, homeRoomCss]) {
+      expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\)/);
+    }
+    expect(homeRoomCss).toMatch(/\.wander,\s*\.wanderSeat,\s*\.hop/);
+  });
+});

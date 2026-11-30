@@ -60,20 +60,20 @@ const errors = (raw: unknown): string => {
 const clone = (raw: Raw): Raw => structuredClone(raw);
 
 describe('migration 3 → 4', () => {
-  it('SNAPSHOT_SCHEMA_VERSION vaut 4 et une migration part de la version 3', () => {
-    expect(SNAPSHOT_SCHEMA_VERSION).toBe(4);
-    expect(Object.keys(SNAPSHOT_MIGRATIONS).map(Number)).toEqual([1, 2, 3]);
+  it('une migration part de la version 3 (la version courante est 5 depuis Chez Nutry)', () => {
+    expect(SNAPSHOT_SCHEMA_VERSION).toBe(5);
+    expect(Object.keys(SNAPSHOT_MIGRATIONS).map(Number)).toEqual([1, 2, 3, 4]);
   });
 
   it('un export v3 devient un export v4 sans Sport : listes vides, pas de profil sportif', async () => {
     const raw = await sportBackup();
     const v3 = clone(raw);
-    for (const key of SPORT_KEYS) delete v3[key];
+    for (const key of [...SPORT_KEYS, 'home']) delete v3[key];
     v3['schemaVersion'] = 3;
     const result = parseBackupFile(v3);
     if (!result.ok) throw new Error(result.errors.join(' | '));
     expect(result.snapshot).toMatchObject({
-      schemaVersion: 4,
+      schemaVersion: 5,
       trainingPlans: [],
       sessionLogs: [],
       painReports: [],
@@ -94,7 +94,7 @@ describe('migration 3 → 4', () => {
   it('v1 → v4 : toutes les migrations s’enchaînent', async () => {
     const raw = await sportBackup();
     const v1 = clone(raw);
-    for (const key of [...SPORT_KEYS, 'companion']) delete v1[key];
+    for (const key of [...SPORT_KEYS, 'companion', 'home']) delete v1[key];
     v1['schemaVersion'] = 1;
     v1['quiz'] = {
       seenIds: [],
@@ -103,14 +103,14 @@ describe('migration 3 → 4', () => {
       daily: { date: '2026-11-23', questionId: 'q1' },
     };
     const result = parseBackupFile(v1);
-    expect(result.ok && result.snapshot.schemaVersion).toBe(4);
+    expect(result.ok && result.snapshot.schemaVersion).toBe(5);
   });
 });
 
 describe('aller-retour 4 → 4', () => {
   it('un export avec du Sport est relu à l’identique par le validateur Zod', async () => {
     const raw = await sportBackup();
-    expect(raw['schemaVersion']).toBe(4);
+    expect(raw['schemaVersion']).toBe(5);
     for (const key of SPORT_KEYS) expect(raw[key], key).toBeDefined();
     const result = parseBackupFile(raw);
     if (!result.ok) throw new Error(result.errors.join(' | '));

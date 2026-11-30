@@ -11,7 +11,7 @@ interface NutryProps {
   readonly look: CompanionLook;
   readonly mood?: CompanionMood;
   readonly size?: NutrySize;
-  readonly className?: string;
+  readonly className?: string | undefined;
 }
 
 const MOOD_PHRASES: Readonly<Record<CompanionMood, string>> = {

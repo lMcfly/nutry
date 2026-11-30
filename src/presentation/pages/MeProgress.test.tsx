@@ -13,7 +13,7 @@ async function openMeasureSheet(user: User): Promise<HTMLElement> {
 
 describe('<MePage />', () => {
   it('une page : Nutry et série en haut, progrès en cartes sans pourcentage, accès aux feuilles', async () => {
-    const { user } = renderScreen(<MePage />);
+    const { user } = renderScreen(<MePage />, { gamification: false });
     expect(await screen.findByText(/Pas de série en cours/)).toBeVisible();
     expect(screen.getByRole('img', { name: /^Nutry, la petite boule/ })).toBeVisible();
     // L'équilibre est une carte à pastilles qui ouvre une feuille (pas de jauges sur l'écran).
@@ -32,10 +32,10 @@ describe('<MePage />', () => {
   });
 
   it('saisie hebdomadaire, courbe accessible et suppression', async () => {
-    const existing = createTestUseCases({ profile: TEST_PROFILE });
+    const existing = createTestUseCases({ gamification: false, profile: TEST_PROFILE });
     existing.ports.state.progress.set('2026-11-09', { date: '2026-11-09', weightKg: 63 });
     existing.ports.state.progress.set('2026-11-16', { date: '2026-11-16', weightKg: 62.4 });
-    const { user, ports } = renderScreen(<MePage />, { existing });
+    const { user, ports } = renderScreen(<MePage />, { gamification: false, existing });
     const sheet = await openMeasureSheet(user);
     await user.type(within(sheet).getByLabelText('Poids'), '62,1');
     await user.click(within(sheet).getByRole('button', { name: 'Enregistrer' }));
@@ -58,10 +58,10 @@ describe('<MePage />', () => {
   });
 
   it('une 2e saisie dans la semaine met à jour la mesure de la semaine', async () => {
-    const existing = createTestUseCases({ profile: TEST_PROFILE });
+    const existing = createTestUseCases({ gamification: false, profile: TEST_PROFILE });
     existing.ports.clock.set('2026-11-25T10:00:00.000Z');
     existing.ports.state.progress.set('2026-11-24', { date: '2026-11-24', waistCm: 80 });
-    const { user } = renderScreen(<MePage />, { existing });
+    const { user } = renderScreen(<MePage />, { gamification: false, existing });
     const sheet = await openMeasureSheet(user);
     await user.type(within(sheet).getByLabelText('Tour de taille'), '79');
     await user.click(within(sheet).getByRole('button', { name: 'Enregistrer' }));
@@ -70,6 +70,7 @@ describe('<MePage />', () => {
 
   it('suivi du poids désactivé par défaut : formulation douce et activation', async () => {
     const { user, ports } = renderScreen(<MePage />, {
+      gamification: false,
       profile: { ...TEST_PROFILE, age: 16 },
     });
     const card = (await screen.findByRole('heading', { name: /Suivi du poids/ })).closest(
@@ -99,6 +100,7 @@ describe('<MePage />', () => {
     'profil protégé (%s) : suivi masqué, carte douce sans jugement',
     async (_label, overrides) => {
       const { user } = renderScreen(<MePage />, {
+        gamification: false,
         profile: { ...TEST_PROFILE, ...overrides },
       });
       const card = (await screen.findByRole('heading', { name: /Suivi du poids/ })).closest(
@@ -114,8 +116,8 @@ describe('<MePage />', () => {
   );
 
   it('profil standard : poids proposé, pas de carte de suivi désactivé', async () => {
-    const existing = createTestUseCases({ profile: TEST_PROFILE });
-    const { user } = renderScreen(<MePage />, { existing });
+    const existing = createTestUseCases({ gamification: false, profile: TEST_PROFILE });
+    const { user } = renderScreen(<MePage />, { gamification: false, existing });
     const sheet = await openMeasureSheet(user);
     expect(within(sheet).getByLabelText('Poids')).toBeInTheDocument();
     await user.click(within(sheet).getByRole('button', { name: 'Fermer' }));
@@ -123,9 +125,9 @@ describe('<MePage />', () => {
   });
 
   it('profil standard qui a mis le suivi en pause : formulation « en pause »', async () => {
-    const existing = createTestUseCases({ profile: TEST_PROFILE });
+    const existing = createTestUseCases({ gamification: false, profile: TEST_PROFILE });
     await existing.useCases.setWeightTracking(false);
-    renderScreen(<MePage />, { existing });
+    renderScreen(<MePage />, { gamification: false, existing });
     const card = (await screen.findByRole('heading', { name: /Suivi du poids/ })).closest(
       'section',
     );
@@ -133,7 +135,7 @@ describe('<MePage />', () => {
   });
 
   it('liste favoris et historique des menus', async () => {
-    const existing = createTestUseCases({ profile: TEST_PROFILE });
+    const existing = createTestUseCases({ gamification: false, profile: TEST_PROFILE });
     const plan = await existing.useCases.getCurrentPlan();
     if (plan.status !== 'ready') throw new Error('pas de menu');
     const meal = plan.plan.meals.find((m) => !m.isLeftover);
@@ -143,7 +145,7 @@ describe('<MePage />', () => {
       mealId: meal.id,
       verdict: 'up',
     });
-    const { user } = renderScreen(<MePage />, { existing });
+    const { user } = renderScreen(<MePage />, { gamification: false, existing });
     const name = plan.recipes[meal.recipeId]?.name ?? '';
     await user.click(await screen.findByRole('button', { name: /Favoris/ }));
     const favorites = await screen.findByRole('dialog', { name: 'Mes recettes favorites' });
