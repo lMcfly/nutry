@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
+import { Finger, carouselCenter } from './gestes';
 import {
   completeOnboarding,
   completeSportOnboarding,
@@ -289,4 +290,34 @@ test('captures Sport : fin de séance, niveau d’activité suggéré, accessoir
   await sheet.getByRole('button', { name: 'Bandeau' }).click();
   await page.waitForTimeout(700);
   await page.screenshot({ path: 'docs/captures/nutry-sport.png' });
+});
+
+test('captures du carrousel des repas (aperçu, milieu de glissé) et du partage', async ({
+  page,
+}) => {
+  test.setTimeout(90_000);
+  await page.goto('./');
+  await completeOnboarding(page);
+  await dismissQuiz(page);
+  await expect(page.getByTestId('meal')).toHaveCount(1);
+  // Un jour au milieu de la semaine : cartes voisines des deux côtés.
+  await page.getByRole('tablist', { name: 'Jours de la semaine' }).getByRole('tab').nth(2).click();
+  await page.getByRole('tab', { name: 'Dîner' }).click();
+  await page.waitForTimeout(500);
+  await photosLoaded(page);
+  await page.screenshot({ path: 'docs/captures/menu-carrousel-peek.png' });
+
+  const from = await carouselCenter(page);
+  const finger = await Finger.down(page, from.x, from.y);
+  await finger.moveBy(-from.width * 0.3);
+  await page.waitForTimeout(200);
+  await page.screenshot({ path: 'docs/captures/menu-carrousel-glisse.png' });
+  await finger.up();
+
+  await page.getByRole('link', { name: 'Courses' }).click();
+  await expect(page.getByRole('heading', { name: 'Mes courses', level: 1 })).toBeVisible();
+  await page.getByRole('button', { name: 'Partager', exact: true }).click();
+  await expect(page.getByTestId('share-preview')).toContainText('Courses Nutry');
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: 'docs/captures/courses-partage.png' });
 });

@@ -104,7 +104,7 @@ export type { QuizView, QuizAnswerView } from './quiz';
 export type { RateMealInput } from './ratings';
 export { DEVICE_KEYS, EXERCISE_BODIES } from './settings';
 export type { ExerciseBody } from './settings';
-export type { ShoppingResult, ShoppingView } from './shopping';
+export type { ShoppingResult, ShoppingShare, ShoppingShareOptions, ShoppingView } from './shopping';
 export type { ShareResult } from '../ports';
 export { MANUAL_ITEM_MAX_LENGTH } from './shopping';
 export type {

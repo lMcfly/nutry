@@ -1,6 +1,6 @@
 import { useCallback, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import type { RecipeView } from '@application/usecases';
 import { useDependencies } from '../app/dependencies';
 import { ButtonLink } from '../components/Button';
@@ -20,6 +20,7 @@ import { useAsync } from '../hooks/useAsync';
 import { useMediaQuery } from '../hooks/useMediaQuery';
 import { useRecipePhoto } from '../hooks/useRecipePhotos';
 import { usePageTitle } from '../hooks/usePageTitle';
+import { isPlainClick, usePhotoTransition } from '../transitions/photoTransition';
 import { DishImage } from '../illustrations/DishImage';
 import {
   ALLERGEN_LABELS,
@@ -198,6 +199,7 @@ function KeyFacts({ view }: SectionProps) {
 
 export function RecipePage() {
   const { id = '' } = useParams();
+  const navigate = useNavigate();
   const { getRecipeView, rateMeal } = useDependencies();
   const toast = useToast();
   const checkCelebration = useCelebrationCheck();
@@ -214,6 +216,8 @@ export function RecipePage() {
   const view = state.status === 'ready' ? state.data : undefined;
   const photo = useRecipePhoto(view?.recipe.id);
   usePageTitle(view?.recipe.name ?? 'Recette', headingRef);
+  // La photo d'arrivée de la transition depuis le menu, et le départ de celle du retour.
+  const shared = usePhotoTransition(view?.recipe.id);
 
   if (state.status !== 'ready') {
     return (
@@ -263,6 +267,7 @@ export function RecipePage() {
       ratio="4 / 3"
       priority
       className={className}
+      frameRef={shared.ref}
     />
   );
 
@@ -274,7 +279,19 @@ export function RecipePage() {
 
   const topBar = (
     <div className={styles.topbar}>
-      <Link to="/semaine" className={styles.back} aria-label="Retour : Ma semaine">
+      <Link
+        to="/semaine"
+        className={styles.back}
+        aria-label="Retour : Ma semaine"
+        onClick={(event) => {
+          // Depuis le menu : la photo retourne dans sa carte (sinon, retour simple).
+          if (!meal || !isPlainClick(event)) return;
+          event.preventDefault();
+          shared.run(() => {
+            void navigate('/semaine');
+          });
+        }}
+      >
         <ArrowLeftIcon />
       </Link>
       {meal && (

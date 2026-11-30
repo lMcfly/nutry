@@ -8,6 +8,7 @@ export type {
 } from './shopping.types';
 export {
   EMPTY_SHOPPING_STATE,
+  SECTION_EMOJIS,
   SECTION_LABELS,
   SHOPPING_SECTIONS,
   addManualItem,
@@ -18,8 +19,8 @@ export {
   uncheckAll,
 } from './list';
 export type { BuildShoppingListInput } from './list';
-export { formatShoppingListText } from './format';
-export type { FormatShoppingOptions } from './format';
+export { formatShoppingListText, shoppingShareLinks, shoppingShareTitle } from './format';
+export type { FormatShoppingOptions, ShoppingShareLinks } from './format';
 export {
   formatIngredient,
   formatIngredientText,

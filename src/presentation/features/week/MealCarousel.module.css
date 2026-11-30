@@ -1,0 +1,61 @@
+/*
+ * Carrousel des repas (téléphone). La piste déborde jusqu'aux bords de l'écran (elle annule les
+ * marges de la coque) ; chaque carte fait 78 % de la largeur et s'accroche au centre : de part
+ * et d'autre, environ 9 % de la carte voisine dépasse. L'accroche et l'inertie sont celles du
+ * navigateur (`scroll-snap`), `scroll-snap-stop: always` impose une carte à la fois.
+ */
+.track {
+  --slide: 78%;
+
+  display: flex;
+  flex: 1;
+  gap: var(--space-2);
+  min-height: 0;
+  margin-inline: calc(-1 * max(var(--gutter), env(safe-area-inset-left)))
+    calc(-1 * max(var(--gutter), env(safe-area-inset-right)));
+  overflow: auto hidden;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+
+.track::-webkit-scrollbar {
+  display: none;
+}
+
+.track:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: -3px;
+  border-radius: var(--radius-xl);
+}
+
+.slide {
+  display: flex;
+  flex: 0 0 var(--slide);
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  scroll-snap-align: center;
+  scroll-snap-stop: always;
+}
+
+/* Marges des extrémités : la première et la dernière carte se centrent aussi. */
+.slide:first-child {
+  margin-inline-start: calc(50% - var(--slide) / 2);
+}
+
+.slide:last-child {
+  margin-inline-end: calc(50% - var(--slide) / 2);
+}
+
+.slide[data-active='false'] {
+  cursor: pointer;
+}
+
+.inner {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}

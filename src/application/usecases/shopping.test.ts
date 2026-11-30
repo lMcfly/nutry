@@ -105,6 +105,39 @@ describe('liste de courses', () => {
   it('partage le texte des articles restant à acheter', async () => {
     const { uc, ports } = await setup(true, 'copied');
     await expect(uc.shareShoppingList()).resolves.toBe('copied');
-    expect(ports.sharer.shared[0]).toMatch(/^Ma liste de courses Nutry/);
+    expect(ports.sharer.shared[0]).toMatch(/^Courses Nutry — semaine du \d{1,2}(er)? \p{L}+\n\n/u);
+  });
+
+  it('prépare le message (texte, liens, partage système) sans rien envoyer', async () => {
+    const { uc, ports } = await setup();
+    const share = await uc.prepareShoppingShare();
+    if (share.status !== 'ready') throw new Error('message attendu');
+    expect(share.title).toMatch(/^Courses Nutry — semaine du /);
+    expect(share.text.startsWith(share.title)).toBe(true);
+    expect(share.smsHref).toBe(`sms:?&body=${encodeURIComponent(share.text)}`);
+    expect(share.mailtoHref).toMatch(/^mailto:\?subject=/);
+    expect(share.nativeShare).toBe(true);
+    expect(ports.sharer.shared).toEqual([]);
+    const solo = createInMemoryPorts({ recipes: FIXTURE_RECIPES, nativeShare: false });
+    const other = createUseCases(solo);
+    await other.saveProfile(makeProfile());
+    await expect(other.prepareShoppingShare()).resolves.toMatchObject({ nativeShare: false });
+  });
+
+  it('laisse de côté les articles cochés, ou les garde marqués selon le choix', async () => {
+    const { uc, ports } = await setup();
+    const first = items(ready(await uc.getShoppingList()))[0];
+    if (!first) throw new Error('article attendu');
+    await uc.toggleShoppingItem(first.key);
+    const without = await uc.prepareShoppingShare();
+    const withTaken = await uc.prepareShoppingShare({ includeChecked: true });
+    if (without.status !== 'ready' || withTaken.status !== 'ready') throw new Error('prêt');
+    expect(without.text).not.toMatch(/^✓ /m);
+    expect(withTaken.text).toMatch(/^✓ /m);
+    await uc.shareShoppingList({ includeChecked: true });
+    expect(ports.sharer.shared.at(-1)).toBe(withTaken.text);
+    await expect(createUseCases(createInMemoryPorts()).prepareShoppingShare()).resolves.toEqual({
+      status: 'no-profile',
+    });
   });
 });

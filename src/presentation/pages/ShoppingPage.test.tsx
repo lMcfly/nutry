@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { ShoppingPage } from './ShoppingPage';
 import { renderScreen } from '../testing/renderApp';
 
-/** Ouvre le menu « ⋯ » de la liste puis choisit une ligne (Partager, Tout décocher). */
+/** Ouvre le menu « ⋯ » de la liste puis choisit une ligne (Tout décocher). */
 async function fromMenu(user: ReturnType<typeof renderScreen>['user'], name: string | RegExp) {
   await user.click(await screen.findByRole('button', { name: 'Plus d’options' }));
   const menu = await screen.findByRole('dialog', { name: 'Ma liste' });
@@ -109,26 +109,79 @@ describe('<ShoppingPage />', () => {
     });
   });
 
-  it('partage, sinon copie avec un message', async () => {
-    const { user, ports } = renderScreen(<ShoppingPage />, { shareResult: 'copied' });
-    await fromMenu(user, /Partager/);
-    expect(await screen.findByText(/Liste copiée/)).toBeInTheDocument();
-    expect(ports.sharer.shared[0]).toMatch(/Ma liste de courses Nutry/);
+  /** Ouvre la feuille « Partager ma liste » depuis le bouton de l'en-tête. */
+  async function openShare(user: ReturnType<typeof renderScreen>['user']) {
+    await user.click(await screen.findByRole('button', { name: 'Partager' }));
+    return screen.findByRole('dialog', { name: 'Partager ma liste' });
+  }
+
+  it('Partager : aperçu du message, puis feuille de partage du système sur appui seulement', async () => {
+    const { user, ports } = renderScreen(<ShoppingPage />, { shareResult: 'shared' });
+    const sheet = await openShare(user);
+    const preview = await within(sheet).findByTestId('share-preview');
+    await waitFor(() => {
+      expect(preview.textContent).toMatch(/^Courses Nutry — semaine du /);
+    });
+    // Rien n'est parti tant qu'on n'a pas appuyé.
+    expect(ports.sharer.shared).toHaveLength(0);
+    expect(within(sheet).queryByRole('link', { name: /SMS/ })).toBeNull();
+    await user.click(within(sheet).getByRole('button', { name: 'Partager' }));
+    await waitFor(() => {
+      expect(ports.sharer.shared).toHaveLength(1);
+    });
+    expect(ports.sharer.shared[0]).toBe(preview.textContent);
+    expect(screen.queryByText('Liste copiée')).toBeNull();
   });
 
-  it('partage annulé : aucun message d’erreur', async () => {
+  it('Partager : le choix des articles cochés change le texte', async () => {
+    const { user } = renderScreen(<ShoppingPage />);
+    await user.click(
+      await screen.findAllByRole('checkbox').then((boxes) => boxes[0] as HTMLElement),
+    );
+    const sheet = await openShare(user);
+    const preview = await within(sheet).findByTestId('share-preview');
+    await waitFor(() => {
+      expect(preview.textContent).toMatch(/^Courses Nutry/);
+    });
+    expect(preview.textContent).not.toMatch(/^✓ /m);
+    await user.click(within(sheet).getByRole('radio', { name: /garder, avec ✓/i }));
+    await waitFor(() => {
+      expect(preview.textContent).toMatch(/^✓ /m);
+    });
+  });
+
+  it('sans feuille de partage : copie avec « Liste copiée » et propose SMS et courriel', async () => {
+    const { user, ports } = renderScreen(<ShoppingPage />, {
+      shareResult: 'copied',
+      nativeShare: false,
+    });
+    const sheet = await openShare(user);
+    const sms = await within(sheet).findByRole('link', { name: 'Par SMS' });
+    expect(sms.getAttribute('href')).toMatch(/^sms:\?&body=Courses%20Nutry/);
+    expect(within(sheet).getByRole('link', { name: 'Par courriel' }).getAttribute('href')).toMatch(
+      /^mailto:\?subject=/,
+    );
+    await user.click(within(sheet).getByRole('button', { name: 'Copier la liste' }));
+    expect(await screen.findByText('Liste copiée')).toBeInTheDocument();
+    expect(ports.sharer.shared).toHaveLength(1);
+  });
+
+  it('partage annulé : aucun message d’erreur, la feuille reste ouverte', async () => {
     const { user, ports } = renderScreen(<ShoppingPage />, { shareResult: 'cancelled' });
-    await fromMenu(user, /Partager/);
+    const sheet = await openShare(user);
+    await user.click(await within(sheet).findByRole('button', { name: 'Partager' }));
     await waitFor(() => {
       expect(ports.sharer.shared).toHaveLength(1);
     });
     expect(screen.queryByText(/partage n’a pas fonctionné/)).toBeNull();
     expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getByRole('dialog', { name: 'Partager ma liste' })).toBeInTheDocument();
   });
 
   it('partage impossible : message d’erreur', async () => {
     const { user } = renderScreen(<ShoppingPage />, { shareResult: 'failed' });
-    await fromMenu(user, /Partager/);
+    const sheet = await openShare(user);
+    await user.click(await within(sheet).findByRole('button', { name: 'Partager' }));
     expect(await screen.findByText(/partage n’a pas fonctionné/)).toBeInTheDocument();
   });
 });

@@ -43,10 +43,6 @@
   min-height: 0;
 }
 
-.swipe {
-  flex: 1;
-}
-
 /* Tablette et ordinateur : les repas du jour sont affichés ensemble (sans onglets). */
 .dayMeals {
   display: grid;

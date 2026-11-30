@@ -13,6 +13,8 @@ import {
   formatNumberFr,
   formatQuantity,
   formatShoppingListText,
+  shoppingShareLinks,
+  shoppingShareTitle,
   manualKey,
   removeManualItem,
   roundForShopping,
@@ -279,6 +281,26 @@ describe('quantités lisibles', () => {
   });
 });
 
+describe('shoppingShareTitle et shoppingShareLinks', () => {
+  it('titre le message avec la semaine du menu', () => {
+    expect(shoppingShareTitle('2026-11-30')).toBe('Courses Nutry — semaine du 30 novembre');
+    expect(shoppingShareTitle('2026-06-01')).toBe('Courses Nutry — semaine du 1er juin');
+    expect(shoppingShareTitle('2026-12-28')).toBe('Courses Nutry — semaine du 28 décembre');
+    expect(() => shoppingShareTitle('hier')).toThrow(RangeError);
+  });
+
+  it('encode le texte dans des liens sms: et mailto: (rien n’est envoyé sans appui)', () => {
+    const text = 'Courses & café\n- 2 œufs';
+    const links = shoppingShareLinks('Courses Nutry', text);
+    expect(links.sms).toBe(`sms:?&body=${encodeURIComponent(text)}`);
+    expect(links.mailto).toBe(
+      `mailto:?subject=${encodeURIComponent('Courses Nutry')}&body=${encodeURIComponent(text)}`,
+    );
+    expect(decodeURIComponent(links.sms.split('body=')[1] ?? '')).toBe(text);
+    expect(links.mailto).not.toMatch(/\n| /);
+  });
+});
+
 describe('formatShoppingListText', () => {
   const state = toggleChecked(
     addManualItem(EMPTY_SHOPPING_STATE, { id: 'x', label: 'Café' }),
@@ -292,31 +314,33 @@ describe('formatShoppingListText', () => {
     state,
   });
 
-  it('produit un texte partageable, par rayon, sans les articles cochés', () => {
+  it('produit un texte partageable, par rayon avec son pictogramme, sans les articles cochés', () => {
     expect(formatShoppingListText(list, { title: 'Courses de la semaine' })).toBe(
       [
         'Courses de la semaine',
         '',
-        'Fruits et légumes',
+        '🥕 Fruits et légumes',
         '- haricots verts : 300 g',
         '',
-        'Boucherie et poissonnerie',
+        '🐟 Boucherie et poissonnerie',
         '- 2 pavés de saumon',
         '',
-        'Épicerie',
+        '🫙 Épicerie',
         '- huile d’olive : 1 c. à soupe',
         '- riz complet : 120 g',
         '',
-        'Divers',
+        '🧺 Divers',
         '- Café',
       ].join('\n'),
     );
   });
 
-  it('peut inclure les articles cochés', () => {
-    expect(formatShoppingListText(list, { includeChecked: true })).toMatch(
-      /^Liste de courses\n[\s\S]*- 1 citron\n/,
+  it('peut garder les articles cochés : après ceux à acheter, marqués d’un ✓', () => {
+    const text = formatShoppingListText(list, { includeChecked: true });
+    expect(text).toMatch(
+      /^Liste de courses\n\n🥕 Fruits et légumes\n- haricots verts : 300 g\n✓ 1 citron\n/,
     );
+    expect(text.match(/^✓ /gm)).toHaveLength(1);
   });
 
   it('reste neutre sur une liste vide et félicite quand tout est coché', () => {

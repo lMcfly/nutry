@@ -212,7 +212,7 @@ describe('QA courses : arrondis et texte partagé', () => {
       userPortionFactor: 1,
     });
     const text = formatShoppingListText(list);
-    expect(text).toBe('Liste de courses\n\nÉpicerie\n- farine de sarrasin : 1,15 kg');
+    expect(text).toBe('Liste de courses\n\n🫙 Épicerie\n- farine de sarrasin : 1,15 kg');
     expect(text).not.toMatch(/\d[.,]\d{3,}/);
   });
 });

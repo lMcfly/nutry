@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes, ReactNode } from 'react';
+import type { AnchorHTMLAttributes, ButtonHTMLAttributes, ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import type { LinkProps } from 'react-router-dom';
 import styles from './Button.module.css';
@@ -72,5 +72,29 @@ export function ButtonLink({
       )}
       {children}
     </Link>
+  );
+}
+
+type ButtonAnchorProps = CommonProps & AnchorHTMLAttributes<HTMLAnchorElement>;
+
+/** Lien hors de l'app (`sms:`, `mailto:`) avec l'apparence d'un bouton. */
+export function ButtonAnchor({
+  variant,
+  block,
+  small,
+  icon,
+  className,
+  children,
+  ...rest
+}: ButtonAnchorProps) {
+  return (
+    <a className={classes({ variant, block, small }, className)} {...rest}>
+      {icon !== undefined && (
+        <span className={styles.icon} aria-hidden="true">
+          {icon}
+        </span>
+      )}
+      {children}
+    </a>
   );
 }

@@ -55,6 +55,7 @@ export interface SetupOptions {
   /** Laisser la carte quiz s'afficher (masquée par défaut). */
   readonly quiz?: boolean;
   readonly shareResult?: ShareResult;
+  readonly nativeShare?: boolean;
   readonly quizState?: QuizState;
   /** Session de quiz déjà ouverte (portée `session` de l'appareil) : même ouverture. */
   readonly quizSessionId?: string;
@@ -75,6 +76,7 @@ export function createTestUseCases(options: SetupOptions = {}): {
     ...(options.photos ? { photos: options.photos } : {}),
     questions: options.questions ?? TEST_QUESTIONS,
     ...(options.shareResult ? { shareResult: options.shareResult } : {}),
+    ...(options.nativeShare === undefined ? {} : { nativeShare: options.nativeShare }),
   });
   if (options.profile) ports.state.profile = options.profile;
   if (options.quizState) ports.state.quiz = options.quizState;

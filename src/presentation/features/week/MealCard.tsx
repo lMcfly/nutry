@@ -1,5 +1,5 @@
 import { useId, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import type { RatingVerdict } from '@domain/preferences';
 import type { PlannedMeal } from '@domain/mealplan';
 import type { Recipe } from '@domain/recipe';
@@ -9,6 +9,7 @@ import { RecycleIcon, SwapIcon, ThumbDownIcon, ThumbUpIcon } from '../../compone
 import { RoundIconButton } from '../../components/RoundIconButton';
 import { DAY_LABELS, LEVEL_LABELS, SLOT_LABELS, formatMinutes } from '../../i18n/labels';
 import { useRecipePhoto } from '../../hooks/useRecipePhotos';
+import { isPlainClick, usePhotoTransition } from '../../transitions/photoTransition';
 import { DishImage } from '../../illustrations/DishImage';
 import { BREAD_SUGGESTION } from '../recipe/suggestions';
 import styles from './MealCard.module.css';
@@ -27,6 +28,8 @@ interface MealCardProps {
   readonly onRate: (meal: PlannedMeal, verdict: RatingVerdict) => void;
   /** Va au repas lié (restes). */
   readonly onGoTo: (mealId: string) => void;
+  /** Carte voisine qui dépasse du carrousel : même rendu, mais inerte (ni lue ni focalisable). */
+  readonly inactive?: boolean | undefined;
 }
 
 /** « dîner de lundi ». */
@@ -50,29 +53,34 @@ export function MealCard({
   onReplace,
   onRate,
   onGoTo,
+  inactive = false,
 }: MealCardProps) {
   const titleId = useId();
   const [whyOpen, setWhyOpen] = useState(false);
   const verdict = rating?.verdict;
   const name = recipe?.name ?? 'Recette indisponible';
   const photo = useRecipePhoto(recipe?.id);
+  const navigate = useNavigate();
+  // Retour depuis la recette : seule la carte active reprend la photo (elle ne vole pas le nom).
+  const shared = usePhotoTransition(recipe?.id, !inactive);
 
   return (
     <article
       className={styles.card}
       aria-labelledby={titleId}
-      data-testid="meal"
+      data-testid={inactive ? 'meal-peek' : 'meal'}
       data-meal-id={meal.id}
     >
       <DishImage
         recipe={recipe}
         src={photo?.src}
         srcSet={photo?.srcSet}
-        sizes="(min-width: 1000px) 40vw, (min-width: 768px) 50vw, 100vw"
+        sizes="(min-width: 1000px) 40vw, (min-width: 768px) 50vw, 78vw"
         alt={name}
         ratio="4 / 3"
         priority
         className={styles.art}
+        frameRef={shared.ref}
       />
 
       <div className={styles.text}>
@@ -82,6 +90,14 @@ export function MealCard({
               to={`/recette/${recipe.id}`}
               className={styles.titleLink}
               aria-label={`Voir la recette : ${name}`}
+              onClick={(event) => {
+                // La photo glisse jusqu'à la fiche (repli sans animation : navigation normale).
+                if (!isPlainClick(event)) return;
+                event.preventDefault();
+                shared.run(() => {
+                  void navigate(`/recette/${recipe.id}`);
+                });
+              }}
             >
               {name}
             </Link>

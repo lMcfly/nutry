@@ -92,15 +92,7 @@ export const AISLE_LABELS: Readonly<Record<Aisle, string>> = {
   surgeles: 'Surgelés',
 };
 
-export const SECTION_EMOJIS: Readonly<Record<ShoppingSectionKey, string>> = {
-  'fruits-legumes': '🥕',
-  'boucherie-poissonnerie': '🐟',
-  frais: '🧀',
-  boulangerie: '🥖',
-  epicerie: '🫙',
-  surgeles: '❄️',
-  divers: '🧺',
-};
+export { SECTION_EMOJIS } from '@domain/shopping';
 
 export const SECTION_TITLES: Readonly<Record<ShoppingSectionKey, string>> = {
   ...AISLE_LABELS,

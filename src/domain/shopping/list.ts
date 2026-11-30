@@ -26,6 +26,17 @@ export const SECTION_LABELS: Readonly<Record<ShoppingSectionKey, string>> = {
   divers: 'Divers',
 };
 
+/** Pictogramme de chaque rayon (écran Courses et texte partagé). */
+export const SECTION_EMOJIS: Readonly<Record<ShoppingSectionKey, string>> = {
+  'fruits-legumes': '🥕',
+  'boucherie-poissonnerie': '🐟',
+  frais: '🧀',
+  boulangerie: '🥖',
+  epicerie: '🫙',
+  surgeles: '❄️',
+  divers: '🧺',
+};
+
 export const EMPTY_SHOPPING_STATE: ShoppingState = { checkedKeys: [], manualItems: [] };
 
 /** L'eau du robinet n'a pas sa place dans la liste. */

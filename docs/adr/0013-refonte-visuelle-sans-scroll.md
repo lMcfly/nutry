@@ -207,3 +207,21 @@ pourcentages déplaisent, Nutry doit être mis en valeur, Profil et Progrès son
   titre et infos), puis onglets Ingrédients / Préparation / Infos. Retour et favori dans une fine
   barre en haut. Cases à cocher locales (non enregistrées). Pas de portions − / + : la fiche n'en avait
   pas.
+
+## Carrousel des repas, transition partagée et partage des courses (révision du 2026-11-30)
+
+- **Carrousel (téléphone)** : `MealCarousel` remplace `Swipeable` dans la Semaine (`Swipeable` reste
+  utilisé par le Sport). Piste à accroche native (`scroll-snap`, une carte à la fois), cartes de 78 %
+  de large : environ 9 % de la précédente et de la suivante dépassent. La carte la plus proche du
+  centre devient active pendant le glissé (jour et onglet repas suivent). Seules les cartes à ±2 sont
+  dessinées ; les voisines sont inertes et masquées aux lecteurs d'écran, les toucher les amène au
+  centre. Flèches gauche et droite, boutons ‹ › et onglets restent disponibles ; annonce « Dîner,
+  mardi ». Dès 768 px les repas du jour restent affichés ensemble, sans carrousel.
+- **Transition partagée** : `document.startViewTransition` appelé par `transitions/photoTransition.ts`,
+  le nom `dish-photo` étant posé par la classe `.vt-photo` (CSP). L'option `viewTransition` de
+  react-router n'existe qu'avec un routeur de données : sans effet avec `HashRouter` (ADR 0003). Repli
+  sans animation si l'API manque ou en `prefers-reduced-motion`. Le retour rouvre le repas quitté
+  (`weekSelection`, mémoire volatile).
+- **Partage des courses** : bouton « Partager » dans l'en-tête, feuille avec aperçu et choix des
+  articles cochés (laissés de côté, ou gardés avec ✓). Texte produit par `formatShoppingListText`
+  (domain, ADR 0010). Sans `navigator.share` : copie (« Liste copiée ») et liens `sms:` / `mailto:`.

@@ -409,7 +409,10 @@ export class InMemoryQuizRepository implements QuizRepository {
 
 export class RecordingSharer implements Sharer {
   readonly shared: string[] = [];
-  constructor(private readonly result: ShareResult = 'shared') {}
+  constructor(
+    private readonly result: ShareResult = 'shared',
+    readonly nativeShare = true,
+  ) {}
   share(text: string) {
     this.shared.push(text);
     return Promise.resolve(this.result);
@@ -527,6 +530,8 @@ export function createInMemoryPorts(
     readonly clock?: FixedClock;
     readonly seed?: number;
     readonly shareResult?: ShareResult;
+    /** Faux : pas de feuille de partage du système (repli presse-papiers). */
+    readonly nativeShare?: boolean;
     readonly grantPersistence?: boolean;
   } = {},
 ): InMemoryPorts {
@@ -551,7 +556,7 @@ export function createInMemoryPorts(
     sessionLogs: new InMemorySessionLogRepository(state),
     painReports: new InMemoryPainReportRepository(state),
     wakeLock: new FakeScreenWakeLock(options.wakeLockSupported),
-    sharer: new RecordingSharer(options.shareResult),
+    sharer: new RecordingSharer(options.shareResult, options.nativeShare),
     userData: new InMemoryUserDataStore(state),
     cipher: new FakeCipher(),
     backupValidator: new FakeBackupValidator(),

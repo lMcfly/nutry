@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { MANUAL_ITEM_MAX_LENGTH } from '@application/usecases';
-import type { ShoppingResult, ShoppingView } from '@application/usecases';
+import type { ShoppingResult, ShoppingShareOptions, ShoppingView } from '@application/usecases';
 import { AISLES } from '@domain/recipe';
 import type { Aisle } from '@domain/recipe';
 import type { ShoppingItem } from '@domain/shopping';
@@ -31,6 +31,7 @@ import { panelId, tabId } from '../components/tabIds';
 import { Sheet } from '../components/Sheet';
 import { useToast } from '../components/Toast';
 import { FoodSwitch } from '../features/food/FoodSwitch';
+import { ShareSheet } from '../features/shopping/ShareSheet';
 import { useCelebrationCheck } from '../features/companion/Celebration';
 import { useAsync } from '../hooks/useAsync';
 import { AISLE_LABELS, SECTION_EMOJIS, SECTION_SHORT_LABELS, SECTION_TITLES } from '../i18n/labels';
@@ -151,6 +152,7 @@ export function ShoppingPage() {
     addShoppingItem,
     removeShoppingItem,
     uncheckAllShoppingItems,
+    prepareShoppingShare,
     shareShoppingList,
   } = useDependencies();
   const toast = useToast();
@@ -160,6 +162,8 @@ export function ShoppingPage() {
   const [resetSeen, setResetSeen] = useState(false);
   const [adding, setAdding] = useState(false);
   const [menu, setMenu] = useState(false);
+  const [sharing, setSharing] = useState(false);
+  const [shareBusy, setShareBusy] = useState(false);
   const [activeKey, setActiveKey] = useState<string | undefined>();
   const [basketOpen, setBasketOpen] = useState(false);
   /** Articles qui viennent d'être cochés : ils jouent leur animation avant de rejoindre le panier. */
@@ -228,11 +232,19 @@ export function ShoppingPage() {
     });
   };
 
-  const share = async () => {
-    const result = await shareShoppingList();
-    // `shared` : la feuille de partage suffit ; `cancelled` : la personne a renoncé, rien à dire.
-    if (result === 'copied') toast.show('Liste copiée : colle-la où tu veux.', 'success');
-    else if (result === 'failed') toast.show('Le partage n’a pas fonctionné.', 'error');
+  const share = async (options: ShoppingShareOptions) => {
+    setShareBusy(true);
+    try {
+      const result = await shareShoppingList(options);
+      // `shared` : la feuille de partage du système a fait le travail ; `cancelled` : la personne
+      // a renoncé, on laisse la feuille ouverte sans rien dire.
+      if (result === 'cancelled') return;
+      setSharing(false);
+      if (result === 'copied') toast.show('Liste copiée', 'success');
+      else if (result === 'failed') toast.show('Le partage n’a pas fonctionné.', 'error');
+    } finally {
+      setShareBusy(false);
+    }
   };
 
   const view: ShoppingView | undefined =
@@ -254,13 +266,22 @@ export function ShoppingPage() {
       subtitle={view ? undefined : 'Rangées par rayon'}
       actions={
         view && (
-          <RoundIconButton
-            icon={<MoreIcon />}
-            label="Plus d’options"
-            onClick={() => {
-              setMenu(true);
-            }}
-          />
+          <>
+            <RoundIconButton
+              icon={<ShareIcon />}
+              label="Partager"
+              onClick={() => {
+                setSharing(true);
+              }}
+            />
+            <RoundIconButton
+              icon={<MoreIcon />}
+              label="Plus d’options"
+              onClick={() => {
+                setMenu(true);
+              }}
+            />
+          </>
         )
       }
     >
@@ -419,14 +440,6 @@ export function ShoppingPage() {
       >
         <ListGroup label="Options de la liste">
           <ListRow
-            icon={<ShareIcon />}
-            title="Partager"
-            onClick={() => {
-              setMenu(false);
-              void share();
-            }}
-          />
-          <ListRow
             icon={<CheckIcon />}
             title="Tout décocher"
             disabled={!anyChecked}
@@ -437,6 +450,18 @@ export function ShoppingPage() {
           />
         </ListGroup>
       </Sheet>
+
+      <ShareSheet
+        open={sharing}
+        busy={shareBusy}
+        prepare={prepareShoppingShare}
+        onShare={(options) => {
+          void share(options);
+        }}
+        onClose={() => {
+          setSharing(false);
+        }}
+      />
 
       <Sheet
         open={adding}

@@ -7,5 +7,7 @@ export type ShareResult = 'shared' | 'copied' | 'cancelled' | 'failed';
 
 /** Partage d'un texte (Web Share API, avec repli presse-papiers). */
 export interface Sharer {
+  /** Vrai si la feuille de partage du système est disponible (sinon : presse-papiers). */
+  readonly nativeShare: boolean;
   share(text: string): Promise<ShareResult>;
 }

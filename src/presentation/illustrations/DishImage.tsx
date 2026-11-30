@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import type { Ref } from 'react';
 import { DishIllustration } from './DishIllustration';
 import type { DishSubject } from './match';
 import styles from './DishImage.module.css';
@@ -21,6 +22,8 @@ interface DishImageProps {
   /** Dégradé léger en bas de l'image, pour du texte posé dessus. */
   readonly scrim?: boolean | undefined;
   readonly className?: string | undefined;
+  /** Cadre de l'image (transition partagée vers la fiche recette). */
+  readonly frameRef?: Ref<HTMLDivElement> | undefined;
 }
 
 /**
@@ -37,11 +40,13 @@ export function DishImage({
   priority = false,
   scrim = false,
   className,
+  frameRef,
 }: DishImageProps) {
   const [failedSrc, setFailedSrc] = useState<string | undefined>();
   const showPhoto = src !== undefined && src !== failedSrc;
   return (
     <div
+      ref={frameRef}
       className={[styles.frame, className ?? ''].filter(Boolean).join(' ')}
       style={{ aspectRatio: ratio }}
       data-photo={showPhoto ? 'true' : 'false'}

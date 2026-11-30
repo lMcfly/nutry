@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { CSSProperties } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import type { CompanionView, PlanOrigin, PlanView } from '@application/usecases';
@@ -39,8 +39,6 @@ import { RoundIconButton } from '../components/RoundIconButton';
 import { SegmentedTabs } from '../components/SegmentedTabs';
 import { panelId, tabId } from '../components/tabIds';
 import { Sheet } from '../components/Sheet';
-import { Swipeable } from '../components/Swipeable';
-import type { SwipeDirection } from '../components/Swipeable';
 import { useToast } from '../components/Toast';
 import { Nutry } from '../features/companion/Nutry';
 import { useCelebrationCheck, useCompanionRefresh } from '../features/companion/Celebration';
@@ -49,6 +47,7 @@ import { BALANCE_EMOJIS, BALANCE_TONES } from '../features/plate/balanceTones';
 import { useBackupReminder } from '../features/data/useBackupReminder';
 import { FoodSwitch } from '../features/food/FoodSwitch';
 import { MealCard } from '../features/week/MealCard';
+import { MealCarousel } from '../features/week/MealCarousel';
 import { ReplaceSheet } from '../features/week/ReplaceSheet';
 import { useAsync } from '../hooks/useAsync';
 import { useMediaQuery } from '../hooks/useMediaQuery';
@@ -62,6 +61,7 @@ import {
   formatDayOfMonth,
   plural,
 } from '../i18n/labels';
+import { recallMeal, rememberMeal } from '../transitions/weekSelection';
 import styles from './WeekPage.module.css';
 
 export const DISLIKED_TOAST = 'Compris : ce plat ne reviendra plus dans tes prochains menus.';
@@ -469,29 +469,38 @@ function WeekContent({
     return [...seen.entries()].map(([dayIndex, date]) => ({ dayIndex, date }));
   }, [ordered]);
 
-  const initialId = useMemo(
-    () => (ordered.find((m) => m.date === today) ?? ordered[0])?.id,
-    [ordered, today],
-  );
+  // Au retour de la fiche recette : le repas qu'on regardait ; sinon celui d'aujourd'hui.
+  const initialId = useMemo(() => {
+    const back = recallMeal(view.plan.weekStart, today);
+    return (
+      ordered.find((m) => m.id === back) ??
+      ordered.find((m) => m.date === today) ??
+      ordered[0]
+    )?.id;
+  }, [ordered, today, view.plan.weekStart]);
   const [selectedId, setSelectedId] = useState<string | undefined>(initialId);
-  const [direction, setDirection] = useState<SwipeDirection>('next');
 
   const index = Math.max(
     0,
     ordered.findIndex((m) => m.id === selectedId),
   );
   const meal = ordered[index];
+  const mealId = meal?.id;
+  useEffect(() => {
+    if (mealId) rememberMeal(mealId, view.plan.weekStart, today);
+  }, [mealId, view.plan.weekStart, today]);
+  // La fiche recette est rarement loin : on charge son code pendant que la personne choisit.
+  useEffect(() => {
+    void import('./RecipePage');
+  }, []);
   if (!meal) return null;
 
-  const goTo = (id: string, dir?: SwipeDirection) => {
-    const target = ordered.findIndex((m) => m.id === id);
-    if (target < 0) return;
-    setDirection(dir ?? (target >= index ? 'next' : 'prev'));
-    setSelectedId(id);
+  const goTo = (id: string) => {
+    if (ordered.some((m) => m.id === id)) setSelectedId(id);
   };
-  const step = (dir: SwipeDirection) => {
-    const target = ordered[index + (dir === 'next' ? 1 : -1)];
-    if (target) goTo(target.id, dir);
+  const step = (delta: 1 | -1) => {
+    const target = ordered[index + delta];
+    if (target) goTo(target.id);
   };
   const pickDay = (dayIndex: number) => {
     const sameDay = ordered.filter((m) => m.dayIndex === dayIndex);
@@ -506,8 +515,9 @@ function WeekContent({
   const dayMeals = ordered.filter((m) => m.dayIndex === meal.dayIndex);
   const dayLabel = `${formatDayLong(meal.date)}${meal.date === today ? ', aujourd’hui' : ''}`;
 
-  const renderCard = (m: PlannedMeal) => (
+  const renderCard = (m: PlannedMeal, inactive = false) => (
     <MealCard
+      inactive={inactive}
       key={m.id}
       meal={m}
       recipe={view.recipes[m.recipeId]}
@@ -518,9 +528,7 @@ function WeekContent({
       busy={busy}
       onReplace={onReplace}
       onRate={onRate}
-      onGoTo={(id) => {
-        goTo(id);
-      }}
+      onGoTo={goTo}
     />
   );
 
@@ -565,7 +573,7 @@ function WeekContent({
                 label="Repas précédent"
                 disabled={index === 0}
                 onClick={() => {
-                  step('prev');
+                  step(-1);
                 }}
               />
               <SegmentedTabs
@@ -584,7 +592,7 @@ function WeekContent({
                 label="Repas suivant"
                 disabled={index === ordered.length - 1}
                 onClick={() => {
-                  step('next');
+                  step(1);
                 }}
               />
             </div>
@@ -592,8 +600,9 @@ function WeekContent({
         </div>
 
         <p className="visually-hidden" aria-live="polite">
-          {dayLabel}
-          {dayView ? '' : `, ${SLOT_LABELS[meal.slot].toLowerCase()}`}
+          {dayView
+            ? dayLabel
+            : `${SLOT_LABELS[meal.slot]}, ${DAY_LABELS[meal.dayIndex].toLowerCase()}`}
         </p>
 
         {dayView ? (
@@ -602,7 +611,7 @@ function WeekContent({
             style={{ '--meals': dayMeals.length } as CSSProperties}
             aria-label={`Repas : ${dayLabel}`}
           >
-            {dayMeals.map(renderCard)}
+            {dayMeals.map((m) => renderCard(m))}
           </section>
         ) : (
           <div
@@ -611,14 +620,19 @@ function WeekContent({
             aria-labelledby={tabId('repas', meal.slot)}
             className={styles.panel}
           >
-            <Swipeable
-              className={styles.swipe}
-              itemKey={meal.id}
-              direction={direction}
-              onSwipe={step}
-            >
-              {renderCard(meal)}
-            </Swipeable>
+            <MealCarousel
+              items={ordered.map((m) => ({
+                id: m.id,
+                label: `${SLOT_LABELS[m.slot]}, ${DAY_LABELS[m.dayIndex].toLowerCase()}`,
+              }))}
+              activeId={meal.id}
+              onActiveChange={goTo}
+              label="Repas de la semaine : glisse pour passer au suivant"
+              renderItem={(id, active) => {
+                const m = byId.get(id);
+                return m ? renderCard(m, !active) : null;
+              }}
+            />
           </div>
         )}
 

@@ -16,6 +16,10 @@ const isAbort = (error: unknown): boolean =>
 export class NavigatorSharer implements Sharer {
   constructor(private readonly nav: ShareCapableNavigator) {}
 
+  get nativeShare(): boolean {
+    return typeof this.nav.share === 'function';
+  }
+
   async share(text: string): Promise<ShareResult> {
     if (this.nav.share) {
       try {

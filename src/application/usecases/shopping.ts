@@ -7,6 +7,8 @@ import {
   formatShoppingListText,
   manualKey,
   removeManualItem,
+  shoppingShareLinks,
+  shoppingShareTitle,
   toggleChecked,
   uncheckAll,
 } from '@domain/shopping';
@@ -45,11 +47,33 @@ export interface ShoppingUseCases {
   readonly removeShoppingItem: (id: string) => Promise<ShoppingResult>;
   readonly uncheckAllShoppingItems: () => Promise<ShoppingResult>;
   /**
-   * Partage les articles restant à acheter (Web Share, sinon presse-papiers).
-   * `cancelled` si la personne ferme la feuille de partage : rien à afficher.
+   * Prépare le message de courses (texte, liens `sms:` et `mailto:`) sans rien envoyer :
+   * c'est l'aperçu de la feuille « Partager ».
    */
-  readonly shareShoppingList: () => Promise<ShareResult>;
+  readonly prepareShoppingShare: (options?: ShoppingShareOptions) => Promise<ShoppingShare>;
+  /**
+   * Partage la liste (feuille de partage du système, sinon presse-papiers), seulement sur geste
+   * de la personne. `cancelled` si elle ferme la feuille de partage : rien à afficher.
+   */
+  readonly shareShoppingList: (options?: ShoppingShareOptions) => Promise<ShareResult>;
 }
+
+export interface ShoppingShareOptions {
+  /** Garder les articles déjà cochés, marqués « ✓ » (non par défaut : seulement le reste). */
+  readonly includeChecked?: boolean;
+}
+
+export type ShoppingShare =
+  | NoProfile
+  | {
+      readonly status: 'ready';
+      readonly title: string;
+      readonly text: string;
+      readonly smsHref: string;
+      readonly mailtoHref: string;
+      /** Vrai si la feuille de partage du système existe ; sinon le texte est copié. */
+      readonly nativeShare: boolean;
+    };
 
 interface Loaded {
   readonly ctx: PlanningContext;
@@ -131,6 +155,25 @@ export function createShoppingUseCases(ports: AppPorts, serial: SerialRunner): S
   const newItemId = (): string =>
     `${ports.clock.now().getTime().toString(36)}-${Math.floor(ports.random.next() * 2 ** 32).toString(36)}`;
 
+  const prepareShoppingShare: ShoppingUseCases['prepareShoppingShare'] = async (options = {}) => {
+    const loaded = await serial(load);
+    if (!loaded) return NO_PROFILE;
+    const title = shoppingShareTitle(loaded.plan.weekStart);
+    const text = formatShoppingListText(toView(loaded).list, {
+      title,
+      includeChecked: options.includeChecked ?? false,
+    });
+    const links = shoppingShareLinks(title, text);
+    return {
+      status: 'ready',
+      title,
+      text,
+      smsHref: links.sms,
+      mailtoHref: links.mailto,
+      nativeShare: ports.sharer.nativeShare,
+    };
+  };
+
   return {
     getShoppingList: () =>
       serial(async () => {
@@ -162,12 +205,11 @@ export function createShoppingUseCases(ports: AppPorts, serial: SerialRunner): S
 
     uncheckAllShoppingItems: () => update(uncheckAll),
 
-    async shareShoppingList() {
-      const loaded = await serial(load);
-      if (!loaded) return 'failed';
-      return ports.sharer.share(
-        formatShoppingListText(toView(loaded).list, { title: 'Ma liste de courses Nutry' }),
-      );
+    prepareShoppingShare,
+
+    async shareShoppingList(options) {
+      const share = await prepareShoppingShare(options);
+      return share.status === 'ready' ? ports.sharer.share(share.text) : 'failed';
     },
   };
 }

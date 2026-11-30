@@ -19,6 +19,28 @@ async function openMenu(user: ReturnType<typeof renderScreen>['user']) {
 
 const mealId = (el: HTMLElement) => el.getAttribute('data-meal-id');
 
+/**
+ * jsdom n'a pas de mise en page : on simule celle du carrousel. Les cartes font 280 px, au pas de
+ * 290 px, dans une piste de 360 px ; `position` est le défilement exprimé en cartes (1 = une carte).
+ */
+function mockCarouselLayout(track: HTMLElement, position: number) {
+  const rect = (left: number, width: number) =>
+    ({
+      left,
+      width,
+      right: left + width,
+      top: 0,
+      bottom: 100,
+      height: 100,
+      x: left,
+      y: 0,
+    }) as DOMRect;
+  track.getBoundingClientRect = () => rect(0, 360);
+  Array.from(track.children).forEach((slide, i) => {
+    (slide as HTMLElement).getBoundingClientRect = () => rect(40 + (i - position) * 290, 280);
+  });
+}
+
 describe('<WeekPage />', () => {
   it('affiche le repas du jour, épuré, et les accès rapides dans le menu', async () => {
     const { user } = renderScreen(<WeekPage />);
@@ -91,25 +113,85 @@ describe('<WeekPage />', () => {
     expect(mealId(await currentMeal())).toBe('6-dejeuner');
   });
 
-  it('un glissement vers la gauche passe au repas suivant, vers la droite au précédent', async () => {
+  it('téléphone : carrousel avec la carte du repas au centre et les voisines en aperçu inerte', async () => {
+    renderScreen(<WeekPage />);
+    const meal = await currentMeal();
+    const carousel = screen.getByRole('group', { name: /Repas de la semaine/ });
+    expect(carousel).toHaveAttribute('aria-roledescription', 'carrousel');
+    // Une seule carte active ; la précédente et la suivante dépassent, inertes et masquées.
+    expect(screen.getAllByTestId('meal')).toHaveLength(1);
+    const peeks = screen.getAllByTestId('meal-peek');
+    expect(peeks.map(mealId)).toEqual(['0-diner', '1-dejeuner']);
+    for (const peek of peeks) expect(peek.closest('[inert]')).not.toBeNull();
+    expect(meal.closest('[inert]')).toBeNull();
+    // Chaque repas est annoncé « Dîner, mardi ».
+    expect(within(carousel).getByRole('group', { name: 'Dîner, lundi' })).toBeInTheDocument();
+    expect(within(carousel).getByRole('group', { name: 'Déjeuner, mardi' })).toBeInTheDocument();
+  });
+
+  it('un glissé met à jour le jour et l’onglet repas pendant le geste, et annonce le repas', async () => {
     renderScreen(<WeekPage />);
     await currentMeal();
-    const swipe = (from: number, to: number) => {
-      const zone = screen.getByTestId('swipeable');
-      fireEvent.pointerDown(zone, { clientX: from, clientY: 200, pointerType: 'touch' });
-      fireEvent.pointerUp(window, { clientX: to, clientY: 205, pointerType: 'touch' });
+    const carousel = screen.getByTestId('meal-carousel');
+    const swipeTo = (position: number) => {
+      mockCarouselLayout(carousel, position);
+      fireEvent.scroll(carousel);
     };
-    swipe(300, 100);
+    // À mi-chemin (moins de la moitié) : rien ne change.
+    swipeTo(0.3);
+    expect(mealId(await currentMeal())).toBe('0-dejeuner');
+    // La carte suivante passe au centre : dîner du lundi.
+    swipeTo(1);
     await waitFor(async () => {
       expect(mealId(await currentMeal())).toBe('0-diner');
     });
-    swipe(100, 300);
-    await waitFor(async () => {
-      expect(mealId(await currentMeal())).toBe('0-dejeuner');
+    expect(screen.getByRole('tab', { name: 'Dîner' })).toHaveAttribute('aria-selected', 'true');
+    expect(
+      screen.getByText('Dîner, lundi', { selector: '[aria-live="polite"]' }),
+    ).toBeInTheDocument();
+    // Encore une : déjeuner du mardi, le bandeau passe au mardi.
+    swipeTo(2);
+    await waitFor(() => {
+      expect(screen.getByRole('tab', { name: 'Mardi 24 novembre' })).toHaveAttribute(
+        'aria-selected',
+        'true',
+      );
     });
-    // Un petit geste ou un geste surtout vertical ne change rien.
-    swipe(200, 180);
+    expect(screen.getByRole('tab', { name: 'Déjeuner' })).toHaveAttribute('aria-selected', 'true');
+    expect(
+      screen.getByText('Déjeuner, mardi', { selector: '[aria-live="polite"]' }),
+    ).toBeInTheDocument();
+    // Et on peut revenir en arrière.
+    swipeTo(1);
+    await waitFor(async () => {
+      expect(mealId(await currentMeal())).toBe('0-diner');
+    });
+  });
+
+  it('les flèches gauche et droite du carrousel passent d’un repas à l’autre', async () => {
+    const { user } = renderScreen(<WeekPage />);
+    await currentMeal();
+    screen.getByTestId('meal-carousel').focus();
+    await user.keyboard('{ArrowRight}');
+    expect(mealId(await currentMeal())).toBe('0-diner');
+    await user.keyboard('{ArrowRight}');
+    expect(mealId(await currentMeal())).toBe('1-dejeuner');
+    expect(screen.getByRole('tab', { name: 'Mardi 24 novembre' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    await user.keyboard('{ArrowLeft}{ArrowLeft}{ArrowLeft}');
+    // Au début : on reste sur le premier repas de la semaine.
     expect(mealId(await currentMeal())).toBe('0-dejeuner');
+    await user.keyboard('{ArrowLeft}');
+    expect(mealId(await currentMeal())).toBe('0-dejeuner');
+  });
+
+  it('toucher la carte qui dépasse l’amène au centre', async () => {
+    const { user } = renderScreen(<WeekPage />);
+    await currentMeal();
+    await user.click(screen.getByRole('group', { name: 'Dîner, lundi' }));
+    expect(mealId(await currentMeal())).toBe('0-diner');
   });
 
   it('remplace un repas par l’une des 3 alternatives', async () => {

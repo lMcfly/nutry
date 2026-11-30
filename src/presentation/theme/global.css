@@ -105,3 +105,40 @@ ol {
     scroll-behavior: auto !important;
   }
 }
+
+/*
+ * Transition partagée de la photo d'un plat (View Transitions, voir `transitions/photoTransition.ts`).
+ * Le nom est posé par cette classe (jamais par un attribut `style` : CSP). Le reste de la page
+ * se fond en enchaîné (groupe « root »).
+ */
+.vt-photo {
+  view-transition-name: dish-photo;
+}
+
+::view-transition-group(root) {
+  animation-duration: var(--duration-medium);
+}
+
+::view-transition-group(dish-photo) {
+  animation-duration: 380ms;
+  animation-timing-function: var(--ease-out);
+}
+
+::view-transition-image-pair(dish-photo) {
+  overflow: clip;
+  border-radius: var(--radius-lg);
+}
+
+::view-transition-old(dish-photo),
+::view-transition-new(dish-photo) {
+  height: 100%;
+  object-fit: cover;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}

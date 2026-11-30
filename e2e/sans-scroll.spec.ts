@@ -2,6 +2,7 @@
 // Les callbacks de page.evaluate s’exécutent dans le navigateur : types DOM requis.
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
+import { Finger, carouselCenter } from './gestes';
 import {
   completeOnboarding,
   completeSportOnboarding,
@@ -130,6 +131,16 @@ for (const viewport of VIEWPORTS) {
       if (!viewport.rail) {
         await page.getByRole('tab', { name: 'Dîner' }).click();
         await expectFits(page, 'Semaine, dîner');
+        // Carrousel : la carte voisine dépasse sans créer de débordement, au repos comme en glissé.
+        const from = await carouselCenter(page);
+        const finger = await Finger.down(page, from.x, from.y);
+        await finger.moveBy(-from.width * 0.25);
+        await expectFits(page, 'Semaine, carrousel en milieu de glissé');
+        await finger.up();
+        await expect(page.getByTestId('meal')).toHaveCount(1);
+        await expectFits(page, 'Semaine, après un glissé');
+      } else {
+        await expect(page.getByTestId('meal-carousel')).toHaveCount(0);
       }
 
       await page.getByRole('link', { name: 'Courses' }).click();

@@ -27,6 +27,9 @@ for (const wide of WIDE) {
       await completeOnboarding(page);
       // Les repas du jour sont ensemble (déjeuner et dîner), sans onglets.
       await expect(page.getByTestId('meal')).toHaveCount(2);
+      // Les repas sont déjà côte à côte (ou empilés) : pas de carrousel, pas de cartes en aperçu.
+      await expect(page.getByTestId('meal-carousel')).toHaveCount(0);
+      await expect(page.getByTestId('meal-peek')).toHaveCount(0);
       await expect(page.getByRole('tab', { name: 'Dîner' })).toHaveCount(0);
       const [first, second] = await page.getByTestId('meal').all();
       const a = await first?.boundingBox();
