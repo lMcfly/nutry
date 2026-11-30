@@ -630,3 +630,32 @@ Livré :
   onglet « Sport » de la feuille de personnalisation (ADR 0012 complété).
 - Écart assumé : un menu déjà enregistré garde ses scores ; le bonus apparaît à la prochaine
   génération (« Nouveau menu ») ou aux alternatives proposées.
+
+## Complément (lisibilité du mouvement, machines de salle, séance épurée)
+
+Retours de l'utilisateur : « je ne vois pas trop les mouvements », « les machines doivent
+ressembler à celles des grandes salles », « trop de boutons ».
+
+- **Lisibilité** (`figure/model.ts`, `ExerciseFigure`) : cadre serré sur la boîte englobante de
+  l'animation (le décor ne déborde que de 30 cm de côté et 22 cm en haut), fond de carte teinté
+  (`--figure-bg`), contour fin plus foncé du corps (`--figure-outline`), membres côté caché plus
+  sombres et désaturés, pose de départ en transparence derrière le mannequin animé (calque
+  `data-ghost`), trajectoire de la partie qui bouge en couleur d'accent (`--figure-path`, liseré
+  du fond), points sur les articulations qui travaillent (`workingJoints` : articulations des
+  muscles surlignés dont l'angle varie le plus, deux au plus, les deux côtés de face), tempo
+  ralenti (× 1,3) avec pause d'au moins 0,4 s au départ et à l'arrivée (`move`, `tempo: 'lent'`
+  par défaut ; échauffement et cardio au rythme réel, `BRISK_MOVEMENTS`). Vue choisie pour
+  l'amplitude : le développé épaules à la machine passe de face. Contrastes 3:1 vérifiés par
+  `contrast.test.ts`.
+- **Machines** (`library/machineKit.ts`, pièces `tube`, `tower`, `cushion`, `roller`,
+  `pulley`, `handle`, `knob`, `rail`, `disc` de `equipment.ts`) : châssis en tubes carrés sombres,
+  tour carénée avec pile de plaques et goupille du sélecteur, poulies et câbles, sellerie noire,
+  boudins, réglages percés, disques sur les machines à charger. Machines génériques, sans modèle
+  de marque, logo ni couleur de marque. `machine.*` (scene.ts) et `pulley()` délèguent au kit :
+  tout le décor de salle est cohérent.
+- **Séance** : un seul bouton principal selon l'état (« Valider la série », « Passer » pendant le
+  repos, puis « Exercice suivant » ou « Terminer la séance ») ; actions secondaires en rangée
+  discrète d'icônes à libellé court (Tuto, Remplacer, Ça fait mal : douleur en deux touchers) ;
+  toucher le mannequin ouvre le tuto ; étapes par glissement ou petites flèches ; répétitions et
+  charge préremplies, modifiables d'un toucher sur la valeur. « +15 s » est retiré. Le Sport garde
+  un seul CTA (« Prochaine séance » devient un lien discret).

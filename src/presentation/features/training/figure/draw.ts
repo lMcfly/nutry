@@ -43,13 +43,31 @@ export type Tone =
   | 'contact'
   | 'guide'
   | 'guideHead'
-  | 'skinLine';
+  | 'path'
+  | 'pathHead'
+  | 'pathHalo'
+  | 'pathHeadHalo'
+  | 'joint'
+  | 'jointRing'
+  | 'skinLine'
+  // Machines guidées (kit `machineKit.ts`) : acier, carénage, sellerie, pile, réglages.
+  | 'steel'
+  | 'steelEdge'
+  | 'shroud'
+  | 'shroudDark'
+  | 'upholstery'
+  | 'upholsterySeam'
+  | 'stackPlate'
+  | 'pin'
+  | 'grip';
 
 export interface Shape {
   readonly d: string;
   readonly tone: Tone;
-  /** Membre du côté éloigné (vue de profil) : légèrement assombri. */
+  /** Membre du côté éloigné (vue de profil) : assombri et désaturé. */
   readonly far?: boolean;
+  /** Silhouette fantôme de la pose de départ (dessinée en transparence). */
+  readonly ghost?: boolean;
 }
 
 /** Lumière venant du haut et de l'avant : sert à choisir le côté ombré de chaque segment. */

@@ -221,7 +221,7 @@ for (const viewport of VIEWPORTS) {
       expect(fit.spare, `réserve sous la séance : ${JSON.stringify(fit)}`).toBeGreaterThanOrEqual(
         0,
       );
-      for (const name of [/Valider la série/, 'Exercice suivant', 'Ça fait mal', 'Voir le tuto']) {
+      for (const name of [/Valider la série/, 'Étape suivante', 'Ça fait mal', 'Voir le tuto']) {
         await expectReachable(page.getByRole('button', { name }).first());
       }
       // Le mannequin garde une taille confortable.

@@ -115,12 +115,21 @@ export function ExerciseFigure({
   const time = useClock(animating);
 
   if (!def || !box) return null;
-  const options = { body, highlight, guides: guides ?? effective !== 'animated' };
   const keys = def.timeline.keys.map((k) => k.pose);
   const endIndex = def.endIndex ?? keys.length - 1;
   const first = keys[0];
   const last = keys[endIndex] ?? first;
   if (!first || !last) return null;
+  // Lisibilité : trajectoire d'accent et articulations qui travaillent toujours visibles ;
+  // en animation, la pose de départ reste en transparence derrière le mannequin.
+  const options = {
+    body,
+    highlight,
+    guides: guides ?? effective !== 'animated',
+    path: true,
+    joints: true,
+    ghost: effective === 'animated' ? first : undefined,
+  };
 
   let frames;
   if (effective === 'animated') {

@@ -227,7 +227,8 @@ test('captures Sport : onboarding, semaine, séance, tuto, ordinateur', async ({
 
   await openSportSession(page);
   await toFirstExercise(page);
-  await page.getByRole('button', { name: 'Plus : Répétitions' }).click();
+  await page.waitForTimeout(1600);
+  await page.screenshot({ path: 'docs/captures/seance-effort.png' });
   await page.getByRole('button', { name: 'Valider la série 1' }).click();
   await page.waitForTimeout(1600);
   await page.screenshot({ path: 'docs/captures/seance.png' });
@@ -238,6 +239,9 @@ test('captures Sport : onboarding, semaine, séance, tuto, ordinateur', async ({
   await page.screenshot({ path: 'docs/captures/tuto.png' });
   await page.keyboard.press('Escape');
 
+  await page.setViewportSize({ width: 820, height: 1180 });
+  await page.waitForTimeout(900);
+  await page.screenshot({ path: 'docs/captures/seance-tablette.png' });
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.waitForTimeout(900);
   await page.screenshot({ path: 'docs/captures/seance-ordinateur.png' });

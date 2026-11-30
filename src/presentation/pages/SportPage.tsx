@@ -616,7 +616,7 @@ function RestCard({ companion, dayLabel, isToday, next, onNext }: RestCardProps)
         </p>
         {next && (
           <Button
-            variant="secondary"
+            variant="ghost"
             icon={<DumbbellIcon size={20} />}
             onClick={() => {
               onNext(next);

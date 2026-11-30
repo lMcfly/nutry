@@ -40,8 +40,11 @@ describe('<SessionPage />', () => {
     const { ports, session } = await openSession();
     expect(screen.getByRole('heading', { level: 1, name: session.title })).toBeVisible();
     expect(screen.getByText(/Échauffement · 1 sur/)).toBeVisible();
-    expect(screen.getByRole('button', { name: 'Précédent' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Étape précédente' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Lancer' })).toBeVisible();
+    // Un seul bouton principal : « Exercice suivant » ; les autres actions sont discrètes.
+    expect(screen.getByRole('button', { name: 'Exercice suivant' })).toBeVisible();
+    expect(screen.getByRole('group', { name: 'Autres actions' })).toBeVisible();
     // Le journal est ouvert (séance commencée) et l'écran reste allumé.
     expect(ports.state.sessionLogs.size).toBe(1);
     await waitFor(() => {
@@ -56,7 +59,11 @@ describe('<SessionPage />', () => {
       'aria-current',
       'step',
     );
-    await user.click(screen.getByRole('button', { name: 'Plus : Répétitions' }));
+    // Valeurs préremplies, sans formulaire : un toucher sur la valeur ouvre la saisie.
+    expect(screen.queryByRole('button', { name: 'Plus : Répétitions' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Exercice suivant' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: /^Modifier (les répétitions|la durée)/ }));
+    await user.click(screen.getByRole('button', { name: /^Plus : (Répétitions|Secondes)/ }));
     await user.click(screen.getByRole('button', { name: 'Valider la série 1' }));
 
     const rest = await screen.findByRole('region', { name: 'Repos' });
@@ -67,7 +74,9 @@ describe('<SessionPage />', () => {
     expect(set?.done).toBe(true);
     expect(set?.reps ?? set?.seconds).toBeGreaterThan(0);
 
-    await user.click(within(rest).getByRole('button', { name: 'Ajouter 15 secondes de repos' }));
+    // Pendant le repos, le minuteur occupe la place avec un seul bouton : « Passer ».
+    expect(screen.queryByRole('button', { name: /Valider la série/ })).toBeNull();
+    expect(within(rest).getAllByRole('button')).toHaveLength(1);
     await user.click(within(rest).getByRole('button', { name: 'Passer' }));
     expect(screen.queryByRole('region', { name: 'Repos' })).toBeNull();
     expect(screen.getByText('Repos passé.')).toBeInTheDocument();
@@ -83,6 +92,20 @@ describe('<SessionPage />', () => {
       expect([...ports.state.sessionLogs.values()][0]?.exercises[0]?.done).toBe(true);
     });
     expect(screen.queryByRole('button', { name: 'Tout est fait' })).toBeNull();
+    // Tout est fait : le bouton principal devient « Exercice suivant ».
+    expect(await screen.findByRole('button', { name: 'Exercice suivant' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: /Valider la série/ })).toBeNull();
+  });
+
+  it('navigation : petites flèches et glissement, le mannequin ouvre le tuto', async () => {
+    const { user } = await openSession();
+    const first = screen.getByRole('heading', { level: 2 }).textContent;
+    await user.click(screen.getByRole('button', { name: 'Étape suivante' }));
+    expect(screen.getByRole('heading', { level: 2 }).textContent).not.toBe(first);
+    await user.click(screen.getByRole('button', { name: 'Étape précédente' }));
+    expect(screen.getByRole('heading', { level: 2 }).textContent).toBe(first);
+    await user.click(screen.getByRole('button', { name: /^Tuto en grand : / }));
+    expect(await screen.findByRole('dialog', { name: /^Tuto : / })).toBeVisible();
   });
 
   it('« Ça fait mal » : confirmation, messages de sécurité et remplacement', async () => {

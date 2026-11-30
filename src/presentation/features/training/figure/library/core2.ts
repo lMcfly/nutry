@@ -1,5 +1,6 @@
 /** Gainage et abdominaux (suite), lombaires, cardio. */
-import { anchorAt, ball, band, mat, pulley, pullupBar, machine } from './scene';
+import { anchorAt, ball, band, mat, pulley, pullupBar } from './scene';
+import { M } from './machineKit';
 import { hasRig } from './rigs';
 import { jointOf, move } from './build';
 import { FEET, nape, prone, quad, quadHands, supine } from './helpers';
@@ -455,11 +456,18 @@ export const CORE2: Record<string, MovementFactory> = {
       muscles: ['abdominaux'],
       guides: { path: 'kneeL' },
       scene: [
-        machine.frame(pt(-16, 0.8), pt(-16, 160), 2.2),
-        machine.pad(pt(-11, 70), pt(-11, 150), 3.4),
-        machine.pad(pt(-6, pad.y), pt(26, pad.y), 3),
-        machine.frame(pt(-16, pad.y - 4), pt(24, pad.y - 4), 1.4),
-        machine.frame(pt(-28, 0.8), pt(4, 0.8), 1.2),
+        // Chaise romaine : montant arrière, dossier, accoudoirs rembourrés et poignées au bout,
+        // marchepied, piétement large.
+        M.base(-40, 34),
+        M.tube(pt(-22, 2), pt(-22, 166), 6),
+        M.tube(pt(-22, 2), pt(-36, 2), 4),
+        M.cushion(pt(-12.5, 70), pt(-12.5, 156), 8.5),
+        M.tube(pt(-22, pad.y - 5), pt(28, pad.y - 5), 4.5),
+        M.tube(pt(28, pad.y - 5), pt(28, 2), 4.5),
+        M.cushion(pt(-8, pad.y), pt(24, pad.y), 7),
+        M.handle(pt(26, pad.y + 2), pt(34, pad.y + 6), false),
+        M.tube(pt(-22, 40), pt(14, 40), 3.6),
+        M.tube(pt(6, 42), pt(20, 42), 5),
       ],
       keys: [chairPose(4, 6), chairPose(108, 104)],
       ms: [1000, 1300],

@@ -50,12 +50,18 @@ test('parcours sport : onboarding, séance guidée, minuteur, tuto, douleur, fin
   await toFirstExercise(page);
   const firstName = await page.getByRole('heading', { level: 2 }).innerText();
 
-  // Valider une série lance le minuteur de repos ; +15 s, puis Passer.
-  await page.getByRole('button', { name: 'Plus : Répétitions' }).click();
+  // Un seul bouton principal : « Valider la série » ; la saisie est préremplie, un toucher sur
+  // la valeur l'ouvre.
+  await expect(page.getByRole('button', { name: 'Exercice suivant' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Plus : Répétitions' })).toHaveCount(0);
+  await page.getByRole('button', { name: /^Modifier (les répétitions|la durée)/ }).click();
+  await page.getByRole('button', { name: /^Plus : (Répétitions|Secondes)/ }).click();
   await page.getByRole('button', { name: 'Valider la série 1' }).click();
+  // Pendant le repos, le minuteur prend la place avec juste « Passer ».
   const rest = page.getByRole('region', { name: 'Repos' });
   await expect(rest.getByRole('timer')).toBeVisible();
-  await rest.getByRole('button', { name: 'Ajouter 15 secondes de repos' }).click();
+  await expect(rest.getByRole('button')).toHaveCount(1);
+  await expect(page.getByRole('button', { name: /Valider la série/ })).toHaveCount(0);
   await rest.getByRole('button', { name: 'Passer' }).click();
   await expect(rest).toBeHidden();
   await expect(page.getByRole('button', { name: /^Série 1 sur \d, faite/ })).toBeVisible();
@@ -138,6 +144,43 @@ test('séance au clavier seulement, axe sans violation sérieuse', async ({ page
   expect(await seriousViolations(page)).toEqual([]);
   await page.keyboard.press('Escape');
   await expect(page.getByRole('button', { name: 'Voir le tuto' })).toBeFocused();
+  // Étapes au clavier : petites flèches de part et d'autre du mannequin.
+  const name = await page.getByRole('heading', { level: 2 }).innerText();
+  await page.getByRole('button', { name: 'Étape suivante' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', { level: 2 })).not.toHaveText(name);
+  await page.getByRole('button', { name: 'Étape précédente' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', { level: 2 })).toHaveText(name);
+  // « Ça fait mal » en deux touchers au plus.
+  await page.getByRole('button', { name: 'Ça fait mal' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('alertdialog', { name: 'Ça fait mal ?' })).toBeVisible();
+  expect(await seriousViolations(page)).toEqual([]);
+  await page.keyboard.press('Escape');
+});
+
+test('séance : un glissement passe à l’étape suivante, toucher le mannequin ouvre le tuto', async ({
+  page,
+}) => {
+  test.setTimeout(90_000);
+  await page.goto('./');
+  await completeOnboarding(page);
+  await dismissQuiz(page);
+  await completeSportOnboarding(page);
+  await openSportSession(page);
+  await expect(page.getByText(/^Échauffement · 1 sur/)).toBeVisible();
+  const box = await page.getByTestId('swipeable').boundingBox();
+  if (!box) throw new Error('pas de mannequin');
+  const y = box.y + box.height / 2;
+  await page.mouse.move(box.x + box.width * 0.8, y);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width * 0.2, y, { steps: 6 });
+  await page.mouse.up();
+  await expect(page.getByText(/^Échauffement · 2 sur/)).toBeVisible();
+  await page.waitForTimeout(500);
+  await page.getByRole('button', { name: /^Tuto en grand : / }).click();
+  await expect(page.getByRole('dialog', { name: /^Tuto/ })).toBeVisible();
 });
 
 test('niveau d’activité suggéré (d’un cran), refusable, et accessoires de sport de Nutry', async ({
