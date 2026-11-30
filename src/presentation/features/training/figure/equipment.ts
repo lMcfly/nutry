@@ -82,7 +82,35 @@ export type Prop =
   /** Table ou plan de travail : plateau et deux pieds. */
   | { readonly kind: 'table'; readonly x0: number; readonly x1: number; readonly h: number }
   /** Point d'ancrage d'un élastique (anneau accroché à une poignée de porte, un montant…). */
-  | { readonly kind: 'anchor'; readonly at: Ref };
+  | { readonly kind: 'anchor'; readonly at: Ref }
+  // Kit des machines guidées (acier, carénage, sellerie) : voir `library/machineKit.ts`.
+  /** Tube d'acier carré, à bouts droits, avec un liseré de lumière : `w` est sa largeur. */
+  | { readonly kind: 'tube'; readonly a: Ref; readonly b: Ref; readonly w?: number }
+  /**
+   * Tour de charge vue de côté : carénage, fenêtre sur la pile de plaques et ses tiges guides,
+   * goupille du sélecteur (`pin` : rang de la plaque choisie) et chapeau.
+   */
+  | {
+      readonly kind: 'tower';
+      readonly x: number;
+      readonly w: number;
+      readonly h: number;
+      readonly pin?: number;
+    }
+  /** Coussin rembourré (sellerie sombre, couture) de `a` à `b`, d'épaisseur `t`. */
+  | { readonly kind: 'cushion'; readonly a: Ref; readonly b: Ref; readonly t?: number }
+  /** Boudin en mousse vu en bout (jambes, chevilles). */
+  | { readonly kind: 'roller'; readonly c: Ref; readonly r?: number }
+  /** Poulie à gorge, vue de face. */
+  | { readonly kind: 'pulley'; readonly c: Ref; readonly r?: number }
+  /** Poignée gainée de caoutchouc. */
+  | { readonly kind: 'handle'; readonly a: Ref; readonly b: Ref }
+  /** Bouton de réglage (goupille à tirer). */
+  | { readonly kind: 'knob'; readonly c: Ref }
+  /** Rail de réglage percé (trous visibles) de `a` à `b`. */
+  | { readonly kind: 'rail'; readonly a: Ref; readonly b: Ref }
+  /** Disque de fonte vu de face, sur un tenon de chargement. */
+  | { readonly kind: 'disc'; readonly c: Ref; readonly r: number };
 
 /** Une pièce de décor, rattachée à un type de matériel (filtrable) et à un plan. */
 export interface SceneItem {
@@ -124,7 +152,168 @@ export function resolveRef(ref: Ref, sk: Skeleton): Point {
   return ref;
 }
 
+/** Quadrilatère orienté de `a` à `b`, de demi-largeur `h`, décalé de `off` sur la normale. */
+function band4(a: Point, b: Point, h: number, off = 0): Point[] {
+  const len = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+  const u = { x: (b.x - a.x) / len, y: (b.y - a.y) / len };
+  const n = { x: -u.y, y: u.x };
+  const o = scale(n, off);
+  return [
+    add(add(a, o), scale(n, h)),
+    add(add(b, o), scale(n, h)),
+    add(add(b, o), scale(n, -h)),
+    add(add(a, o), scale(n, -h)),
+  ];
+}
+
+/** Rectangle aux coins arrondis (rayon `r`) orienté de `a` à `b`, demi-épaisseur `h`. */
+function roundedBand(a: Point, b: Point, h: number, r: number): Point[] {
+  const len = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+  const u = { x: (b.x - a.x) / len, y: (b.y - a.y) / len };
+  const n = { x: -u.y, y: u.x };
+  const k = Math.min(r, h, len / 2);
+  const at = (along: number, side: number) => add(add(a, scale(u, along)), scale(n, side));
+  return [
+    at(k, h),
+    at(len - k, h),
+    at(len, h - k),
+    at(len, -h + k),
+    at(len - k, -h),
+    at(k, -h),
+    at(0, -h + k),
+    at(0, h - k),
+  ];
+}
+
+function tubeShapes(a: Point, b: Point, w: number): Shape[] {
+  const h = w / 2;
+  return [
+    { d: polygon(band4(a, b, h)), tone: 'steel' },
+    { d: polygon(band4(a, b, h * 0.18, h * 0.55)), tone: 'steelEdge' },
+  ];
+}
+
+function rect(x0: number, y0: number, x1: number, y1: number): string {
+  return polygon([
+    { x: x0, y: y0 },
+    { x: x0, y: y1 },
+    { x: x1, y: y1 },
+    { x: x1, y: y0 },
+  ]);
+}
+
+function towerShapes(x: number, w: number, h: number, pin: number): Shape[] {
+  const half = w / 2;
+  const shapes: Shape[] = [
+    // Pied et chapeau en acier, carénage entre les deux.
+    { d: rect(x - half - 5, 0, x + half + 5, 3), tone: 'steel' },
+    { d: rect(x - half, 3, x + half, h - 5), tone: 'shroud' },
+    { d: rect(x - half - 1.5, h - 5, x + half + 1.5, h), tone: 'steel' },
+  ];
+  // Fenêtre sur la pile : plaques en bas, tiges guides au-dessus.
+  const wx0 = x - half * 0.62;
+  const wx1 = x + half * 0.62;
+  const wTop = Math.min(h * 0.72, 9 + 11 * 3.1 + 46);
+  shapes.push({ d: rect(wx0, 7, wx1, wTop), tone: 'shroudDark' });
+  for (const rod of [x - half * 0.32, x + half * 0.32]) {
+    shapes.push({ d: rect(rod - 0.45, 9, rod + 0.45, wTop - 2), tone: 'steelEdge' });
+  }
+  const plates = 11;
+  const pitch = 3.1;
+  for (let i = 0; i < plates; i += 1) {
+    const y0 = 9 + i * pitch;
+    shapes.push({ d: rect(wx0 + 1.2, y0, wx1 - 1.2, y0 + pitch - 0.8), tone: 'stackPlate' });
+  }
+  // Tige du sélecteur jusqu'à la plaque choisie, et la goupille.
+  const rank = Math.min(Math.max(pin, 0), plates - 1);
+  const pinY = 9 + (plates - 1 - rank) * pitch + pitch / 2 - 0.4;
+  shapes.push({ d: rect(x - 0.6, pinY, x + 0.6, wTop - 2), tone: 'steel' });
+  shapes.push({
+    d: capsule({ x: wx1 - 2, y: pinY }, { x: wx1 + 3.2, y: pinY }, 1.1),
+    tone: 'pin',
+  });
+  shapes.push({ d: circle({ x: wx1 + 3.6, y: pinY }, 1.7), tone: 'pin' });
+  return shapes;
+}
+
+function cushionShapes(a: Point, b: Point, t: number): Shape[] {
+  const h = t / 2;
+  const outline = roundedBand(a, b, h, h * 0.8);
+  const len = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+  const u = { x: (b.x - a.x) / len, y: (b.y - a.y) / len };
+  const n = { x: -u.y, y: u.x };
+  const inset = Math.min(h * 0.9, len * 0.12);
+  const seamA = add(add(a, scale(u, inset)), scale(n, h * 0.42));
+  const seamB = add(add(b, scale(u, -inset)), scale(n, h * 0.42));
+  return [
+    { d: smoothClosed(outline), tone: 'upholstery' },
+    { d: line([seamA, seamB]), tone: 'upholsterySeam' },
+  ];
+}
+
+/** Pièces du kit des machines guidées ; `null` pour les autres pièces. */
+function kitShapes(prop: Prop, sk: Skeleton): Shape[] | null {
+  switch (prop.kind) {
+    case 'tube':
+      return tubeShapes(resolveRef(prop.a, sk), resolveRef(prop.b, sk), prop.w ?? 4.5);
+    case 'tower':
+      return towerShapes(prop.x, prop.w, prop.h, prop.pin ?? 4);
+    case 'cushion':
+      return cushionShapes(resolveRef(prop.a, sk), resolveRef(prop.b, sk), prop.t ?? 7);
+    case 'roller': {
+      const c = resolveRef(prop.c, sk);
+      const r = prop.r ?? 4.2;
+      return [
+        { d: circle(c, r), tone: 'upholstery' },
+        { d: circle(c, r * 0.3), tone: 'steelEdge' },
+      ];
+    }
+    case 'pulley': {
+      const c = resolveRef(prop.c, sk);
+      const r = prop.r ?? 3.4;
+      return [
+        { d: circle(c, r), tone: 'steel' },
+        { d: circle(c, r * 0.66), tone: 'shroudDark' },
+        { d: circle(c, r * 0.24), tone: 'steelEdge' },
+      ];
+    }
+    case 'handle':
+      return [{ d: capsule(resolveRef(prop.a, sk), resolveRef(prop.b, sk), 1.6), tone: 'grip' }];
+    case 'knob': {
+      const c = resolveRef(prop.c, sk);
+      return [
+        { d: circle(c, 1.9), tone: 'pin' },
+        { d: circle(c, 0.8), tone: 'steel' },
+      ];
+    }
+    case 'rail': {
+      const a = resolveRef(prop.a, sk);
+      const b = resolveRef(prop.b, sk);
+      const len = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+      const holes = Math.max(2, Math.floor(len / 4.5));
+      const shapes: Shape[] = [{ d: polygon(band4(a, b, 1.7)), tone: 'steel' }];
+      for (let i = 1; i < holes; i += 1) {
+        const p = add(a, scale({ x: b.x - a.x, y: b.y - a.y }, i / holes));
+        shapes.push({ d: circle(p, 0.6), tone: 'steelEdge' });
+      }
+      return shapes;
+    }
+    case 'disc': {
+      const c = resolveRef(prop.c, sk);
+      return [
+        { d: circle(c, prop.r), tone: 'plate' },
+        { d: circle(c, prop.r * 0.78), tone: 'plateFace' },
+        { d: circle(c, prop.r * 0.2), tone: 'steel' },
+      ];
+    }
+    default:
+      return null;
+  }
+}
+
 function propShapes(prop: Prop, sk: Skeleton): Shape[] {
+  const kit = kitShapes(prop, sk);
+  if (kit) return kit;
   switch (prop.kind) {
     case 'pad':
       return [
@@ -243,6 +432,8 @@ function propShapes(prop: Prop, sk: Skeleton): Shape[] {
         { d: circle(c, 2.8), tone: 'equip' },
       ];
     }
+    default:
+      return [];
   }
 }
 

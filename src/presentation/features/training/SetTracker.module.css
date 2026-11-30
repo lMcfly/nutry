@@ -6,6 +6,7 @@
 
 .pillsRow {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2);
@@ -14,8 +15,41 @@
 .pills {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-2);
+  gap: var(--space-1);
   list-style: none;
+}
+
+/* Valeurs de la série, préremplies : un toucher ouvre la saisie. */
+.values {
+  display: flex;
+  gap: var(--space-1);
+}
+
+.value {
+  min-width: var(--touch-small);
+  min-height: var(--touch-small);
+  padding: 0 var(--space-3);
+  border: 0;
+  border-bottom: 2px dashed var(--color-border-strong);
+  border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+  background: transparent;
+  color: var(--color-text);
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-bold);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.value:hover {
+  background: var(--color-surface-alt);
+}
+
+.allDoneText {
+  color: var(--color-primary);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  text-align: right;
 }
 
 .pill {
@@ -23,6 +57,7 @@
   place-items: center;
   width: var(--touch-small);
   height: var(--touch-small);
+  font-size: var(--font-size-sm);
   border: 1.5px solid var(--color-border-strong);
   border-radius: 50%;
   background: var(--color-surface);
@@ -85,7 +120,8 @@
   gap: var(--space-2);
 }
 
-.validate {
+.validate,
+.validateRow > :only-child {
   flex: 1;
   min-height: var(--touch-min);
 }

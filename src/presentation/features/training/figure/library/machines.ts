@@ -1,30 +1,90 @@
 /**
- * Machines de salle, dessinées avec le même petit jeu de pièces : siège et dossier (coussins),
- * montants et rails (tubes), bras de levier qui suit la poignée ou le boudin, pile de plaques,
- * câble. Chaque machine se compose en quelques lignes.
+ * Machines de salle guidées, dessinées avec le kit `machineKit.ts` : châssis en tubes d'acier
+ * sombres, tour de charge carénée avec sa pile de plaques et son sélecteur, poulies et câbles,
+ * sellerie noire, poignées, boudins, réglages. Machines génériques (aucun modèle de marque),
+ * aux proportions d'usage : assise à 46 cm, tour de 1,50 m, tubes de 5 cm.
  */
-import type { SceneItem } from '../equipment';
-import type { Pose } from '../rig';
+import type { Ref, SceneItem } from '../equipment';
+import type { Point, Pose } from '../rig';
 import { jointOf, move } from './build';
 import { FEET, offset, torsoFrame } from './helpers';
 import { barOnBack } from './legs2';
+import { M } from './machineKit';
 import { ANKLE_Y, on, pose, pt } from './pose';
 import type { PoseSpec } from './pose';
-import { machine } from './scene';
 import type { MovementFactory } from './types';
 
-const { pad, frame, arm, roller, stack, wheel } = machine;
+/** Hauteur de la tour de charge des machines assises. */
+const TOWER_H = 152;
 
-/** Siège droit : assise, dossier, piétement, colonne et pile de plaques derrière. */
-function seat(seatTop = 46, backX = -14, backHeight = 62, column = -40): SceneItem[] {
+/**
+ * Machine assise vue de profil : tour de charge derrière, cadre principal, assise réglable,
+ * dossier, poignées de maintien, et câble de la tour jusqu'à la came du mouvement (`cableTo`).
+ */
+function seat(
+  seatTop = 46,
+  backX = -14,
+  backHeight = 62,
+  column = -40,
+  cableTo?: { readonly pivot: Point; readonly to?: Ref },
+): SceneItem[] {
+  const frameX = backX - 11;
+  const towerX = column - 8;
+  const items: SceneItem[] = [
+    M.tower(towerX, TOWER_H, 24, 5),
+    M.base(towerX - 16, 30),
+    // Cadre : montant derrière le dossier, poutre jusqu'au chapeau de la tour.
+    M.tube(pt(frameX, 2), pt(frameX, TOWER_H - 6), 5.5),
+    M.tube(pt(towerX + 12, TOWER_H - 8), pt(frameX + 2, TOWER_H - 8), 5),
+    M.pulley(pt(towerX + 8, TOWER_H + 2), 3.6),
+    // Assise sur son poteau réglable.
+    M.tube(pt(frameX, seatTop - 10), pt(16, seatTop - 10), 3.6),
+    M.tube(pt(6, 2), pt(6, seatTop - 10), 5.5),
+    M.rail(pt(9.6, 12), pt(9.6, seatTop - 16)),
+    M.knob(pt(12.2, seatTop - 20)),
+    M.cushion(pt(-15, seatTop - 4), pt(25, seatTop - 4), 8),
+    // Poignées de maintien de chaque côté de l'assise.
+    M.tube(pt(14, seatTop - 10), pt(17, seatTop + 1), 2.6),
+    M.handle(pt(11, seatTop + 2), pt(23, seatTop + 2), false),
+  ];
+  if (backHeight > 0) {
+    items.push(
+      M.tube(pt(frameX, seatTop + 8), pt(backX - 3.5, seatTop + 8), 3),
+      M.rail(pt(frameX + 3.2, seatTop + 14), pt(frameX + 3.2, seatTop + backHeight - 8)),
+      M.cushion(pt(backX - 0.6, seatTop + 5), pt(backX - 1.6, seatTop + backHeight), 8.5),
+    );
+  }
+  if (cableTo) {
+    // Câble : du sommet de la tour, il descend, passe sous l'assise et remonte à la came.
+    const top = pt(towerX + 8, TOWER_H + 2);
+    const low = pt(towerX + 8, 8);
+    const under = pt(cableTo.pivot.x, 8);
+    items.push(
+      M.cable(top, low),
+      M.pulley(low, 2.8),
+      M.cable(low, under),
+      M.pulley(under, 2.8),
+      M.cable(under, cableTo.to ?? cableTo.pivot),
+    );
+  }
+  return items;
+}
+
+/**
+ * Machine assise vue de face : tour carénée derrière le dossier (on la voit au-dessus des
+ * épaules), deux montants, poutre haute, pied, assise et grand dossier rembourrés.
+ */
+function faceSeat(seatTop = 46, backTop = 122): SceneItem[] {
   return [
-    frame(pt(column, 0.8), pt(column, 170), 2.4),
-    stack(column + 14, 34),
-    frame(pt(column - 8, 0.8), pt(30, 0.8), 1.2),
-    frame(pt(4, 0.8), pt(4, seatTop - 6), 2),
-    frame(pt(backX - 4, seatTop - 4), pt(backX - 4, seatTop + backHeight - 8), 1.6),
-    pad(pt(-12, seatTop - 3.2), pt(24, seatTop - 3.2), 3.2),
-    pad(pt(backX, seatTop + 6), pt(backX, seatTop + backHeight), 3.6),
+    M.tower(0, 200, 40, 5),
+    M.tube(pt(-27, 2), pt(-27, 190), 5.5),
+    M.tube(pt(27, 2), pt(27, 190), 5.5),
+    M.tube(pt(-31, 190), pt(31, 190), 5.5),
+    M.base(-44, 44),
+    M.tube(pt(0, 2), pt(0, seatTop - 8), 6.5),
+    M.knob(pt(4.5, seatTop - 20)),
+    M.cushion(pt(0, seatTop + 4), pt(0, backTop), 40),
+    M.cushion(pt(-22, seatTop - 4), pt(22, seatTop - 4), 8),
   ];
 }
 
@@ -37,7 +97,7 @@ function backPad(p: Pose, gap = 12.5, from = 0.05, to = 0.95): SceneItem {
   const back = pt(-front.x, -front.y);
   const a = pt(pelvis.x + (neck.x - pelvis.x) * from, pelvis.y + (neck.y - pelvis.y) * from);
   const b = pt(pelvis.x + (neck.x - pelvis.x) * to, pelvis.y + (neck.y - pelvis.y) * to);
-  return pad(offset(a, back, gap), offset(b, back, gap), 3.6);
+  return M.cushion(offset(a, back, gap), offset(b, back, gap), 8.5);
 }
 
 /** Assis sur le siège ; pieds à plat devant, sauf si la pose règle les jambes elle-même. */
@@ -50,6 +110,18 @@ const sitting = (spec: Partial<PoseSpec>, seatTop = 46): Pose =>
       spec.hip === undefined
         ? { ankleL: pt(40, ANKLE_Y), ankleR: pt(40, ANKLE_Y), ...spec.reach }
         : (spec.reach ?? {}),
+  });
+
+/** Assis vu de face (cuisses vers le spectateur, raccourcies) : base des machines de face. */
+const sittingFace = (spec: Partial<PoseSpec>, pelvisY = 56): Pose =>
+  pose({
+    hip: 12,
+    knee: 0,
+    fold: { thighL: 0.35, thighR: 0.35, ...spec.fold },
+    anchor: on('pelvis', 0, pelvisY),
+    reach: { ankleL: pt(16, ANKLE_Y), ankleR: pt(-16, ANKLE_Y), ...spec.reach },
+    contacts: ['pelvis'],
+    ...Object.fromEntries(Object.entries(spec).filter(([k]) => k !== 'fold' && k !== 'reach')),
   });
 
 /** Presse à cuisses : dossier incliné, plateforme sur un rail à 45°. */
@@ -72,16 +144,28 @@ function legPress(
   });
 }
 
+/**
+ * Presse à cuisses à 45° : châssis au sol, assise et dossier rembourrés, rails inclinés, chariot
+ * chargé de disques qui suit les pieds, poignées à côté de l'assise.
+ */
 function legPressScene(p: Pose): SceneItem[] {
+  const plate = (dx: number, dy: number): Ref => ({ joint: 'heelL', dx, dy });
   return [
+    M.base(-44, 118),
+    M.tube(pt(-32, 2), pt(-4, 18), 5),
+    M.tube(pt(-4, 18), pt(16, 18), 4),
+    // Rails à 45° et leurs jambes de force.
+    M.tube(pt(14, 16), pt(110, 112), 6.5),
+    M.tube(pt(110, 2), pt(110, 114), 6),
+    M.tube(pt(66, 2), pt(66, 66), 5),
+    M.knob(pt(92, 98)),
+    // Chariot : tenon chargé de disques, plateforme sous les pieds.
+    M.disc(plate(16, 4), 15),
+    M.tube(plate(4, 2), plate(22, 6), 3),
+    M.tube(plate(5.6, -0.6), { joint: 'toeL', dx: -0.6, dy: 5.6 }, 4.5),
     backPad(p, 12, -0.1, 0.9),
-    pad(pt(-16, 22), pt(10, 22), 3.2),
-    frame(pt(-30, 0.8), pt(-4, 19), 2),
-    frame(pt(-40, 0.8), pt(112, 0.8), 1.2),
-    frame(pt(22, 22), pt(104, 104), 2.2),
-    frame(pt(104, 0.8), pt(104, 104), 2),
-    // Plateforme : suit les pieds, perpendiculaire au rail.
-    pad({ joint: 'heelL', dx: 5.3, dy: -0.3 }, { joint: 'toeL', dx: -0.3, dy: 5.3 }, 2.4),
+    M.cushion(pt(-18, 23), pt(12, 23), 8),
+    M.handle(pt(4, 30), pt(16, 30)),
   ];
 }
 
@@ -90,7 +174,7 @@ function legPressScene(p: Pose): SceneItem[] {
  * raccourcit (`fold`) pour que l'écart des genoux se lise nettement, de 8° (jambes serrées) à
  * 50° (jambes ouvertes). Les boudins se tiennent côté extérieur (abduction : les genoux
  * poussent vers l'extérieur) ou côté intérieur (adduction : les genoux se ferment dessus) ;
- * ils suivent les genoux, et leurs bras de levier rejoignent le montant central.
+ * ils suivent les genoux, et leurs bras de levier rejoignent le pivot sous l'assise.
  */
 function legMachine(kind: 'abduction' | 'adduction') {
   const closed = 8;
@@ -112,11 +196,8 @@ function legMachine(kind: 'abduction' | 'adduction') {
     const s = leg === 'L' ? side : -side;
     const knee = { joint: `knee${leg}` as const };
     return [
-      frame({ ...knee, dx: s * 8.5, dy: -9 }, { ...knee, dx: s * 8.5, dy: -30 }, 1.2),
-      {
-        ...frame({ ...knee, dx: s * 8.5, dy: 12 }, { ...knee, dx: s * 8.5, dy: -9 }, 4.2),
-        front: true,
-      },
+      M.tube({ ...knee, dx: s * 9, dy: -9 }, pt(0, 30), 3.4),
+      M.cushion({ ...knee, dx: s * 9, dy: 12 }, { ...knee, dx: s * 9, dy: -10 }, 8.5, true),
     ];
   });
   return move({
@@ -130,12 +211,11 @@ function legMachine(kind: 'abduction' | 'adduction') {
     muscles: ['fessiers'],
     guides: { path: 'kneeL' },
     scene: [
-      pad(pt(-15, 57), pt(15, 57), 11),
-      pad(pt(-14, 104), pt(14, 104), 11),
-      frame(pt(0, 0.8), pt(0, 46), 2),
-      frame(pt(-22, 0.8), pt(22, 0.8), 1),
-      frame(pt(-26, 62), pt(-26, 150), 2.2),
-      frame(pt(26, 62), pt(26, 150), 2.2),
+      ...faceSeat(55, 132),
+      M.pulley(pt(0, 30), 4),
+      // Poignées de maintien sous l'assise.
+      M.handle(pt(-30, 50), pt(-22, 50), false),
+      M.handle(pt(22, 50), pt(30, 50), false),
       ...pads,
     ],
     keys: kind === 'abduction' ? [sit(closed), sit(open)] : [sit(open), sit(closed)],
@@ -183,9 +263,10 @@ export const MACHINES: Record<string, MovementFactory> = {
       ankle: -10,
       feet: 'free',
       grip: 'neutre',
-      reach: { handL: pt(10, 50), handR: pt(10, 50) },
+      reach: { handL: pt(12, 50), handR: pt(12, 50) },
     });
     const knee = jointOf(start, 'kneeL');
+    const shin: Ref = { joint: 'ankleL', seg: 'shinL', along: -3, front: 7.5 };
     return move({
       key: 'leg-extension',
       label: 'Leg extension',
@@ -195,10 +276,11 @@ export const MACHINES: Record<string, MovementFactory> = {
       muscles: ['quadriceps'],
       guides: { path: 'ankleL' },
       scene: [
-        ...seat(),
-        frame(pt(knee.x, 0.8), knee, 2),
-        arm(knee, { joint: 'ankleL', seg: 'shinL', along: -3, front: 7 }),
-        roller({ joint: 'ankleL', seg: 'shinL', along: -3, front: 7 }, 3.8),
+        ...seat(46, -14, 62, -40, { pivot: pt(knee.x + 4, 2), to: pt(knee.x + 4, knee.y - 6) }),
+        M.tube(pt(knee.x + 4, 2), pt(knee.x + 4, knee.y - 4), 5),
+        M.lever(knee, shin, 4),
+        M.pulley(knee, 4.4, true),
+        M.roller(shin, 5.6),
       ],
       keys: [
         start,
@@ -208,7 +290,7 @@ export const MACHINES: Record<string, MovementFactory> = {
           ankle: -10,
           feet: 'free',
           grip: 'neutre',
-          reach: { handL: pt(10, 50), handR: pt(10, 50) },
+          reach: { handL: pt(12, 50), handR: pt(12, 50) },
         }),
       ],
       ms: [1100, 1300],
@@ -222,9 +304,10 @@ export const MACHINES: Record<string, MovementFactory> = {
       ankle: -6,
       feet: 'free',
       grip: 'neutre',
-      reach: { handL: pt(14, 54), handR: pt(14, 54) },
+      reach: { handL: pt(12, 50), handR: pt(12, 50) },
     });
     const knee = jointOf(start, 'kneeL');
+    const heel: Ref = { joint: 'ankleL', seg: 'shinL', along: -2, front: -7.5 };
     return move({
       key: 'leg-curl-assis',
       label: 'Leg curl assis',
@@ -234,11 +317,15 @@ export const MACHINES: Record<string, MovementFactory> = {
       muscles: ['ischio-jambiers'],
       guides: { path: 'ankleL' },
       scene: [
-        ...seat(),
-        pad(pt(knee.x - 22, knee.y + 10), pt(knee.x - 4, knee.y + 10), 3.2),
-        frame(pt(knee.x, 0.8), knee, 2),
-        arm(knee, { joint: 'ankleL', seg: 'shinL', along: -2, front: -7 }),
-        roller({ joint: 'ankleL', seg: 'shinL', along: -2, front: -7 }, 3.8),
+        ...seat(46, -14, 62, -40, { pivot: pt(knee.x + 4, 2), to: pt(knee.x + 4, knee.y - 6) }),
+        M.tube(pt(knee.x + 4, 2), pt(knee.x + 4, knee.y + 13), 5),
+        // Coussin qui bloque les cuisses, sur son bras réglable.
+        M.tube(pt(knee.x + 4, knee.y + 13), pt(knee.x - 6, knee.y + 13), 3),
+        M.cushion(pt(knee.x - 24, knee.y + 11.5), pt(knee.x - 2, knee.y + 11.5), 7.5, true),
+        M.knob(pt(knee.x + 7.5, knee.y + 6)),
+        M.lever(knee, heel, 4),
+        M.pulley(knee, 4.4, true),
+        M.roller(heel, 5.6),
       ],
       keys: [
         start,
@@ -248,7 +335,7 @@ export const MACHINES: Record<string, MovementFactory> = {
           ankle: -6,
           feet: 'free',
           grip: 'neutre',
-          reach: { handL: pt(14, 54), handR: pt(14, 54) },
+          reach: { handL: pt(12, 50), handR: pt(12, 50) },
         }),
       ],
       ms: [1100, 1300],
@@ -271,6 +358,8 @@ export const MACHINES: Record<string, MovementFactory> = {
         contacts: ['pelvis'],
       });
     const knee = jointOf(lying(0), 'kneeL');
+    const hand = jointOf(lying(0), 'handL');
+    const heel: Ref = { joint: 'ankleL', seg: 'shinL', along: -2, front: -7.5 };
     return move({
       key: 'leg-curl-allonge',
       label: 'Leg curl allongé',
@@ -280,12 +369,19 @@ export const MACHINES: Record<string, MovementFactory> = {
       muscles: ['ischio-jambiers'],
       guides: { path: 'heelL' },
       scene: [
-        pad(pt(knee.x + 2, top - 3), pt(70, top - 3), 3.2),
-        frame(pt(20, 0.8), pt(20, top - 6), 2),
-        frame(pt(knee.x, 0.8), pt(knee.x, knee.y - 4), 2),
-        frame(pt(-10, 0.8), pt(80, 0.8), 1.2),
-        arm(knee, { joint: 'ankleL', seg: 'shinL', along: -2, front: -7 }),
-        roller({ joint: 'ankleL', seg: 'shinL', along: -2, front: -7 }, 3.8),
+        M.tower(36, 118, 24, 5),
+        M.base(knee.x - 8, hand.x + 14),
+        M.tube(pt(knee.x + 4, 2), pt(knee.x + 4, top - 8), 5.5),
+        M.tube(pt(hand.x + 4, 2), pt(hand.x + 4, top - 8), 5.5),
+        M.tube(pt(knee.x + 4, top - 9), pt(hand.x + 6, top - 9), 4),
+        M.cushion(pt(knee.x + 3, top - 3.5), pt(hand.x + 8, top - 3.5), 8),
+        // Poignées à l'avant, sous le coussin.
+        M.tube(pt(hand.x + 4, top - 14), pt(hand.x + 2, hand.y + 4), 2.6),
+        M.handle(pt(hand.x - 4, hand.y + 2), pt(hand.x + 6, hand.y + 2), false),
+        M.lever(knee, heel, 4),
+        M.pulley(knee, 4.4, true),
+        M.roller(heel, 5.6),
+        M.cable(pt(44, 118), pt(knee.x + 4, top - 10)),
       ],
       keys: [lying(2), lying(110)],
       ms: [1100, 1300],
@@ -295,7 +391,7 @@ export const MACHINES: Record<string, MovementFactory> = {
   'developpe-pectoral-machine': () => {
     const base = sitting({});
     const sh = jointOf(base, 'shoulderL');
-    const pivot = pt(sh.x - 6, sh.y + 52);
+    const pivot = pt(sh.x - 4, sh.y + 52);
     const at = (dx: number) => pt(sh.x + dx, sh.y - 4);
     return move({
       key: 'developpe-pectoral-machine',
@@ -307,10 +403,13 @@ export const MACHINES: Record<string, MovementFactory> = {
       guides: { path: 'handL' },
       grip: 'neutre',
       scene: [
-        ...seat(),
-        frame(pt(-40, sh.y + 52), pivot, 2),
-        arm(pivot, { joint: 'handL' }),
-        wheel(pivot, 3),
+        ...seat(46, -14, 76, -40),
+        // Bras de levier convergents, articulés au-dessus du dossier.
+        M.tube(pt(-25, pivot.y), pivot, 5),
+        M.lever(pivot, { joint: 'handL' }, 4.2),
+        M.pulley(pivot, 4.2, true),
+        M.handle({ joint: 'handL', dy: -6 }, { joint: 'handL', dy: 6 }),
+        M.cable(pt(-40, TOWER_H + 2), pt(pivot.x, pivot.y + 4)),
       ],
       keys: [
         sitting({ reach: { handL: at(16), handR: at(16) } }),
@@ -322,17 +421,21 @@ export const MACHINES: Record<string, MovementFactory> = {
 
   'butterfly-machine': () => {
     const sit = (abduction: number, fold: number) =>
-      pose({
+      sittingFace({
         shoulder: abduction,
         elbow: 90,
-        hip: 12,
-        knee: 0,
-        fold: { upperArmL: fold, upperArmR: fold, thighL: 0.35, thighR: 0.35 },
-        anchor: on('pelvis', 0, 56),
-        reach: { ankleL: pt(16, ANKLE_Y), ankleR: pt(-16, ANKLE_Y) },
+        fold: { upperArmL: fold, upperArmR: fold },
         grip: 'neutre',
-        contacts: ['pelvis'],
       });
+    const arm = (side: 'L' | 'R'): SceneItem[] => {
+      const s = side === 'L' ? 1 : -1;
+      return [
+        // Bras pivotant depuis la poutre haute, coussin vertical contre l'avant-bras.
+        M.lever(pt(s * 12, 178), { joint: `wrist${side}`, dy: 8 }, 4),
+        M.pulley(pt(s * 12, 178), 3.8),
+        M.cushion({ joint: `elbow${side}`, dy: -3 }, { joint: `wrist${side}`, dy: 4 }, 8, true),
+      ];
+    };
     return move({
       key: 'butterfly-machine',
       label: 'Butterfly à la machine',
@@ -341,43 +444,41 @@ export const MACHINES: Record<string, MovementFactory> = {
       view: 'face',
       muscles: ['pectoraux'],
       guides: { path: 'elbowL' },
-      scene: [
-        pad(pt(-15, 66), pt(15, 66), 14),
-        pad(pt(-15, 100), pt(15, 100), 14),
-        frame(pt(0, 0.8), pt(0, 44), 2),
-        frame(pt(-30, 0.8), pt(30, 0.8), 1.2),
-        pad({ joint: 'elbowL' }, { joint: 'wristL' }, 3.4),
-        pad({ joint: 'elbowR' }, { joint: 'wristR' }, 3.4),
-      ],
+      scene: [...faceSeat(46, 126), ...arm('L'), ...arm('R')],
       keys: [sit(88, 1), sit(70, 0.34)],
       ms: [1200, 1300],
     });
   },
 
   'developpe-epaules-machine': () => {
-    const base = sitting({ trunk: -4 });
-    const sh = jointOf(base, 'shoulderL');
-    const pivot = pt(sh.x - 34, sh.y + 6);
+    const sit = (shoulder: number, elbow: number) =>
+      sittingFace({ shoulder, elbow, grip: 'pronation' });
+    const arm = (side: 'L' | 'R'): SceneItem[] => {
+      const s = side === 'L' ? 1 : -1;
+      const pivot = pt(s * 40, 98);
+      return [
+        // Bras de levier articulés de chaque côté du dossier, poignées au bout.
+        M.lever(pivot, { joint: `hand${side}`, dx: s * 2 }, 4.2),
+        M.pulley(pivot, 4),
+        M.handle({ joint: `hand${side}`, dy: -5 }, { joint: `hand${side}`, dy: 5 }),
+      ];
+    };
     return move({
       key: 'developpe-epaules-machine',
       label: 'Développé épaules à la machine',
       description:
-        'Développé épaules à la machine : assis dos plaqué, poignées à hauteur d’épaules, on pousse vers le haut sans cambrer, puis on redescend jusqu’aux épaules.',
-      view: 'profil',
+        'Développé épaules à la machine, vu de face : assis dos plaqué, poignées à hauteur d’épaules, on pousse vers le haut sans cambrer, puis on redescend jusqu’aux épaules.',
+      view: 'face',
       muscles: ['epaules', 'triceps'],
       guides: { path: 'handL' },
-      grip: 'pronation',
-      scene: [...seat(46, -14, 80), arm(pivot, { joint: 'handL' }), wheel(pivot, 3)],
-      keys: [
-        sitting({
-          trunk: -4,
-          reach: { handL: pt(sh.x + 8, sh.y + 4), handR: pt(sh.x + 8, sh.y + 4) },
-        }),
-        sitting({
-          trunk: -4,
-          reach: { handL: pt(sh.x + 6, sh.y + 55), handR: pt(sh.x + 6, sh.y + 55) },
-        }),
+      scene: [
+        ...faceSeat(46, 128),
+        M.tube(pt(-40, 98), pt(-27, 98), 4),
+        M.tube(pt(27, 98), pt(40, 98), 4),
+        ...arm('L'),
+        ...arm('R'),
       ],
+      keys: [sit(92, 88), sit(164, 14)],
       ms: [1200, 1200],
     });
   },
@@ -387,6 +488,7 @@ export const MACHINES: Record<string, MovementFactory> = {
     const sh = jointOf(base, 'shoulderL');
     const pivot = pt(sh.x + 66, 30);
     const chest = jointOf(base, 'neck');
+    const padX = chest.x + 18;
     return move({
       key: 'rowing-machine',
       label: 'Rowing à la machine',
@@ -397,13 +499,23 @@ export const MACHINES: Record<string, MovementFactory> = {
       guides: { path: 'handL' },
       grip: 'neutre',
       scene: [
-        pad(pt(-12, 42.8), pt(24, 42.8), 3.2),
-        frame(pt(4, 0.8), pt(4, 40), 2),
-        frame(pt(-20, 0.8), pt(pivot.x + 6, 0.8), 1.2),
-        frame(pt(chest.x + 30, 0.8), pt(chest.x + 30, chest.y - 10), 2),
-        pad(pt(chest.x + 18, chest.y - 40), pt(chest.x + 18, chest.y - 6), 3.6),
-        frame(pt(pivot.x, 0.8), pivot, 2),
-        arm(pivot, { joint: 'handL' }),
+        M.tower(pivot.x + 18, TOWER_H, 24, 5),
+        M.base(-20, pivot.x + 34),
+        M.tube(pt(6, 2), pt(6, 36), 5.5),
+        M.rail(pt(9.6, 10), pt(9.6, 32)),
+        M.knob(pt(12.2, 26)),
+        M.cushion(pt(-14, 42), pt(24, 42), 8),
+        // Appui de poitrine sur son bras réglable.
+        M.tube(pt(padX + 14, 2), pt(padX + 14, chest.y - 18), 5.5),
+        M.tube(pt(padX + 14, chest.y - 22), pt(padX + 4, chest.y - 22), 3.4),
+        M.rail(pt(padX + 4, chest.y - 26), pt(padX + 22, chest.y - 26)),
+        M.cushion(pt(padX, chest.y - 40), pt(padX, chest.y - 4), 8.5),
+        // Bras de levier articulé en bas, poignées verticales.
+        M.tube(pt(pivot.x, 2), pivot, 5.5),
+        M.lever(pivot, { joint: 'handL' }, 4.2),
+        M.pulley(pivot, 4.2, true),
+        M.handle({ joint: 'handL', dy: -6 }, { joint: 'handL', dy: 6 }),
+        M.cable(pt(pivot.x + 26, TOWER_H + 2), pivot),
       ],
       keys: [
         sitting({
@@ -443,11 +555,14 @@ export const MACHINES: Record<string, MovementFactory> = {
       muscles: ['mollets'],
       guides: { path: 'heelL' },
       scene: [
-        machine.pad(pt(-6, block / 2), pt(14, block / 2), block / 2),
-        frame(pt(-26, 0.8), pt(-26, 200), 2.4),
-        stack(-40, 40),
-        arm(pt(-26, 150), { joint: 'neck', dx: -6, dy: 3 }),
-        pad({ joint: 'neck', dx: -12, dy: 2 }, { joint: 'neck', dx: 6, dy: 2 }, 3),
+        M.tower(-48, 200, 24, 5),
+        M.base(-62, 24),
+        M.tube(pt(-30, 2), pt(-30, 196), 5.5),
+        M.tube(pt(-6, block / 2), pt(20, block / 2), block),
+        M.lever(pt(-30, 160), { joint: 'neck', dx: -4, dy: 6 }, 4.2),
+        M.pulley(pt(-30, 160), 4),
+        M.cushion({ joint: 'neck', dx: -12, dy: 3 }, { joint: 'neck', dx: 7, dy: 3 }, 7, true),
+        M.handle({ joint: 'handL', dy: -4 }, { joint: 'handL', dy: 4 }),
       ],
       keys: [stand(18), stand(-30)],
       ms: [800, 1100],
@@ -473,10 +588,16 @@ export const MACHINES: Record<string, MovementFactory> = {
       muscles: ['mollets'],
       guides: { path: 'kneeL' },
       scene: [
-        ...seat(46, -14, 0),
-        pad({ joint: 'kneeL', dx: -14, dy: 9 }, { joint: 'kneeL', dx: 4, dy: 9 }, 3),
-        frame(pt(60, 0.8), pt(60, 90), 2),
-        arm(pt(60, 72), { joint: 'kneeL', dx: 4, dy: 9 }),
+        M.base(-22, 74),
+        M.tube(pt(6, 2), pt(6, 36), 5.5),
+        M.cushion(pt(-15, 42), pt(25, 42), 8),
+        M.tube(pt(36, 4), pt(54, 4), 6),
+        M.tube(pt(62, 2), pt(62, 92), 5.5),
+        M.lever(pt(62, 72), { joint: 'kneeL', dx: 4, dy: 9 }, 4),
+        M.pulley(pt(62, 72), 4),
+        M.cushion({ joint: 'kneeL', dx: -16, dy: 9 }, { joint: 'kneeL', dx: 4, dy: 9 }, 7, true),
+        M.disc(pt(70, 78), 14),
+        M.handle({ joint: 'handL', dy: -4 }, { joint: 'handL', dy: 4 }),
       ],
       keys: [sit(ANKLE_Y, 'flat'), sit(14, 'toes')],
       ms: [800, 1100],
@@ -505,14 +626,7 @@ export const MACHINES: Record<string, MovementFactory> = {
       view: 'profil',
       muscles: ['dos', 'biceps'],
       guides: { path: 'neck' },
-      scene: [
-        frame(pt(-30, 0.8), pt(-30, 226), 2.4),
-        stack(-44, 40),
-        frame(pt(-30, 222), pt(handles.x + 4, 222), 2),
-        frame(handles, pt(handles.x, 222), 1.4),
-        frame(pt(-30, 30), { joint: 'kneeL', dx: -8, dy: -7 }, 1.8),
-        pad({ joint: 'kneeL', dx: -6, dy: -8 }, { joint: 'kneeL', dx: -30, dy: -8 }, 3),
-      ],
+      scene: assistedFrame(handles, true),
       keys: [kneel(96), kneel(140)],
       ms: [1300, 1300],
     });
@@ -540,13 +654,7 @@ export const MACHINES: Record<string, MovementFactory> = {
       view: 'profil',
       muscles: ['triceps', 'pectoraux'],
       guides: { path: 'neck' },
-      scene: [
-        frame(pt(-30, 0.8), pt(-30, 200), 2.4),
-        stack(-44, 40),
-        frame(pt(-30, bars.y - 3), pt(bars.x + 8, bars.y - 3), 1.6),
-        frame(pt(-30, 30), { joint: 'kneeL', dx: -8, dy: -7 }, 1.8),
-        pad({ joint: 'kneeL', dx: -6, dy: -8 }, { joint: 'kneeL', dx: -30, dy: -8 }, 3),
-      ],
+      scene: assistedFrame(bars, false),
       keys: [kneel(76), kneel(52)],
       ms: [1200, 1000],
     });
@@ -569,8 +677,9 @@ export const MACHINES: Record<string, MovementFactory> = {
       guides: { path: 'head' },
       scene: [
         ...seat(46, -14, 30),
-        arm(pt(-20, 150), { joint: 'handL' }),
-        frame(pt(-40, 150), pt(-20, 150), 2),
+        M.pulley(pt(-25, 140), 4),
+        M.lever(pt(-25, 140), { joint: 'handL' }, 4),
+        M.handle({ joint: 'handL', dy: -5 }, { joint: 'handL', dy: 5 }),
       ],
       keys: [sit(-4, 0), sit(10, 44)],
       ms: [1000, 1300],
@@ -610,13 +719,17 @@ export const MACHINES: Record<string, MovementFactory> = {
       muscles: ['lombaires', 'fessiers'],
       guides: { path: 'neck', back: true },
       scene: [
-        pad(pt(4, 62), pt(14, 72), 4),
-        roller({ joint: 'ankleL', dx: 3, dy: -6 }, 3.6),
-        pad({ joint: 'heelL', dx: -2, dy: -2 }, { joint: 'toeL', dx: 2, dy: -2 }, 2),
-        frame(pt(-60, 6), pt(10, 64), 2),
-        frame(pt(-60, 0.8), pt(-60, 20), 2),
-        frame(pt(10, 0.8), pt(10, 60), 2),
-        frame(pt(-70, 0.8), pt(20, 0.8), 1.2),
+        M.base(-72, 22),
+        // Banc à 45° : longeron incliné, jambe avant, coussin des hanches réglable.
+        M.tube(pt(-62, 4), pt(8, 62), 6),
+        M.tube(pt(12, 2), pt(12, 58), 5.5),
+        M.rail(pt(-12, 30), pt(4, 44)),
+        M.knob(pt(-2, 34)),
+        M.cushion(pt(2, 60), pt(15, 73), 10),
+        M.handle(pt(14, 54), pt(20, 60), false),
+        // Cale-pieds : plateforme et boudins derrière les chevilles.
+        M.tube({ joint: 'heelL', dx: -3, dy: -3 }, { joint: 'toeL', dx: 3, dy: -3 }, 3),
+        M.roller({ joint: 'ankleL', dx: 3, dy: -6 }, 4.4),
       ],
       keys: [lean(150), lean(46)],
       ms: [1300, 1200],
@@ -656,10 +769,12 @@ export const MACHINES: Record<string, MovementFactory> = {
       muscles: ['fessiers', 'lombaires'],
       guides: { path: 'ankleL' },
       scene: [
-        pad(pt(4, top - 3.4), pt(80, top - 3.4), 3.4),
-        frame(pt(14, 0.8), pt(14, top - 6), 2),
-        frame(pt(70, 0.8), pt(70, top - 6), 2),
-        frame(pt(0, 0.8), pt(86, 0.8), 1.2),
+        M.base(-4, 92),
+        M.tube(pt(12, 2), pt(12, top - 8), 5.5),
+        M.tube(pt(72, 2), pt(72, top - 8), 5.5),
+        M.tube(pt(8, top - 9), pt(80, top - 9), 4),
+        M.cushion(pt(4, top - 3.5), pt(82, top - 3.5), 8),
+        M.tube(pt(80, top - 9), pt(84, top - 4), 2.6),
       ],
       keys: [lying(64), lying(-2)],
       ms: [1100, 1200],
@@ -677,6 +792,7 @@ export const MACHINES: Record<string, MovementFactory> = {
         grip: 'neutre',
       });
     };
+    const roll: Ref = { joint: 'neck', seg: 'torso', along: -10, front: -13 };
     return move({
       key: 'extension-lombaire-machine',
       label: 'Extension lombaire à la machine',
@@ -687,8 +803,10 @@ export const MACHINES: Record<string, MovementFactory> = {
       guides: { path: 'neck', back: true },
       scene: [
         ...seat(46, -14, 0),
-        arm(pt(-14, 56), { joint: 'neck', seg: 'torso', along: -10, front: -13 }),
-        roller({ joint: 'neck', seg: 'torso', along: -10, front: -13 }, 4.2),
+        M.lever(pt(-14, 56), roll, 4),
+        M.pulley(pt(-14, 56), 4.2, true),
+        M.cushion({ ...roll, dy: -7 }, { ...roll, dy: 7 }, 9, true),
+        M.handle({ joint: 'handL', dy: -5 }, { joint: 'handL', dy: 5 }),
       ],
       keys: [sit(36), sit(-6)],
       ms: [1300, 1200],
@@ -697,22 +815,11 @@ export const MACHINES: Record<string, MovementFactory> = {
 
   'reverse-fly-machine': () => {
     const sit = (abduction: number, fold: number) =>
-      pose({
+      sittingFace({
         shoulder: abduction,
         elbow: 6,
-        hip: 12,
-        fold: {
-          upperArmL: fold,
-          upperArmR: fold,
-          forearmL: fold,
-          forearmR: fold,
-          thighL: 0.35,
-          thighR: 0.35,
-        },
-        anchor: on('pelvis', 0, 56),
-        reach: { ankleL: pt(16, ANKLE_Y), ankleR: pt(-16, ANKLE_Y) },
+        fold: { upperArmL: fold, upperArmR: fold, forearmL: fold, forearmR: fold },
         grip: 'neutre',
-        contacts: ['pelvis'],
       });
     return move({
       key: 'reverse-fly-machine',
@@ -723,9 +830,17 @@ export const MACHINES: Record<string, MovementFactory> = {
       muscles: ['epaules', 'dos'],
       guides: { path: 'handL' },
       scene: [
-        frame(pt(0, 0.8), pt(0, 44), 2),
-        frame(pt(-30, 0.8), pt(30, 0.8), 1.2),
-        pad(pt(-15, 46), pt(15, 46), 3),
+        M.tower(0, 200, 40, 5),
+        M.tube(pt(-27, 2), pt(-27, 190), 5.5),
+        M.tube(pt(27, 2), pt(27, 190), 5.5),
+        M.tube(pt(-31, 190), pt(31, 190), 5.5),
+        M.base(-44, 44),
+        M.tube(pt(0, 2), pt(0, 38), 6.5),
+        M.cushion(pt(-22, 42), pt(22, 42), 8),
+        M.lever(pt(12, 178), { joint: 'handL', dy: 6 }, 4),
+        M.lever(pt(-12, 178), { joint: 'handR', dy: 6 }, 4),
+        M.handle({ joint: 'handL', dy: -5 }, { joint: 'handL', dy: 5 }),
+        M.handle({ joint: 'handR', dy: -5 }, { joint: 'handR', dy: 5 }),
       ],
       keys: [sit(84, 0.25), sit(88, 1)],
       ms: [1100, 1300],
@@ -755,11 +870,17 @@ export const MACHINES: Record<string, MovementFactory> = {
       muscles: ['quadriceps', 'fessiers'],
       guides: { path: 'pelvis' },
       scene: [
-        frame(pt(-50, 0.8), pt(10, 170), 2.4),
-        frame(pt(-60, 0.8), pt(40, 0.8), 1.2),
-        machine.pad(pt(4, 2.2), pt(36, 2.2), 2.2),
-        pad({ joint: 'pelvis', dx: -10, dy: -4 }, { joint: 'neck', dx: -10, dy: 4 }, 3.6),
-        pad({ joint: 'neck', dx: -8, dy: 6 }, { joint: 'neck', dx: 6, dy: 6 }, 3),
+        M.base(-70, 44),
+        // Rails inclinés et jambe de force arrière.
+        M.tube(pt(-54, 2), pt(-6, 176), 6.5),
+        M.tube(pt(-66, 2), pt(-26, 150), 5),
+        M.tube(pt(-26, 150), pt(-12, 154), 4),
+        // Chariot : dossier, épaulières, poignées et tenon chargé de disques.
+        M.disc({ joint: 'neck', dx: -22, dy: -8 }, 16),
+        M.cushion({ joint: 'pelvis', dx: -11, dy: -4 }, { joint: 'neck', dx: -10, dy: 4 }, 8.5),
+        M.cushion({ joint: 'neck', dx: -8, dy: 6 }, { joint: 'neck', dx: 7, dy: 6 }, 7, true),
+        // Plateforme inclinée sous les pieds.
+        M.tube(pt(2, 3), pt(40, 9), 5),
       ],
       keys: [start, sled(-24, 50)],
       ms: [1400, 1100],
@@ -779,15 +900,48 @@ export const MACHINES: Record<string, MovementFactory> = {
       muscles: ['quadriceps', 'fessiers'],
       guides: { path: 'pelvis', back: true },
       scene: [
-        frame(pt(bar.x - 4, 0.8), pt(bar.x - 4, 210), 2),
-        frame(pt(bar.x - 24, 210), pt(bar.x + 16, 210), 2),
-        frame(pt(bar.x - 20, 0.8), pt(bar.x + 14, 0.8), 1.2),
-        // La barre guidée fait partie de la machine : vue en bout, elle suit le haut du dos.
-        roller({ joint: 'handL', dx: -2 }, 3.4),
-        stack(bar.x - 30, 40),
+        M.base(bar.x - 52, bar.x + 46),
+        // Cadre : deux montants, poutre haute ; rail de guidage, butées de sécurité.
+        M.tube(pt(bar.x - 44, 2), pt(bar.x - 44, 214), 6),
+        M.tube(pt(bar.x + 40, 2), pt(bar.x + 40, 214), 6),
+        M.tube(pt(bar.x - 48, 212), pt(bar.x + 44, 212), 6),
+        M.tube(pt(bar.x - 2, 4), pt(bar.x - 2, 210), 2.6),
+        M.tube(pt(bar.x - 10, 62), pt(bar.x + 6, 62), 3),
+        // La barre guidée, vue en bout : disque, manchon et crochet, elle suit le haut du dos.
+        M.disc({ joint: 'handL', dx: -2 }, 18),
+        M.roller({ joint: 'handL', dx: -2 }, 2.6),
+        M.tube({ joint: 'handL', dx: -2, dy: 2 }, { joint: 'handL', dx: -2, dy: 9 }, 2),
       ],
       keys: [base, bottom],
       ms: [1300, 1100],
     });
   },
 };
+
+/**
+ * Station de tractions et dips assistés : grand cadre, tour de charge, poutre haute avec ses
+ * poignées (tractions) ou poignées parallèles (dips), repose-genoux sur un bras de levier, marche.
+ */
+function assistedFrame(grips: Point, pullUp: boolean): SceneItem[] {
+  return [
+    M.tower(-50, 200, 24, 6),
+    M.base(-66, 34),
+    M.tube(pt(-30, 2), pt(-30, 228), 6),
+    M.tube(pt(-34, 226), pt(grips.x + 8, 226), 5.5),
+    ...(pullUp
+      ? [
+          M.tube(pt(grips.x, 226), pt(grips.x, grips.y + 4), 3),
+          M.handle(pt(grips.x - 5, grips.y), pt(grips.x + 5, grips.y), false),
+        ]
+      : [
+          M.tube(pt(-30, grips.y - 4), pt(grips.x - 4, grips.y - 4), 4),
+          M.handle(pt(grips.x - 6, grips.y - 2), pt(grips.x + 8, grips.y - 2), false),
+        ]),
+    // Marche d'accès.
+    M.tube(pt(-30, 40), pt(-8, 40), 4),
+    // Repose-genoux : bras de levier articulé sur le montant, coussin sous les genoux.
+    M.lever(pt(-30, 30), { joint: 'kneeL', dx: -8, dy: -8 }, 4),
+    M.pulley(pt(-30, 30), 4),
+    M.cushion({ joint: 'kneeL', dx: -4, dy: -9 }, { joint: 'kneeL', dx: -30, dy: -9 }, 7),
+  ];
+}

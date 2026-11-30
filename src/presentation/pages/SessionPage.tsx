@@ -26,6 +26,7 @@ import { RadioGroup } from '../components/Choice';
 import {
   BandageIcon,
   BookIcon,
+  CheckIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
   CloseIcon,
@@ -36,6 +37,7 @@ import {
 } from '../components/icons';
 import { Notice } from '../components/Notice';
 import { Sheet } from '../components/Sheet';
+import { Swipeable } from '../components/Swipeable';
 import { useToast } from '../components/Toast';
 import { useCompanionRefresh } from '../features/companion/Celebration';
 import { Nutry } from '../features/companion/Nutry';
@@ -76,9 +78,6 @@ const PHASE_LABELS: Readonly<Record<Phase, string>> = {
   main: 'Séance',
   cooldown: 'Retour au calme',
 };
-
-/** Temps ajouté au repos par « +15 s ». */
-const EXTRA_REST_SECONDS = 15;
 
 interface Loaded {
   readonly result: ActiveSessionResult;
@@ -221,6 +220,7 @@ function ActiveSession({ initial, body }: ActiveSessionProps) {
   const [recap, setRecap] = useState<Recap | undefined>();
   const headingRef = useRef<HTMLHeadingElement>(null);
   const nameRef = useRef<HTMLHeadingElement>(null);
+  const lastSwipe = useRef(0);
   const ref = useMemo(
     () => ({ weekStart: view.weekStart, sessionId: view.session.id }),
     [view.weekStart, view.session.id],
@@ -442,6 +442,35 @@ function ActiveSession({ initial, body }: ActiveSessionProps) {
     s.phase === 'main' ? exerciseDone(logOf(s.item.slotId)) : i < safeIndex,
   );
 
+  const openTuto = () => {
+    // Un glissement qui se termine sur le mannequin n'ouvre pas le tuto.
+    if (performance.now() - lastSwipe.current < 450) return;
+    setTutoFor(exercise);
+  };
+
+  /** Le bouton principal d'après l'effort : passer à la suite, ou terminer. */
+  const forward = isLast ? (
+    <Button
+      className={styles.primary}
+      icon={<CheckIcon size={20} />}
+      onClick={() => {
+        setFinishing(true);
+      }}
+    >
+      Terminer la séance
+    </Button>
+  ) : (
+    <Button
+      className={styles.primary}
+      onClick={() => {
+        goTo(safeIndex + 1);
+      }}
+    >
+      Exercice suivant
+      <ChevronRightIcon size={20} />
+    </Button>
+  );
+
   return (
     <div className={styles.session}>
       <header className={styles.top}>
@@ -490,34 +519,116 @@ function ActiveSession({ initial, body }: ActiveSessionProps) {
       </div>
 
       <div key={`${safeIndex}-${exerciseId}`} className={styles.stage} data-direction={direction}>
-        <div className={styles.figureCol}>
+        <Swipeable
+          className={styles.figureCol}
+          onSwipe={(dir) => {
+            lastSwipe.current = performance.now();
+            goTo(dir === 'next' ? safeIndex + 1 : safeIndex - 1);
+          }}
+        >
           {exercise && (
-            <ExerciseFigure
-              {...figureOf(exercise)}
-              body={body}
-              highlight={figureMuscles(exercise)}
-              size="l"
-              className={styles.figure}
-            />
+            <>
+              <button
+                type="button"
+                className={styles.figureTap}
+                aria-label={`Tuto en grand : ${exercise.name}`}
+                onClick={openTuto}
+              />
+              <ExerciseFigure
+                {...figureOf(exercise)}
+                body={body}
+                highlight={figureMuscles(exercise)}
+                size="l"
+                className={styles.figure}
+              />
+            </>
           )}
-        </div>
+          <nav className={styles.stepNav} aria-label="Exercices de la séance">
+            <button
+              type="button"
+              className={`${styles.stepArrow} ${styles.stepPrev}`}
+              aria-label="Étape précédente"
+              disabled={safeIndex === 0}
+              onClick={() => {
+                goTo(safeIndex - 1);
+              }}
+            >
+              <ChevronLeftIcon size={22} />
+            </button>
+            <button
+              type="button"
+              className={`${styles.stepArrow} ${styles.stepNext}`}
+              aria-label="Étape suivante"
+              disabled={isLast}
+              onClick={() => {
+                goTo(safeIndex + 1);
+              }}
+            >
+              <ChevronRightIcon size={22} />
+            </button>
+          </nav>
+        </Swipeable>
 
         <div className={styles.info}>
-          <div className={styles.heading}>
-            <h2 ref={nameRef} tabIndex={-1} className={styles.name}>
-              {exercise?.name ?? 'Exercice'}
-            </h2>
-            <p className={styles.meta}>
-              <span aria-hidden="true">
-                <strong>{setsText(prescription, step.item.unilateral)}</strong>
-                {step.phase === 'main' && ` · repos ${formatSeconds(prescription.restSeconds)}`}
-              </span>
-              <span className="visually-hidden">
-                {setsSpoken(prescription, step.item.unilateral)}
-                {step.phase === 'main' && `, repos de ${formatSeconds(prescription.restSeconds)}`}
-              </span>
-            </p>
-            {loadAdvice !== undefined && <p className={styles.advice}>{loadAdvice}</p>}
+          <div className={styles.headingRow}>
+            <div className={styles.heading}>
+              <h2 ref={nameRef} tabIndex={-1} className={styles.name}>
+                {exercise?.name ?? 'Exercice'}
+              </h2>
+              <p className={styles.meta}>
+                <span aria-hidden="true">
+                  <strong>{setsText(prescription, step.item.unilateral)}</strong>
+                  {step.phase === 'main' && ` · repos ${formatSeconds(prescription.restSeconds)}`}
+                </span>
+                <span className="visually-hidden">
+                  {setsSpoken(prescription, step.item.unilateral)}
+                  {step.phase === 'main' && `, repos de ${formatSeconds(prescription.restSeconds)}`}
+                </span>
+              </p>
+              {loadAdvice !== undefined && <p className={styles.advice}>{loadAdvice}</p>}
+            </div>
+          </div>
+
+          {/* Actions secondaires : discrètes, toujours au même endroit. */}
+          <div className={styles.tools} role="group" aria-label="Autres actions">
+            <button
+              type="button"
+              className={styles.tool}
+              aria-label="Voir le tuto"
+              disabled={!exercise}
+              onClick={() => {
+                setTutoFor(exercise);
+              }}
+            >
+              <BookIcon size={18} />
+              <span aria-hidden="true">Tuto</span>
+            </button>
+            {step.phase === 'main' && (
+              <>
+                <button
+                  type="button"
+                  className={styles.tool}
+                  aria-label="Remplacer"
+                  disabled={busy}
+                  onClick={openAlternatives}
+                >
+                  <SwapIcon size={18} />
+                  <span aria-hidden="true">Remplacer</span>
+                </button>
+                <button
+                  type="button"
+                  className={`${styles.tool} ${styles.pain}`}
+                  aria-label="Ça fait mal"
+                  disabled={busy}
+                  onClick={() => {
+                    setPainFor(step.item);
+                  }}
+                >
+                  <BandageIcon size={18} />
+                  <span aria-hidden="true">Ça fait mal</span>
+                </button>
+              </>
+            )}
           </div>
 
           {step.phase === 'main' && exercise && exerciseLog && !showRest && (
@@ -528,6 +639,7 @@ function ActiveSession({ initial, body }: ActiveSessionProps) {
               busy={busy}
               onLogSet={onLogSet}
               onAllDone={onAllDone}
+              doneAction={forward}
             />
           )}
 
@@ -548,48 +660,34 @@ function ActiveSession({ initial, body }: ActiveSessionProps) {
                     : 'Respire, la prochaine série arrive.'}
                 </p>
               </div>
-              <div className={styles.timerActions}>
-                <Button
-                  variant="secondary"
-                  small
-                  aria-label="Ajouter 15 secondes de repos"
-                  onClick={() => {
-                    rest.add(EXTRA_REST_SECONDS);
-                  }}
-                >
-                  +15 s
-                </Button>
-                <Button small onClick={rest.skip}>
-                  Passer
-                </Button>
-              </div>
+              <Button className={styles.timerSkip} onClick={rest.skip}>
+                Passer
+              </Button>
             </section>
           )}
 
           {step.phase !== 'main' && (
-            <section className={styles.timerPanel} aria-label="Minuteur">
-              <TimerRing
-                remainingRatio={hold.running && hold.total > 0 ? hold.remaining / hold.total : 1}
-              >
-                <span role="timer" className={styles.clock}>
-                  {formatClock(hold.running ? hold.remaining : holdSecondsOf(step.item))}
-                </span>
-              </TimerRing>
-              <div className={styles.timerText}>
-                <p className={styles.timerTitle}>{PHASE_LABELS[step.phase]}</p>
+            <>
+              <section className={styles.holdPanel} aria-label="Minuteur">
+                <TimerRing
+                  remainingRatio={hold.running && hold.total > 0 ? hold.remaining / hold.total : 1}
+                >
+                  <span role="timer" className={styles.clockSmall}>
+                    {formatClock(hold.running ? hold.remaining : holdSecondsOf(step.item))}
+                  </span>
+                </TimerRing>
                 <p className={styles.timerHint}>
                   {step.phase === 'warmup'
                     ? 'En douceur, pour réveiller le corps.'
                     : 'Respire lentement, relâche les épaules.'}
                 </p>
-              </div>
-              <div className={styles.timerActions}>
                 {hold.running ? (
-                  <Button variant="secondary" small onClick={hold.skip}>
+                  <Button variant="ghost" small onClick={hold.skip}>
                     Arrêter
                   </Button>
                 ) : (
                   <Button
+                    variant="ghost"
                     small
                     icon={<TimerIcon size={18} />}
                     onClick={() => {
@@ -602,84 +700,10 @@ function ActiveSession({ initial, body }: ActiveSessionProps) {
                     Lancer
                   </Button>
                 )}
-              </div>
-            </section>
+              </section>
+              <div className={styles.primaryRow}>{forward}</div>
+            </>
           )}
-
-          <div className={styles.actions}>
-            <button
-              type="button"
-              className={styles.action}
-              disabled={!exercise}
-              onClick={() => {
-                setTutoFor(exercise);
-              }}
-            >
-              <BookIcon size={20} />
-              Voir le tuto
-            </button>
-            {step.phase === 'main' && (
-              <>
-                <button
-                  type="button"
-                  className={styles.action}
-                  disabled={busy}
-                  onClick={openAlternatives}
-                >
-                  <SwapIcon size={20} />
-                  Remplacer
-                </button>
-                <button
-                  type="button"
-                  className={`${styles.action} ${styles.pain}`}
-                  disabled={busy}
-                  onClick={() => {
-                    setPainFor(step.item);
-                  }}
-                >
-                  <BandageIcon size={20} />
-                  Ça fait mal
-                </button>
-              </>
-            )}
-          </div>
-
-          <nav className={styles.nav} aria-label="Exercices de la séance">
-            <Button
-              variant="ghost"
-              className={styles.prev}
-              disabled={safeIndex === 0}
-              icon={<ChevronLeftIcon size={20} />}
-              onClick={() => {
-                goTo(safeIndex - 1);
-              }}
-            >
-              Précédent
-            </Button>
-            {isLast ? (
-              <Button
-                className={styles.next}
-                onClick={() => {
-                  setFinishing(true);
-                }}
-              >
-                Terminer la séance
-              </Button>
-            ) : (
-              <Button
-                className={styles.next}
-                variant={
-                  step.phase !== 'main' || exerciseDone(exerciseLog) ? 'primary' : 'secondary'
-                }
-                onClick={() => {
-                  goTo(safeIndex + 1);
-                }}
-              >
-                Exercice suivant
-                <ChevronRightIcon size={20} />
-              </Button>
-            )}
-          </nav>
         </div>
       </div>
 

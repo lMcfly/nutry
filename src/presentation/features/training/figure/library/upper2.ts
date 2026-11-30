@@ -21,6 +21,9 @@ import type { MovementFactory } from './types';
 import type { Pose } from '../rig';
 import type { SceneItem } from '../equipment';
 import { item } from './scene';
+import { kit } from './machineKit';
+
+const P = kit('poulie');
 
 /** Pompe sur un appui à `handY` (mur, banc) : corps gainé, pointes de pieds au sol. */
 function supportedPushup(
@@ -306,6 +309,10 @@ export const UPPER2: Record<string, MovementFactory> = {
       scene: [
         ...pulley(70, pt(70, 172), { joint: 'handL' }),
         ...pulley(-70, pt(-70, 172), { joint: 'handR' }),
+        // Poutre haute qui relie les deux colonnes (barre de traction).
+        P.tube(pt(-70, 186), pt(70, 186), 5),
+        P.handle({ joint: 'handL', dy: -4 }, { joint: 'handL', dy: 4 }),
+        P.handle({ joint: 'handR', dy: -4 }, { joint: 'handR', dy: 4 }),
       ],
       keys: [stand(108, 1), stand(26, 0.5)],
       ms: [1200, 1300],
@@ -580,9 +587,18 @@ export const UPPER2: Record<string, MovementFactory> = {
         ? (s: SceneItem[]) => retag(s, 'poulie', 'machine')
         : (s: SceneItem[]) => s)([
         ...pulley(-30, wheel, { joint: 'handL' }, 216, 'poulie'),
-        item('poulie', { kind: 'pad', a: pt(-14, seatTop - 3), b: pt(22, seatTop - 3), r: 3 }),
-        item('poulie', { kind: 'frame', a: pt(4, 0.8), b: pt(4, seatTop - 6), r: 1.8 }),
-        item('poulie', { kind: 'pad', a: pt(14, seatTop + 22), b: pt(30, seatTop + 22), r: 3 }),
+        // Poutre haute jusqu'à la poulie, assise réglable, boudins qui bloquent les cuisses.
+        P.tube(pt(-30, 212), pt(wheel.x + 6, 212), 5.5),
+        P.base(-44, 30),
+        P.tube(pt(6, 2), pt(6, seatTop - 10), 5.5),
+        P.rail(pt(9.6, 12), pt(9.6, seatTop - 16)),
+        P.knob(pt(12.2, seatTop - 20)),
+        P.cushion(pt(-15, seatTop - 4), pt(24, seatTop - 4), 8),
+        P.tube(pt(-30, seatTop - 10), pt(6, seatTop - 10), 3.6),
+        P.tube(pt(6, seatTop - 6), pt(20, seatTop + 20), 3),
+        P.roller(pt(22, seatTop + 22), 5.2),
+        // Barre de tirage, vue presque en bout.
+        P.handle({ joint: 'handL', dx: -7, dy: 1 }, { joint: 'handL', dx: 7, dy: -1 }),
       ]),
       keys: [
         {

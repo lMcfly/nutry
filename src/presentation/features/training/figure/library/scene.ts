@@ -4,6 +4,7 @@
  */
 import type { EquipmentKind, Ref, SceneItem } from '../equipment';
 import type { JointName, Point } from '../rig';
+import { cableColumn } from './machineKit';
 import { pt } from './pose';
 
 export const item = (
@@ -90,7 +91,7 @@ export const pullupBar = (at: Point, top: number): SceneItem[] => [
   item('barre-traction', { kind: 'bar', c: at, top }),
 ];
 
-/** Colonne de poulie : montant, pile de plaques, poulie à `wheel`, câble vers `to`. */
+/** Colonne de poulie : tour carénée, rail, poulie à `wheel`, câble vers `to`. */
 export function pulley(
   columnX: number,
   wheel: Point,
@@ -98,14 +99,7 @@ export function pulley(
   top = Math.max(wheel.y + 12, 120),
   equipment: EquipmentKind = 'poulie',
 ): SceneItem[] {
-  return [
-    item(equipment, { kind: 'frame', a: pt(columnX, 0.8), b: pt(columnX, top), r: 2.2 }),
-    item(equipment, { kind: 'frame', a: pt(columnX - 9, 0.8), b: pt(columnX + 9, 0.8), r: 1 }),
-    item(equipment, { kind: 'stack', x: columnX, y: 2, w: 13, h: 26 }),
-    item(equipment, { kind: 'frame', a: pt(columnX, wheel.y), b: wheel, r: 1.2 }),
-    item(equipment, { kind: 'wheel', c: wheel, r: 3.2 }),
-    item(equipment, { kind: 'cable', a: wheel, b: to }, true),
-  ];
+  return cableColumn(equipment, columnX, wheel, to, top);
 }
 
 export const band = (from: Ref, to: Ref): SceneItem[] => [
@@ -152,17 +146,25 @@ export function chair(x0: number, x1: number, seat = 45, backSide: 1 | -1 = -1):
   ];
 }
 
-/** Pièces génériques d'une machine guidée. */
+/**
+ * Pièces génériques d'une machine guidée, dessinées avec le kit des machines de salle
+ * (`machineKit.ts`) : tube d'acier, coussin rembourré, boudin, tour de charge, poulie.
+ */
 export const machine = {
-  pad: (a: Ref, b: Ref, r = 3.2): SceneItem => item('machine', { kind: 'pad', a, b, r }),
-  frame: (a: Ref, b: Ref, r = 1.8): SceneItem => item('machine', { kind: 'frame', a, b, r }),
+  pad: (a: Ref, b: Ref, r = 3.2): SceneItem =>
+    item('machine', { kind: 'cushion', a, b, t: Math.max(6, r * 2.4) }),
+  frame: (a: Ref, b: Ref, r = 1.8): SceneItem =>
+    item('machine', { kind: 'tube', a, b, w: Math.max(2.6, r * 2.4) }),
   /** Bras mobile qui suit une articulation (poignée, rouleau). */
   arm: (pivot: Point, to: Ref, r = 1.8): SceneItem =>
-    item('machine', { kind: 'frame', a: pivot, b: to, r }, true),
-  roller: (at: Ref, r = 3.6): SceneItem => item('machine', { kind: 'wheel', c: at, r }, true),
-  stack: (x: number, h = 30): SceneItem => item('machine', { kind: 'stack', x, y: 2, w: 14, h }),
+    item('machine', { kind: 'tube', a: pivot, b: to, w: Math.max(3, r * 2) }, true),
+  roller: (at: Ref, r = 3.6): SceneItem =>
+    item('machine', { kind: 'roller', c: at, r: r * 1.2 }, true),
+  /** Tour de charge carénée centrée en `x` (`h` : hauteur de la pile, 30 par défaut). */
+  stack: (x: number, h = 30): SceneItem =>
+    item('machine', { kind: 'tower', x, w: 22, h: 120 + h, pin: 4 }),
   cable: (a: Ref, b: Ref): SceneItem => item('machine', { kind: 'cable', a, b }, true),
-  wheel: (c: Point, r = 3.2): SceneItem => item('machine', { kind: 'wheel', c, r }),
+  wheel: (c: Point, r = 3.2): SceneItem => item('machine', { kind: 'pulley', c, r }),
 };
 
 /** Table ou plan de travail, vu de profil : plateau de `x0` à `x1`, dessus à `h`. */

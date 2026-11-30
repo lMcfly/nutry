@@ -73,7 +73,7 @@ function Cell({ movementKey, entry, body, size, focus }: CellProps) {
             <FigureSvg
               def={def}
               pose={pose}
-              options={{ body, guides: focus === null }}
+              options={{ body, guides: focus === null, joints: focus === null }}
               box={focus === 'hands' ? handsBox(def, pose, body) : full}
               width={shown.length > 2 ? size * 0.75 : size}
             />
@@ -101,7 +101,15 @@ function Sequence({
   body: BodyId;
   frames: number;
 }) {
-  const def = resolveMovement(movementKey);
+  // `ex:<id>` : l'exercice du catalogue, avec son matériel réel.
+  const entry = movementKey.startsWith('ex:')
+    ? window.__EXERCISES__?.find((e) => e.id === movementKey.slice(3))
+    : undefined;
+  const spec = entry ? figureOf(entry) : undefined;
+  const def = resolveMovement(
+    entry ? entry.movement : movementKey,
+    spec ? { ...spec.variant, equipment: spec.equipment } : {},
+  );
   if (!def) return null;
   const box = movementViewBox(def, body);
   const timeline = def.timeline;
@@ -115,7 +123,7 @@ function Sequence({
   return (
     <div className={styles.sequence}>
       <h1 className={styles.title}>
-        {def.label} <span>— {frames} images interpolées</span>
+        {entry ? entry.name : def.label} <span>— {frames} images interpolées</span>
       </h1>
       <div className={styles.frames}>
         {times.map((ms) => (
@@ -123,9 +131,9 @@ function Sequence({
             <FigureSvg
               def={def}
               pose={sampleTimeline(timeline, ms, def.view, BODIES[body].frame)}
-              options={{ body, guides: true }}
+              options={{ body, path: true, joints: true, ghost: timeline.keys[0]?.pose }}
               box={box}
-              width={260}
+              width={Number(new URLSearchParams(window.location.search).get('w') ?? 260)}
             />
             <figcaption className={styles.caption}>{Math.round(ms)} ms</figcaption>
           </figure>
@@ -143,7 +151,14 @@ export function Planche({ query }: { query: string }) {
   if (seq) {
     return (
       <main id="planche" className={styles.page}>
-        <Sequence movementKey={seq} body={body} frames={Number(params.get('frames') ?? 4)} />
+        {seq.split(',').map((key) => (
+          <Sequence
+            key={key}
+            movementKey={key}
+            body={body}
+            frames={Number(params.get('frames') ?? 4)}
+          />
+        ))}
       </main>
     );
   }

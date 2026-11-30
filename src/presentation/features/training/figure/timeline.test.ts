@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { distinctMovementKeys, resolveMovement } from './library';
 import { pose } from './library/pose';
+import { BRISK_MOVEMENTS, END_HOLD_MS } from './library/build';
 import { DEFAULT_FRAME, solvePose } from './rig';
 import { cycleDuration, easeInOut, interpolatePose, lerpAngle, sampleTimeline } from './timeline';
 import type { Timeline } from './timeline';
@@ -81,32 +82,22 @@ describe('lecture d’une répétition', () => {
     expect(mid.angles.kneeL).toBeLessThan(116);
   });
 
-  it('tempo réaliste : une répétition dure environ 2 à 3,5 s (cardio et mobilité exceptés)', () => {
-    const fast = new Set([
-      'mountain-climber',
-      'jumping-jack',
-      'genoux-hauts',
-      'talons-fesses',
-      'marche-sur-place',
-      'cercles-bras',
-      'rotation-epaules',
-      'swing-kettlebell',
-      'step-jack',
-      'cercles-hanches',
-      'russian-twist',
-      'marche-laterale',
-      'marche-talon-pointe',
-    ]);
+  it('tempo lisible : renforcement ralenti avec pause au départ et à l’arrivée, cardio au rythme réel', () => {
     for (const key of distinctMovementKeys()) {
       const def = resolveMovement(key);
       if (!def) throw new Error(key);
       const ms = cycleDuration(def.timeline);
-      if (fast.has(key)) {
+      if (BRISK_MOVEMENTS.has(key)) {
         expect(ms, key).toBeGreaterThan(600);
-        expect(ms, key).toBeLessThan(4000);
+        expect(ms, key).toBeLessThan(5000);
       } else {
-        expect(ms, key).toBeGreaterThanOrEqual(1800);
-        expect(ms, key).toBeLessThanOrEqual(5500);
+        expect(ms, key).toBeGreaterThanOrEqual(2400);
+        expect(ms, key).toBeLessThanOrEqual(7500);
+        const keys = def.timeline.keys;
+        expect(keys[0]?.hold ?? 0, key).toBeGreaterThanOrEqual(END_HOLD_MS);
+        expect(keys[def.endIndex ?? keys.length - 1]?.hold ?? 0, key).toBeGreaterThanOrEqual(
+          END_HOLD_MS,
+        );
       }
     }
   });

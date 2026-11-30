@@ -62,6 +62,11 @@ const PAIRS: readonly (readonly [string, string, number])[] = [
   ['gauge-starch', 'surface-alt', AA_UI],
   ['gauge-fish', 'surface', AA_UI],
   ['gauge-fish', 'surface-alt', AA_UI],
+  // Mannequin d'exercice : trajectoire, articulations et machines sur le fond teinté (3:1).
+  ['figure-path', 'figure-bg', AA_UI],
+  ['figure-joint', 'figure-bg', AA_UI],
+  ['figure-steel', 'figure-bg', AA_UI],
+  ['figure-guide', 'figure-bg', AA_UI],
 ];
 
 describe('contraste des jetons (WCAG AA)', () => {

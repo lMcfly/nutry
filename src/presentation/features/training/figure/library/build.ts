@@ -13,7 +13,37 @@ interface MoveSpec extends Omit<MovementDef, 'timeline'> {
   readonly holds?: readonly [number, number];
   /** Prise par défaut des poses qui n'en déclarent pas. */
   readonly grip?: Grip | Partial<Record<LimbSide, Grip>>;
+  /**
+   * `lent` (par défaut, renforcement) : transitions ralenties et pause d'au moins 0,4 s au
+   * départ et à l'arrivée, pour que l'œil suive le geste. `vif` : échauffement et cardio, au
+   * rythme réel.
+   */
+  readonly tempo?: 'lent' | 'vif';
 }
+
+/** Échauffement, cardio et mobilité : au rythme réel (les autres mouvements sont ralentis). */
+export const BRISK_MOVEMENTS: ReadonlySet<string> = new Set([
+  'mountain-climber',
+  'jumping-jack',
+  'genoux-hauts',
+  'talons-fesses',
+  'marche-sur-place',
+  'cercles-bras',
+  'rotation-epaules',
+  'swing-kettlebell',
+  'step-jack',
+  'cercles-hanches',
+  'russian-twist',
+  'marche-laterale',
+  'marche-talon-pointe',
+  'burpee',
+  'pompe-claquee',
+]);
+
+/** Ralentissement des transitions des mouvements lents. */
+export const SLOW_TEMPO = 1.3;
+/** Pause minimale (ms) sur la pose de départ et sur la pose d'arrivée d'un mouvement lent. */
+export const END_HOLD_MS = 400;
 
 const isKeyframe = (k: Pose | Keyframe): k is Keyframe => 'pose' in k;
 
@@ -84,21 +114,41 @@ export function deriveContacts(p: Pose, view: View): ContactPoint[] {
 }
 
 export function move(spec: MoveSpec): MovementDef {
-  const { keys, loop = 'aller-retour', ms = 1100, holds = [350, 250], grip, ...rest } = spec;
+  const {
+    keys,
+    loop = 'aller-retour',
+    ms = 1100,
+    holds = [350, 250],
+    grip,
+    tempo = BRISK_MOVEMENTS.has(spec.key) ? 'vif' : 'lent',
+    ...rest
+  } = spec;
   const defaultGrip = typeof grip === 'string' ? { L: grip, R: grip } : grip;
   const last = keys.length - 1;
+  const slow = tempo === 'lent';
+  const end = rest.endIndex ?? last;
+  const moveMs = slow
+    ? typeof ms === 'number'
+      ? Math.round(ms * SLOW_TEMPO)
+      : ms.map((m) => Math.round(m * SLOW_TEMPO))
+    : ms;
+  const held = (i: number, hold: number) =>
+    slow && (i === 0 || i === end) ? Math.max(hold, END_HOLD_MS) : hold;
   return {
     ...rest,
     timeline: {
       loop,
-      moveMs: ms,
+      moveMs,
       keys: keys.map((k, i) => {
         const frame = isKeyframe(k) ? k : { pose: k };
         const withGrip =
           frame.pose.grip || !defaultGrip ? frame.pose : { ...frame.pose, grip: defaultGrip };
         const p = { ...withGrip, contacts: deriveContacts(withGrip, rest.view) };
-        if (isKeyframe(k)) return { ...k, pose: p };
-        const hold = i === 0 ? holds[0] : i === last ? holds[1] : 0;
+        if (isKeyframe(k)) {
+          const hold = held(i, k.hold ?? 0);
+          return hold > 0 ? { ...k, pose: p, hold } : { ...k, pose: p };
+        }
+        const hold = held(i, i === 0 ? holds[0] : i === last ? holds[1] : 0);
         return hold > 0 ? { pose: p, hold } : { pose: p };
       }),
     },
