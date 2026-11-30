@@ -101,7 +101,7 @@ describe('libellés français', () => {
 
   it('chaque élément à débloquer de Nutry a sa phrase avec article', () => {
     const ids = [...COMPANION_COLORS, ...COMPANION_EYES, ...COMPANION_ACCESSORIES]
-      .filter((item) => item.unlockAt.kind === 'seances' || item.unlockAt.days > 0)
+      .filter((item) => item.unlockAt.kind !== 'serie' || item.unlockAt.days > 0)
       .map((item) => item.id);
     expect(Object.keys(labels.UNLOCK_PHRASES).sort()).toEqual([...ids].sort());
     const toque = COMPANION_ACCESSORIES.find((a) => a.id === 'toque-de-chef');

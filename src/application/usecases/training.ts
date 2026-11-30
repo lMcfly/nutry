@@ -910,7 +910,8 @@ export function createTrainingUseCases(ports: AppPorts, serial: SerialRunner): T
           );
           await ports.sessionLogs.save(finished);
           // Une séance terminée est un geste de la série (au mieux, sous le même verrou).
-          if (isSessionComplete(session, finished)) await recordCompanionActivity(ports);
+          if (isSessionComplete(session, finished))
+            await recordCompanionActivity(ports, { kind: 'seance' });
         }
         const after = completedSessionCount(await ports.sessionLogs.listAll());
         return {

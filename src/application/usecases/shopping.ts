@@ -144,7 +144,7 @@ export function createShoppingUseCases(ports: AppPorts, serial: SerialRunner): S
         (state) => toggleChecked(state, key),
         async (before, after) => {
           if (after.checkedKeys.includes(key) && !before.checkedKeys.includes(key)) {
-            await recordCompanionActivity(ports);
+            await recordCompanionActivity(ports, { kind: 'courses' });
           }
         },
       ),

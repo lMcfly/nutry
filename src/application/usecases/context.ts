@@ -3,6 +3,7 @@ import type {
   Cipher,
   Clock,
   CompanionRepository,
+  HomeRepository,
   DeviceStorage,
   ExerciseCatalog,
   FileSaver,
@@ -43,6 +44,8 @@ export interface AppPorts {
   readonly quizBank: QuizRepository;
   readonly quizState: QuizStateRepository;
   readonly companion: CompanionRepository;
+  /** Maison de Nutry : graines, missions, objets, succès (ADR 0016). */
+  readonly home: HomeRepository;
   readonly shopping: ShoppingRepository;
   readonly settings: SettingsRepository;
   readonly recipes: RecipeRepository;

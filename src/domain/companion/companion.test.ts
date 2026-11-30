@@ -51,7 +51,7 @@ describe('catalogue', () => {
     expect(ids(COMPANION_COLORS)).toEqual([...COLOR_IDS]);
     expect(ids(COMPANION_EYES)).toEqual([...EYE_IDS]);
     expect([...ids(COMPANION_ACCESSORIES)].sort()).toEqual([...ACCESSORY_IDS].sort());
-    expect(new Set(ids(COMPANION_CATALOG.filter((i) => i.kind === 'accessory'))).size).toBe(11);
+    expect(new Set(ids(COMPANION_CATALOG.filter((i) => i.kind === 'accessory'))).size).toBe(16);
   });
 
   it('6 teintes de base, 3 spéciales, 5 yeux ; libellés et emoji renseignés', () => {
@@ -77,6 +77,12 @@ describe('catalogue', () => {
       ['serviette', { kind: 'seances', count: 5 }],
       ['casquette', { kind: 'seances', count: 10 }],
       ['medaille', { kind: 'seances', count: 20 }],
+      // Tenues de la boutique de Chez Nutry (ADR 0016).
+      ['chapeau-de-paille', { kind: 'boutique' }],
+      ['couronne-de-fleurs', { kind: 'boutique' }],
+      ['lunettes-de-soleil', { kind: 'boutique' }],
+      ['noeud-papillon', { kind: 'boutique' }],
+      ['pull-tricot', { kind: 'boutique' }],
     ]);
   });
 
@@ -192,10 +198,18 @@ describe('unlockedItems', () => {
     expect(unlockedAt(days - 1).split(',')).not.toContain(id);
   });
 
-  it('tout est débloqué à 45 jours de série et 20 séances', () => {
-    expect(unlockedItems(run(45), 20)).toHaveLength(COMPANION_CATALOG.length);
+  it('tout est débloqué à 45 jours de série, 20 séances et les tenues achetées', () => {
+    const outfits = [
+      'chapeau-de-paille',
+      'couronne-de-fleurs',
+      'lunettes-de-soleil',
+      'noeud-papillon',
+      'pull-tricot',
+    ];
+    expect(unlockedItems(run(45), 20, outfits)).toHaveLength(COMPANION_CATALOG.length);
+    expect(unlockedItems(run(45), 20)).toHaveLength(COMPANION_CATALOG.length - 5);
     // La série seule ne débloque pas les accessoires de sport.
-    expect(unlockedItems(run(45))).toHaveLength(COMPANION_CATALOG.length - 4);
+    expect(unlockedItems(run(45))).toHaveLength(COMPANION_CATALOG.length - 9);
   });
 
   it.each([

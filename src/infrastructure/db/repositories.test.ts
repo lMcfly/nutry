@@ -14,6 +14,7 @@ import {
   SeededRandom,
 } from '@application/testing';
 import { INITIAL_COMPANION_STATE } from '@domain/companion';
+import { INITIAL_HOME_STATE } from '@domain/home';
 import { INITIAL_QUIZ_STATE } from '@domain/quiz';
 import { FIXTURE_RECIPES, makeProfile } from '@domain/testing/fixtures';
 import { DEFAULT_SETTINGS, SNAPSHOT_SCHEMA_VERSION } from '@domain/userdata';
@@ -27,6 +28,7 @@ import {
   DexieProfileRepository,
   DexieProgressRepository,
   DexieCompanionRepository,
+  DexieHomeRepository,
   DexieQuizStateRepository,
   DexieRatingRepository,
   DexiePainReportRepository,
@@ -243,6 +245,7 @@ describe('dépôts Dexie du Sport', () => {
       trainingPlans: [trainingPlan('2026-11-23')],
       sessionLogs: [sessionLog('2026-11-23', 'd0', '2026-11-23')],
       painReports: [pain('2026-11-25', 'pompes')],
+      home: { ...INITIAL_HOME_STATE, seeds: 12, lifetimeSeeds: 20, owned: ['canape'] },
     };
     await store.importAll(snapshot);
     await expect(store.exportAll()).resolves.toEqual(snapshot);
@@ -256,7 +259,13 @@ describe('dépôts Dexie du Sport', () => {
     expect(replaced.trainingPlans).toHaveLength(1);
     await store.importAll(snapshot);
     await store.clearAll();
-    for (const table of [db.trainingProfile, db.trainingPlans, db.sessionLogs, db.painReports]) {
+    for (const table of [
+      db.trainingProfile,
+      db.trainingPlans,
+      db.sessionLogs,
+      db.painReports,
+      db.home,
+    ]) {
       await expect(table.count()).resolves.toBe(0);
     }
   });
@@ -284,6 +293,7 @@ describe('DexieUserDataStore', () => {
     trainingPlans: [],
     sessionLogs: [],
     painReports: [],
+    home: INITIAL_HOME_STATE,
   };
 
   it('exporte une base vide avec les valeurs par défaut', async () => {
@@ -300,6 +310,7 @@ describe('DexieUserDataStore', () => {
       trainingPlans: [],
       sessionLogs: [],
       painReports: [],
+      home: INITIAL_HOME_STATE,
     });
   });
 
@@ -361,6 +372,7 @@ describe('cas d’usage branchés sur Dexie', () => {
       quizBank: new InMemoryQuizRepository([]),
       quizState: new DexieQuizStateRepository(db),
       companion: new DexieCompanionRepository(db),
+      home: new DexieHomeRepository(db),
       shopping: new DexieShoppingRepository(db),
       settings: new DexieSettingsRepository(db),
       recipes: new InMemoryRecipeRepository(FIXTURE_RECIPES),

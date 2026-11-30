@@ -722,7 +722,7 @@ describe('confidentialité', () => {
     await env.uc.completeSession(s.ref);
     await env.uc.exportData();
     const file = JSON.parse(env.ports.fileSaver.files[0]?.content ?? '') as Record<string, unknown>;
-    expect(file['schemaVersion']).toBe(4);
+    expect(file['schemaVersion']).toBe(5);
     expect(file['training']).toBeDefined();
     expect((file['sessionLogs'] as unknown[]).length).toBe(1);
     expect((file['painReports'] as unknown[]).length).toBe(1);

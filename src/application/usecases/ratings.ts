@@ -56,7 +56,7 @@ export function createRatingUseCases(ports: AppPorts, serial: SerialRunner): Rat
           mealId,
         };
         await ports.ratings.save(rating);
-        await recordCompanionActivity(ports);
+        await recordCompanionActivity(ports, { kind: 'repas' });
         return rating;
       }),
 

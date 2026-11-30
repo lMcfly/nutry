@@ -5,6 +5,7 @@ export {
   FakeScreenWakeLock,
   FixedClock,
   InMemoryCompanionRepository,
+  InMemoryHomeRepository,
   InMemoryDeviceStorage,
   InMemoryExerciseCatalog,
   InMemoryPhotoCatalog,

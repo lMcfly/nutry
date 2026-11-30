@@ -1,6 +1,7 @@
 import Dexie from 'dexie';
 import type { DexieOptions, Table } from 'dexie';
 import type { CompanionState } from '@domain/companion';
+import type { HomeState } from '@domain/home';
 import type { Profile } from '@domain/profile';
 import type { ProgressEntry } from '@domain/progress';
 import type { QuizState } from '@domain/quiz';
@@ -21,6 +22,10 @@ export interface QuizRow {
 export interface CompanionRow {
   readonly id: string;
   readonly state: CompanionState;
+}
+export interface HomeRow {
+  readonly id: string;
+  readonly state: HomeState;
 }
 export interface TrainingProfileRow {
   readonly id: string;
@@ -54,6 +59,7 @@ export class NutryDatabase extends Dexie {
   declare readonly trainingPlans: Table<SavedTrainingPlan, IsoDate>;
   declare readonly sessionLogs: Table<SessionLog, string>;
   declare readonly painReports: Table<PainReport, string>;
+  declare readonly home: Table<HomeRow, string>;
 
   constructor(options: NutryDatabaseOptions = {}) {
     super(options.name ?? DB_NAME, {
@@ -81,6 +87,7 @@ export class NutryDatabase extends Dexie {
       this.trainingPlans,
       this.sessionLogs,
       this.painReports,
+      this.home,
     ] as Table[];
   }
 }

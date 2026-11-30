@@ -73,6 +73,7 @@ const ports: AppPorts = {
   progress: lazyPort((r) => new r.DexieProgressRepository(r.db)),
   quizState: lazyPort((r) => new r.DexieQuizStateRepository(r.db)),
   companion: lazyPort((r) => new r.DexieCompanionRepository(r.db)),
+  home: lazyPort((r) => new r.DexieHomeRepository(r.db)),
   shopping: lazyPort((r) => new r.DexieShoppingRepository(r.db)),
   settings: lazyPort((r) => new r.DexieSettingsRepository(r.db)),
   training: lazyPort((r) => new r.DexieTrainingRepository(r.db)),

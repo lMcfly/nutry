@@ -1,4 +1,5 @@
 import type { CompanionState } from '../companion';
+import type { HomeState } from '../home';
 import type { WeeklyPlan } from '../mealplan';
 import type { MealRating } from '../preferences';
 import type { Profile } from '../profile';
@@ -31,6 +32,11 @@ export interface UserSettings {
   readonly persistenceGranted?: boolean;
   /** Dernier jour (local) où la suggestion de niveau d'activité a été refusée (ADR 0015). */
   readonly activitySuggestionDismissedOn?: IsoDate;
+  /**
+   * Chez Nutry : graines, missions et succès affichés (absent : activé). Désactivé, l'onglet Moi
+   * redevient sobre ; les compteurs continuent en silence (ADR 0016).
+   */
+  readonly gamification?: boolean;
 }
 
 /**
@@ -64,7 +70,7 @@ export interface ShoppingRecord {
 }
 
 /** Version courante du format des données exportées. */
-export const SNAPSHOT_SCHEMA_VERSION = 4;
+export const SNAPSHOT_SCHEMA_VERSION = 5;
 
 /** Toutes les données de la personne, telles qu'exportées ou importées. */
 export interface UserDataSnapshot {
@@ -82,6 +88,8 @@ export interface UserDataSnapshot {
   readonly trainingPlans: readonly SavedTrainingPlan[];
   readonly sessionLogs: readonly SessionLog[];
   readonly painReports: readonly PainReport[];
+  /** Maison de Nutry (ADR 0016). */
+  readonly home: HomeState;
 }
 
 /** Fichier de sauvegarde en clair : un instantané daté, marqué comme venant de Nutry. */
