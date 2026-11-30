@@ -22,14 +22,14 @@ async function openCustomizer(user: ReturnType<typeof renderScreen>['user']) {
 }
 
 describe('Personnaliser Nutry', () => {
-  it('aperçu vivant, onglets Couleur / Yeux / Accessoires / Sport', async () => {
+  it('aperçu vivant, onglets Couleur / Yeux / Accessoires / Sport / Tenues', async () => {
     const { user } = renderScreen(<MePage />, { existing: setup(10) });
     const sheet = await openCustomizer(user);
     expect(
       within(sheet)
         .getAllByRole('tab')
         .map((t) => t.textContent),
-    ).toEqual(['Couleur', 'Yeux', 'Accessoires', 'Sport']);
+    ).toEqual(['Couleur', 'Yeux', 'Accessoires', 'Sport', 'Tenues']);
     const preview = () => within(sheet).getByRole('img');
     expect(preview()).toHaveAccessibleName(/couleur menthe, yeux ronds, sans accessoire/);
 

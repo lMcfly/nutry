@@ -70,18 +70,21 @@ for (const wide of WIDE) {
       await page.getByRole('link', { name: 'Semaine', exact: true }).click();
       for (const [tab, title] of [
         ['Courses', 'Mes courses'],
-        ['Moi', 'Moi'],
+        ['Moi', 'Chez Nutry'],
       ] as const) {
         await page.getByRole('link', { name: tab }).click();
         await expect(page.getByRole('heading', { name: title, level: 1 })).toBeVisible();
         report[tab] = await seriousViolations(page);
       }
 
-      // Moi : Nutry et la série à gauche, les progrès à droite (2 colonnes dès 768 px).
+      // Chez Nutry : la pièce, puis les actions (dessous sur tablette, à droite sur ordinateur).
       await page.getByRole('link', { name: 'Moi' }).click();
-      const hero = await page.getByRole('button', { name: 'Personnaliser Nutry' }).boundingBox();
-      const cards = await page.getByRole('button', { name: /Favoris/ }).boundingBox();
-      expect(cards?.x ?? 0).toBeGreaterThan((hero?.x ?? 0) + (hero?.width ?? 0));
+      const room = await page.getByTestId('home-room').boundingBox();
+      const shop = await page.getByRole('button', { name: 'Boutique' }).boundingBox();
+      expect(room?.height ?? 0).toBeGreaterThan(300);
+      const right = (shop?.x ?? 0) >= (room?.x ?? 0) + (room?.width ?? 0) - 1;
+      const below = (shop?.y ?? 0) >= (room?.y ?? 0) + (room?.height ?? 0) - 1;
+      expect(right || below).toBe(true);
       // Les réglages : la feuille devient un panneau à droite.
       await page.getByRole('button', { name: 'Réglages' }).click();
       await page

@@ -1,3 +1,5 @@
+/// <reference lib="dom" />
+// Les callbacks de page.evaluate s’exécutent dans le navigateur : types DOM requis.
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import {
@@ -289,4 +291,154 @@ test('captures Sport : fin de séance, niveau d’activité suggéré, accessoir
   await sheet.getByRole('button', { name: 'Bandeau' }).click();
   await page.waitForTimeout(700);
   await page.screenshot({ path: 'docs/captures/nutry-sport.png' });
+});
+
+/**
+ * Maison décorée pour les captures de Chez Nutry (ADR 0016) : niveau 4, objets achetés et
+ * placés, quelques succès. Écrite directement dans IndexedDB (table `home`), puis rechargée.
+ */
+const DECORATED_HOME = {
+  seeds: 135,
+  lifetimeSeeds: 620,
+  xp: 210,
+  totals: { gestures: 48, quizCorrect: 12, missions: 21, recipesTried: 9 },
+  owned: [
+    'canape',
+    'monstera',
+    'suspension-rotin',
+    'poster-legumes',
+    'poisson',
+    'papier-rayures',
+    'tapis-berbere',
+    'fenetre-arrondie',
+    'lavande',
+    'chat-plante',
+    'fauteuil',
+    'theiere',
+    'chapeau-de-paille',
+  ],
+  rooms: {
+    salon: {
+      'sol-gauche': 'canape',
+      'sol-droit': 'monstera',
+      plafond: 'suspension-rotin',
+      mur: 'poster-legumes',
+      etagere: 'lavande',
+      animal: 'poisson',
+      murs: 'papier-rayures',
+      tapis: 'tapis-berbere',
+      fenetre: 'fenetre-arrondie',
+    },
+    cuisine: { etagere: 'theiere', animal: 'chat-plante', 'sol-gauche': 'fauteuil' },
+  },
+  achievements: [
+    { id: 'premier-pas', on: '2026-11-20' },
+    { id: 'serie-3', on: '2026-11-22' },
+    { id: 'premiere-mission', on: '2026-11-20' },
+    { id: 'premier-achat', on: '2026-11-21' },
+    { id: 'quiz-10', on: '2026-11-27' },
+    { id: 'niveau-3', on: '2026-11-28' },
+  ],
+  seen: { seeds: 620, level: 4, achievements: 6 },
+};
+
+async function decorateHome(page: Page): Promise<void> {
+  await page.evaluate(
+    (home) =>
+      new Promise<void>((resolve, reject) => {
+        const open = indexedDB.open('nutry');
+        open.onerror = () => {
+          reject(new Error('base introuvable'));
+        };
+        open.onsuccess = () => {
+          const db = open.result;
+          const tx = db.transaction('home', 'readwrite');
+          tx.objectStore('home').put({ id: 'current', state: home });
+          tx.oncomplete = () => {
+            db.close();
+            resolve();
+          };
+        };
+      }),
+    DECORATED_HOME,
+  );
+  await page.reload();
+  await dismissQuiz(page);
+  await expect(page.getByTestId('home-room')).toBeVisible();
+  await page.waitForTimeout(600);
+}
+
+test('captures Chez Nutry : appartement, boutique, missions, succès, sombre, tablette et ordinateur', async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  await page.goto('./');
+  await completeOnboarding(page);
+  await dismissQuiz(page);
+  await page.getByRole('link', { name: 'Moi' }).click();
+  await expect(page.getByTestId('home-room')).toBeVisible();
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: 'docs/captures/chez-nutry-depart.png' });
+  await decorateHome(page);
+  await page.screenshot({ path: 'docs/captures/chez-nutry.png' });
+
+  await page.getByRole('button', { name: 'Boutique' }).click();
+  const shop = page.getByRole('dialog', { name: 'Boutique' });
+  await shop.getByRole('button', { name: /^Commode en bois/ }).click();
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: 'docs/captures/chez-nutry-boutique.png' });
+  await shop.getByRole('button', { name: 'Animaux' }).click();
+  await shop.getByRole('button', { name: /^Petit oiseau/ }).click();
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: 'docs/captures/chez-nutry-boutique-animaux.png' });
+  await shop.getByRole('button', { name: 'Tenues' }).click();
+  await shop.getByRole('button', { name: /^Couronne de fleurs/ }).click();
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: 'docs/captures/chez-nutry-boutique-tenues.png' });
+  await page.keyboard.press('Escape');
+
+  await page.getByRole('button', { name: /^Missions/ }).click();
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: 'docs/captures/chez-nutry-missions.png' });
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Succès' }).click();
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: 'docs/captures/chez-nutry-succes.png' });
+  await page.keyboard.press('Escape');
+
+  await page.getByRole('button', { name: 'Cuisine' }).click();
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: 'docs/captures/chez-nutry-cuisine.png' });
+  await page.getByRole('button', { name: 'Balcon' }).click();
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: 'docs/captures/chez-nutry-balcon.png' });
+  await page.getByRole('group', { name: 'Pièces' }).getByRole('button', { name: 'Sport' }).click();
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: 'docs/captures/chez-nutry-salle-de-sport.png' });
+  await page.getByRole('button', { name: 'Salon' }).click();
+
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: 'docs/captures/chez-nutry-sombre.png' });
+  await page.emulateMedia({ colorScheme: 'light' });
+
+  await page.setViewportSize({ width: 820, height: 1180 });
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: 'docs/captures/chez-nutry-tablette.png' });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: 'docs/captures/chez-nutry-ordinateur.png' });
+});
+
+test('capture Chez Nutry la nuit : Nutry dort, lumières allumées', async ({ page }) => {
+  await page.clock.install({ time: new Date('2026-11-30T23:15:00') });
+  await page.goto('./');
+  await completeOnboarding(page);
+  await dismissQuiz(page);
+  await page.getByRole('link', { name: 'Moi' }).click();
+  await expect(page.getByTestId('home-room')).toBeVisible();
+  await page.waitForTimeout(500);
+  await decorateHome(page);
+  await expect(page.getByRole('button', { name: 'Nutry dort' })).toBeVisible();
+  await page.screenshot({ path: 'docs/captures/chez-nutry-nuit.png' });
 });

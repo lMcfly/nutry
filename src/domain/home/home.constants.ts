@@ -35,8 +35,8 @@ export const LEVEL_THRESHOLDS: readonly number[] = [
 export const LEVEL_STEP_AFTER = 400;
 export const MAX_LEVEL = 99;
 
-/** Objets offerts à l'arrivée : le pouf (où Nutry s'assoit) et des succulentes sur l'étagère. */
-export const STARTER_ITEMS: readonly HomeItemId[] = ['pouf', 'succulentes'];
+/** Objets offerts à l'arrivée : le pouf (où Nutry s'assoit), des succulentes et un tapis rond. */
+export const STARTER_ITEMS: readonly HomeItemId[] = ['pouf', 'succulentes', 'tapis-sauge'];
 
 export const INITIAL_HOME_STATE: HomeState = {
   seeds: 0,
@@ -44,7 +44,7 @@ export const INITIAL_HOME_STATE: HomeState = {
   xp: 0,
   totals: { gestures: 0, quizCorrect: 0, missions: 0, recipesTried: 0 },
   owned: [],
-  rooms: { salon: { 'sol-gauche': 'pouf', etagere: 'succulentes' } },
+  rooms: { salon: { 'sol-gauche': 'pouf', etagere: 'succulentes', tapis: 'tapis-sauge' } },
   achievements: [],
   seen: { seeds: 0, level: 1, achievements: 0 },
 };

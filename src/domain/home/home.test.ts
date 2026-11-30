@@ -519,6 +519,7 @@ describe('inventaire et boutique', () => {
     expect(ownedItems(INITIAL_HOME_STATE, PROGRESS).map((i) => i.id)).toEqual([
       'pouf',
       'succulentes',
+      'tapis-sauge',
     ]);
   });
 
@@ -552,6 +553,7 @@ describe('inventaire et boutique', () => {
     expect(placed.ok && placed.state.rooms.salon).toEqual({
       'sol-gauche': 'pouf',
       etagere: 'succulentes',
+      tapis: 'tapis-sauge',
       'sol-droit': 'canape',
     });
     const state = { ...owned, owned: [...owned.owned] };
@@ -578,9 +580,13 @@ describe('inventaire et boutique', () => {
     expect(moved.ok && moved.state.rooms.salon).toEqual({
       'sol-droit': 'pouf',
       etagere: 'succulentes',
+      tapis: 'tapis-sauge',
     });
     const emptied = place(INITIAL_HOME_STATE, 'salon', 'etagere', undefined, PROGRESS);
-    expect(emptied.ok && emptied.state.rooms.salon).toEqual({ 'sol-gauche': 'pouf' });
+    expect(emptied.ok && emptied.state.rooms.salon).toEqual({
+      'sol-gauche': 'pouf',
+      tapis: 'tapis-sauge',
+    });
     const fresh = place(INITIAL_HOME_STATE, 'cuisine', 'etagere', 'succulentes', {
       ...PROGRESS,
       level: 2,

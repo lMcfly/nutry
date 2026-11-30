@@ -55,3 +55,64 @@
     display: none;
   }
 }
+
+/* Badge de Chez Nutry : non modal, au-dessus de la barre d'onglets, ne capte aucun toucher. */
+.pillHost {
+  position: fixed;
+  right: 0;
+  bottom: calc(var(--tabbar-height) + env(safe-area-inset-bottom) + var(--space-3));
+  left: 0;
+  z-index: var(--z-toast);
+  display: flex;
+  justify-content: center;
+  padding: 0 var(--space-4);
+  pointer-events: none;
+}
+
+.pill {
+  max-width: 26rem;
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius-pill);
+  background: var(--color-success-soft);
+  box-shadow: var(--shadow-lg);
+  color: var(--color-success);
+  font-weight: var(--font-weight-bold);
+  text-align: center;
+  transition:
+    opacity var(--duration-medium) ease,
+    transform var(--duration-medium) var(--ease-out);
+}
+
+.pill[data-visible='non'] {
+  opacity: 0;
+  transform: translateY(0.75rem);
+}
+
+.pill[data-visible='oui'] {
+  animation: pill-pop 0.5s var(--ease-out);
+}
+
+.pillBig {
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+}
+
+@keyframes pill-pop {
+  40% {
+    transform: scale(1.08);
+  }
+}
+
+@media (min-width: 768px) and (min-height: 540px) {
+  .pillHost {
+    bottom: var(--space-5);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pill,
+  .pill[data-visible='oui'] {
+    animation: none;
+    transition: none;
+  }
+}

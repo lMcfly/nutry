@@ -8,13 +8,14 @@ import {
   useState,
 } from 'react';
 import type { ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import type { CompanionItem } from '@domain/companion';
 import { useDependencies } from '../../app/dependencies';
 import { Button } from '../../components/Button';
 import { Sheet } from '../../components/Sheet';
 import { joinPhrases, unlockPhrase } from '../../i18n/labels';
 import { Nutry } from './Nutry';
-import type { CompanionView } from '@application/usecases';
+import type { CompanionView, HomeNewsView } from '@application/usecases';
 import styles from './Celebration.module.css';
 
 type Check = () => void;
@@ -60,7 +61,9 @@ interface CelebrationProviderProps {
  * l'ouverture de l'app et après chaque geste, puis `acknowledgeUnlocks()` à la fermeture.
  */
 export function CelebrationProvider({ children }: CelebrationProviderProps) {
-  const { getCompanion, acknowledgeUnlocks } = useDependencies();
+  const { getCompanion, acknowledgeUnlocks, getHomeNews, acknowledgeHomeNews } = useDependencies();
+  const [pill, setPill] = useState<{ readonly text: string; readonly big: boolean } | undefined>();
+  const pillTimer = useRef<number | undefined>(undefined);
   const [view, setView] = useState<CompanionView | undefined>();
   const openRef = useRef(false);
   const mounted = useRef(true);
@@ -73,11 +76,30 @@ export function CelebrationProvider({ children }: CelebrationProviderProps) {
     mounted.current = true;
     return () => {
       mounted.current = false;
+      window.clearTimeout(pillTimer.current);
     };
   }, []);
 
+  // Chez Nutry (ADR 0016) : graines, niveau, succès. Jamais modal : un badge qui s'efface seul.
+  const checkHome = useCallback(() => {
+    void getHomeNews().then(
+      (news) => {
+        const text = homeNewsText(news);
+        if (!mounted.current || text === undefined) return;
+        setPill({ text, big: news.level !== undefined || news.achievements.length > 0 });
+        window.clearTimeout(pillTimer.current);
+        pillTimer.current = window.setTimeout(() => {
+          if (mounted.current) setPill(undefined);
+        }, 3200);
+        void acknowledgeHomeNews().catch(() => undefined);
+      },
+      () => undefined,
+    );
+  }, [getHomeNews, acknowledgeHomeNews]);
+
   const check = useCallback<Check>(() => {
     refresh();
+    checkHome();
     if (openRef.current) return;
     void getCompanion().then(
       (companion) => {
@@ -89,7 +111,7 @@ export function CelebrationProvider({ children }: CelebrationProviderProps) {
       },
       () => undefined,
     );
-  }, [getCompanion, refresh]);
+  }, [getCompanion, refresh, checkHome]);
 
   useEffect(() => {
     check();
@@ -115,6 +137,19 @@ export function CelebrationProvider({ children }: CelebrationProviderProps) {
   return (
     <CelebrationContext.Provider value={check}>
       <RefreshContext.Provider value={refreshValue}>{children}</RefreshContext.Provider>
+      {createPortal(
+        <div className={styles.pillHost} data-live-region="">
+          <p
+            className={`${styles.pill} ${pill?.big ? styles.pillBig : ''}`}
+            role="status"
+            data-visible={pill ? 'oui' : 'non'}
+            data-testid="home-news"
+          >
+            {pill?.text ?? ''}
+          </p>
+        </div>,
+        document.body,
+      )}
       <Sheet
         open={view !== undefined}
         variant="dialog"
@@ -155,4 +190,14 @@ export function CelebrationProvider({ children }: CelebrationProviderProps) {
       </Sheet>
     </CelebrationContext.Provider>
   );
+}
+
+/** « +5 graines 🌱 · Niveau 2 ! · Succès : Premier pas 👣 » ; `undefined` s'il n'y a rien. */
+function homeNewsText(news: HomeNewsView): string | undefined {
+  const parts = [
+    ...(news.level !== undefined ? [`Niveau ${news.level} !`] : []),
+    ...news.achievements.map((a) => `Succès : ${a.title} ${a.emoji}`),
+    ...(news.seeds > 0 ? [`+${news.seeds} ${news.seeds > 1 ? 'graines' : 'graine'} 🌱`] : []),
+  ];
+  return parts.length > 0 ? parts.join(' · ') : undefined;
 }

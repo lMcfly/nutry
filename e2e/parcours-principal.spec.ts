@@ -109,7 +109,7 @@ test('fonctionne hors ligne après une première visite', async ({ page, context
   await expect(page.getByRole('heading', { name: 'Mes courses', level: 1 })).toBeVisible();
   // Écrans chargés à la demande : leurs morceaux sont précachés.
   await page.getByRole('link', { name: 'Moi' }).click();
-  await expect(page.getByRole('heading', { name: 'Moi', level: 1 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Chez Nutry', level: 1 })).toBeVisible();
   await context.setOffline(false);
 });
 
@@ -171,7 +171,7 @@ test('accessibilité : aucune violation axe sérieuse sur les écrans principaux
   await page.getByRole('link', { name: 'Semaine', exact: true }).click();
   for (const [tab, title] of [
     ['Courses', 'Mes courses'],
-    ['Moi', 'Moi'],
+    ['Moi', 'Chez Nutry'],
   ] as const) {
     await page.getByRole('link', { name: tab }).click();
     await expect(page.getByRole('heading', { name: title, level: 1 })).toBeVisible();
@@ -210,7 +210,7 @@ test('accessibilité : aucune violation axe sérieuse sur les écrans principaux
   await expect(page.getByTestId('meal')).toHaveCount(1);
   report['semaine-sombre'] = await seriousViolations(page);
   await page.getByRole('link', { name: 'Moi' }).click();
-  await expect(page.getByRole('heading', { name: 'Moi', level: 1 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Chez Nutry', level: 1 })).toBeVisible();
   report['moi-sombre'] = await seriousViolations(page);
   await page.getByRole('link', { name: 'Semaine', exact: true }).click();
   await page.getByRole('link', { name: 'Courses' }).click();

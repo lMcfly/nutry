@@ -77,7 +77,7 @@ Feuille plein écran « Boutique » : catégories (Meubles, Plantes, Lumières, 
 Fenêtres, Cuisine, Sport, Animaux, Tenues), aperçu en direct dans une miniature de la pièce,
 achat, puis **placement en touchant un emplacement** surligné dans la pièce.
 
-- **Catalogue v1** (`domain/home/home.catalog.ts`) : une cinquantaine d'objets dessinés en SVG
+- **Catalogue v1** (`domain/home/home.catalog.ts`) : 50 objets dessinés en SVG
   (`presentation/features/home/drawings`), plus cinq tenues pour Nutry (calques de
   `Accessories.tsx`). Chaque objet a un prix en graines **ou** un palier (jamais les deux) :
   - paliers : record de série (jours), séances de Sport terminées (les quatre accessoires sportifs
@@ -90,7 +90,9 @@ achat, puis **placement en touchant un emplacement** surligné dans la pièce.
   `etagere`, `sol-gauche`, `sol-droit`, `tapis`, `animal`. Chaque objet déclare ses emplacements
   compatibles ; un objet n'occupe qu'un emplacement par pièce (le déplacer libère l'ancien).
   Emplacement vide : l'aspect natif de la pièce (crème et parquet au salon, carreaux en cuisine…).
-- **Fenêtres** : la vue change selon la **saison** (`seasonOf`) et le moment (nuit étoilée).
+- **Fenêtres** : la vue change selon la **saison** (`seasonOf`) et le moment (nuit étoilée) ; le
+  balcon a son propre paysage (maisons, arbres de saison).
+- **Départ** : un pouf, des succulentes et un tapis rond sont offerts et déjà posés au salon.
 - **Tenues** : achetées dans la boutique, portées depuis « Personnaliser Nutry ». `Unlock` du
   compagnon gagne `{ kind: 'boutique' }` ; `equip` reçoit la liste des tenues achetées.
 
@@ -133,9 +135,10 @@ silhouette, avec leur condition.
 ### 7. Célébration
 
 `CelebrationProvider` (déjà appelé après chaque geste) lit aussi les nouvelles de la maison
-(`getHomeNews`) : un petit badge « +5 🌱 » non modal (`role="status"`) pour des graines, une
-fenêtre festive pour un **niveau** ou un **succès**, puis `acknowledgeHomeNews()`. Rien ne s'affiche
-quand la gamification est désactivée.
+(`getHomeNews`) : un badge festif **non modal** (`role="status"`, sans capter les touchers) au-dessus
+de la barre d'onglets, « Niveau 2 ! · Succès : Premier pas 👣 · +8 graines 🌱 », qui s'efface seul,
+puis `acknowledgeHomeNews()`. Non modal à dessein : il n'interrompt jamais un parcours (courses,
+séance, quiz). Rien ne s'affiche quand la gamification est désactivée.
 
 ### 8. Bienveillance (règles dures, testées dans le domain)
 
@@ -179,6 +182,8 @@ quand la gamification est désactivée.
 
 ## Conséquences
 
+- Captures : `docs/captures/chez-nutry*.png` (téléphone, boutique, missions, succès, cuisine,
+  balcon, salle de sport, sombre, nuit, tablette, ordinateur), via `CAPTURES=1`.
 - Moi devient un écran de jeu : `e2e/sans-scroll.spec.ts` couvre l'appartement, la boutique, les
   missions et la vitrine du 360 × 640 à l'ordinateur ; `e2e/appart.spec.ts` couvre achat,
   placement, mission déclarée, désactivation et axe.
