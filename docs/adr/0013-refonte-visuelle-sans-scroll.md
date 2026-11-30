@@ -192,3 +192,18 @@ pourcentages déplaisent, Nutry doit être mis en valeur, Profil et Progrès son
 - `NumberDial` remplace le curseur par une règle graduée à défilement natif (`Ruler`, accroche sur
   chaque graduation, repère central, `role="slider"`). Ses plages (`SLIDER_RANGES`) sont de
   l'interface seulement : saisie et − / + acceptent tout le domaine, la règle reste en butée.
+
+## Navigation à trois onglets, Courses dans la Semaine, fiche recette en deux colonnes (révision du 2026-11-30)
+
+- **Onglets : Semaine · Sport · Moi.** Les Courses font partie de la Nourriture : un sélecteur segmenté
+  « Menu · Courses » (`features/food/FoodSwitch`, deux liens `aria-current`) est posé en haut de la
+  Semaine et des Courses ; un toucher bascule. `/courses` reste une adresse valide (elle ouvre la
+  Semaine sur « Courses », l'onglet Semaine reste actif, `Tab.also`). Le nombre d'articles restant à
+  acheter est un badge à côté de « Courses » (nom accessible « Courses, N à acheter »). Le sélecteur
+  est gardé sur grand écran : menu et courses côte à côte seraient trop denses.
+- **Fiche recette.** Dès 768 px (hauteur ≥ 540 px) : deux colonnes. À gauche, défilante : photo 4:3
+  entière, titre, infos (niveau, durée, personnes), ingrédients à cocher, assiette et allergènes ;
+  à droite : « Préparation », étapes numérotées à cocher. Téléphone : ligne d'en-tête (vignette 40 %,
+  titre et infos), puis onglets Ingrédients / Préparation / Infos. Retour et favori dans une fine
+  barre en haut. Cases à cocher locales (non enregistrées). Pas de portions − / + : la fiche n'en avait
+  pas.

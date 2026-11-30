@@ -25,9 +25,9 @@ test('parcours sport : onboarding, séance guidée, minuteur, tuto, douleur, fin
   await completeOnboarding(page);
   await dismissQuiz(page);
 
-  // Quatre onglets, dans l'ordre.
+  // Trois onglets, dans l'ordre.
   const nav = page.getByRole('navigation', { name: 'Navigation principale' });
-  await expect(nav.getByRole('link')).toHaveText(['Semaine', 'Sport', 'Courses', 'Moi']);
+  await expect(nav.getByRole('link')).toHaveText(['Semaine', 'Sport', 'Moi']);
 
   await completeSportOnboarding(page);
   await expect(page.getByRole('note')).toContainText('Nutry ne remplace pas un coach');

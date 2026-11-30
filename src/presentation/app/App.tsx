@@ -5,7 +5,7 @@ import { AppStateContext } from './appState';
 import type { ProfileStatus } from './appState';
 import { TabBar } from '../components/TabBar';
 import type { Tab } from '../components/TabBar';
-import { BasketIcon, DumbbellIcon, HomeIcon, PersonIcon } from '../components/icons';
+import { DumbbellIcon, HomeIcon, PersonIcon } from '../components/icons';
 import { ToastProvider } from '../components/Toast';
 import { CelebrationProvider } from '../features/companion/Celebration';
 import { QuizCard } from '../features/quiz/QuizCard';
@@ -49,9 +49,8 @@ const ExerciseCreditsPage = lazy(() =>
 );
 
 const TABS: readonly Tab[] = [
-  { to: '/semaine', label: 'Semaine', icon: <HomeIcon /> },
+  { to: '/semaine', also: ['/courses'], label: 'Semaine', icon: <HomeIcon /> },
   { to: '/sport', label: 'Sport', icon: <DumbbellIcon /> },
-  { to: '/courses', label: 'Courses', icon: <BasketIcon /> },
   { to: '/moi', label: 'Moi', icon: <PersonIcon /> },
 ];
 

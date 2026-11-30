@@ -6,8 +6,10 @@ import {
   dismissCelebration,
   dismissQuiz,
   expectQuestion,
+  expectRecipeOpen,
   openSportSession,
   setActivitySedentary,
+  showRecipeSection,
   toFirstExercise,
 } from './helpers';
 
@@ -100,11 +102,15 @@ test('captures Semaine, Courses, Moi, Nutry et Recette', async ({ page }) => {
     .getByTestId('meal')
     .getByRole('link', { name: /^Voir la recette/ })
     .click();
-  await expect(page.getByRole('tab', { name: 'Ingrédients' })).toBeVisible();
+  await expectRecipeOpen(page);
   await page.waitForTimeout(400);
   await photosLoaded(page);
   await page.screenshot({ path: 'docs/captures/recette.png' });
+  await showRecipeSection(page, 'Préparation');
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: 'docs/captures/recette-preparation.png' });
 
+  await page.getByRole('link', { name: 'Semaine', exact: true }).click();
   await page.getByRole('link', { name: 'Courses' }).click();
   await expect(page.getByRole('heading', { name: 'Mes courses', level: 1 })).toBeVisible();
   await page.getByTestId('shopping-list').getByRole('checkbox').first().click();
@@ -130,12 +136,12 @@ test('captures Semaine, Courses, Moi, Nutry et Recette', async ({ page }) => {
   await page.screenshot({ path: 'docs/captures/moi.png' });
 
   // L'assiette illustrée de la fiche recette.
-  await page.getByRole('link', { name: 'Semaine' }).click();
+  await page.getByRole('link', { name: 'Semaine', exact: true }).click();
   await page
     .getByTestId('meal')
     .getByRole('link', { name: /^Voir la recette/ })
     .click();
-  await page.getByRole('tab', { name: 'Infos' }).click();
+  await showRecipeSection(page, 'Infos');
   await page.waitForTimeout(400);
   await page.screenshot({ path: 'docs/captures/assiette.png' });
 });
@@ -173,9 +179,25 @@ test('captures tablette (iPad) et ordinateur (1440 × 900) : Semaine', async ({ 
   await page.screenshot({ path: 'docs/captures/nutry-ordinateur.png' });
   await page.keyboard.press('Escape');
   await page.setViewportSize({ width: 820, height: 1180 });
+  await page.getByRole('link', { name: 'Semaine', exact: true }).click();
   await page.getByRole('link', { name: 'Courses' }).click();
   await page.waitForTimeout(500);
   await page.screenshot({ path: 'docs/captures/courses-tablette.png' });
+
+  // Fiche recette en deux colonnes : tablette portrait puis ordinateur.
+  await page.getByRole('link', { name: 'Menu' }).click();
+  await page
+    .getByTestId('meal')
+    .first()
+    .getByRole('link', { name: /^Voir la recette/ })
+    .click();
+  await expectRecipeOpen(page);
+  await page.waitForTimeout(500);
+  await photosLoaded(page);
+  await page.screenshot({ path: 'docs/captures/recette-tablette.png' });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: 'docs/captures/recette-ordinateur.png' });
 });
 
 test('capture Crédits photos', async ({ page }) => {

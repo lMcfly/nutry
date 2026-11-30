@@ -37,7 +37,7 @@ describe('carte quiz', () => {
     });
 
     // Changement d'onglet : pas de nouvelle carte.
-    await user.click(screen.getByRole('link', { name: 'Courses' }));
+    await user.click(screen.getByRole('link', { name: /^Courses/ }));
     await screen.findByRole('heading', { name: 'Mes courses' });
     expect(screen.queryByRole('dialog')).toBeNull();
   });

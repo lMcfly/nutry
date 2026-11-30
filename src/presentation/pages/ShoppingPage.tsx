@@ -30,6 +30,7 @@ import { SegmentedTabs } from '../components/SegmentedTabs';
 import { panelId, tabId } from '../components/tabIds';
 import { Sheet } from '../components/Sheet';
 import { useToast } from '../components/Toast';
+import { FoodSwitch } from '../features/food/FoodSwitch';
 import { useCelebrationCheck } from '../features/companion/Celebration';
 import { useAsync } from '../hooks/useAsync';
 import { AISLE_LABELS, SECTION_EMOJIS, SECTION_SHORT_LABELS, SECTION_TITLES } from '../i18n/labels';
@@ -264,6 +265,7 @@ export function ShoppingPage() {
       }
     >
       <div className={styles.root}>
+        <FoodSwitch current="courses" remaining={view ? items.length - inBasket : undefined} />
         {view?.reset && !resetSeen && (
           <Notice
             tone="info"

@@ -6,9 +6,11 @@ import {
   completeOnboarding,
   completeSportOnboarding,
   dismissQuiz,
+  expectRecipeOpen,
   openSportSession,
   pickSportDay,
   setActivitySedentary,
+  showRecipeSection,
   toFirstExercise,
 } from './helpers';
 
@@ -166,10 +168,10 @@ for (const viewport of VIEWPORTS) {
       // Une recette : chaque onglet, la liste défile dans sa carte.
       await page.getByRole('link', { name: 'Semaine' }).click();
       await page.getByTestId('meal').getByRole('link').first().click();
-      await expect(page.getByRole('tab', { name: 'Ingrédients' })).toBeVisible();
+      await expectRecipeOpen(page);
       await expectFits(page, 'Recette, ingrédients');
-      for (const tab of ['Étapes', 'Infos']) {
-        await page.getByRole('tab', { name: tab }).click();
+      for (const tab of ['Préparation', 'Infos'] as const) {
+        await showRecipeSection(page, tab);
         await expectFits(page, `Recette, ${tab}`);
       }
     });

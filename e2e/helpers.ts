@@ -209,3 +209,26 @@ export async function setActivitySedentary(page: Page): Promise<void> {
   // L'enregistrement ferme la feuille.
   await expect(sheet).toBeHidden();
 }
+
+/**
+ * Attend la fiche recette ouverte : onglets Ingrédients / Préparation / Infos au téléphone,
+ * deux colonnes (titres de section) sur tablette et ordinateur.
+ */
+export async function expectRecipeOpen(page: Page): Promise<void> {
+  await expect(
+    page
+      .getByRole('tab', { name: 'Ingrédients' })
+      .or(page.getByRole('heading', { name: 'Ingrédients', level: 2 })),
+  ).toBeVisible();
+}
+
+/** Montre une section de la fiche recette : clique l'onglet s'il existe (téléphone). */
+export async function showRecipeSection(
+  page: Page,
+  section: 'Ingrédients' | 'Préparation' | 'Infos',
+): Promise<void> {
+  await expectRecipeOpen(page);
+  const tab = page.getByRole('tab', { name: section });
+  if (await tab.isVisible()) await tab.click();
+  else await expect(page.getByRole('heading', { name: section, level: 2 })).toBeVisible();
+}

@@ -47,6 +47,7 @@ import { useCelebrationCheck, useCompanionRefresh } from '../features/companion/
 import { useCompanion } from '../features/companion/useCompanion';
 import { BALANCE_EMOJIS, BALANCE_TONES } from '../features/plate/balanceTones';
 import { useBackupReminder } from '../features/data/useBackupReminder';
+import { FoodSwitch } from '../features/food/FoodSwitch';
 import { MealCard } from '../features/week/MealCard';
 import { ReplaceSheet } from '../features/week/ReplaceSheet';
 import { useAsync } from '../hooks/useAsync';
@@ -238,6 +239,7 @@ export function WeekPage() {
         </>
       }
     >
+      <FoodSwitch current="menu" />
       {state.status === 'loading' && (
         <p role="status" className={styles.loading}>
           Je prépare ton menu…

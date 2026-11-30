@@ -2,78 +2,84 @@
   display: flex;
   flex: 1;
   flex-direction: column;
-  gap: var(--space-3);
+  gap: var(--space-2);
   min-height: 0;
 }
 
-.left,
-.right {
+/* Barre du haut : retour à gauche, favori à droite (discrets, ≥ 44 px). */
+.topbar {
   display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  min-height: var(--touch-small);
+}
+
+.back {
+  display: grid;
+  place-items: center;
+  width: var(--touch-small);
+  height: var(--touch-small);
+  margin-left: calc(-1 * var(--space-2));
+  border-radius: 50%;
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+.back:hover {
+  background: var(--color-surface-alt);
+}
+
+/* Téléphone : vignette (40 %) à gauche, titre et infos clés à droite. */
+.head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.thumb {
+  flex: 0 0 40%;
+  width: 40%;
+  border-radius: var(--radius-lg);
+}
+
+.headText {
+  display: flex;
+  flex: 1;
   flex-direction: column;
   gap: var(--space-2);
   min-width: 0;
 }
 
-.left {
-  flex: 0 1 auto;
-  min-height: 0;
-}
-
-.right {
-  flex: 1 1 0;
-  min-height: 9rem;
-}
-
-.hero {
-  position: relative;
-  flex: 0 0 auto;
-  width: min(100%, calc(clamp(9rem, 34dvh, 26rem) * 4 / 3));
-  margin-inline: auto;
-}
-
-/* Photo entière (4:3), jamais recadrée : sa largeur suit la hauteur qu'on lui accorde. */
-.recipe .heroImage {
-  border-radius: var(--radius-xl);
-}
-
-.back {
-  position: absolute;
-  top: var(--space-2);
-  left: var(--space-2);
-  display: grid;
-  place-items: center;
-  width: var(--touch-small);
-  height: var(--touch-small);
-  border: 1px solid var(--color-border);
-  border-radius: 50%;
-  background: var(--color-surface);
-  color: var(--color-text);
-  text-decoration: none;
-}
-
-.favorite {
-  position: absolute;
-  top: var(--space-2);
-  right: var(--space-2);
-  border-radius: 50%;
-  background: var(--color-surface);
-}
-
 .title {
   display: -webkit-box;
-  flex: none;
   overflow: hidden;
   font-size: var(--font-size-lg);
   font-weight: 600;
-  line-height: 1.3;
+  letter-spacing: -0.01em;
+  line-height: 1.25;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
+  -webkit-line-clamp: 3;
 }
 
 .meta {
-  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
   color: var(--color-text-muted);
   font-size: var(--font-size-sm);
+  list-style: none;
+}
+
+.wide .meta {
+  flex-flow: row wrap;
+  gap: var(--space-1) var(--space-4);
+}
+
+.wide .meta li + li::before {
+  margin-right: var(--space-4);
+  content: '·';
 }
 
 .panel {
@@ -81,7 +87,7 @@
   flex: 1;
   flex-direction: column;
   min-height: 0;
-  padding: var(--space-3) var(--space-1) 0 0;
+  padding-top: var(--space-3);
 }
 
 .scroll {
@@ -98,6 +104,7 @@
 .sub {
   margin-top: var(--space-2);
   font-size: var(--font-size-md);
+  font-weight: 600;
 }
 
 .servings {
@@ -106,16 +113,14 @@
   font-size: var(--font-size-sm);
 }
 
-.ingredients {
+.ingredients,
+.steps {
   display: flex;
   flex-direction: column;
   list-style: none;
 }
 
 .ingredients li {
-  display: flex;
-  gap: var(--space-3);
-  padding: var(--space-2) 0;
   border-bottom: 1px solid var(--color-border);
 }
 
@@ -123,23 +128,99 @@
   border-bottom: 0;
 }
 
+/* Case à cocher ronde et fine (comme les Courses) ; la vraie case est masquée mais focalisable. */
+.check,
+.step {
+  /* Contient la vraie case masquée (position absolue) : elle n’agrandit pas la page. */
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  cursor: pointer;
+}
+
+.check {
+  align-items: center;
+  min-height: var(--touch-small);
+  padding: var(--space-1) 0;
+}
+
+.box {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border: 1.5px solid var(--color-border-strong);
+  border-radius: 50%;
+  color: transparent;
+}
+
+.check[data-done='true'] .box {
+  border-color: var(--color-primary);
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+}
+
+.check[data-done='true'] .what,
+.check[data-done='true'] .qty {
+  color: var(--color-text-muted);
+  text-decoration: line-through;
+}
+
+.check:has(input:focus-visible) .box,
+.step:has(input:focus-visible) .num {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
 .qty {
   flex: none;
-  min-width: 6rem;
+  min-width: 5.5rem;
   color: var(--color-text-muted);
 }
 
+.what {
+  min-width: 0;
+}
+
+/* Étapes : grand numéro rond, texte aéré ; cocher une étape la grise. */
 .steps {
-  display: flex;
-  flex-direction: column;
   gap: var(--space-4);
-  padding-left: var(--space-5);
+}
+
+.step {
   line-height: 1.6;
 }
 
-.steps li::marker {
-  color: var(--color-primary);
-  font-weight: var(--font-weight-medium);
+.num {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border: 1.5px solid var(--color-primary);
+  border-radius: 50%;
+  color: var(--color-on-primary-soft);
+  background: var(--color-primary-soft);
+  font-size: var(--font-size-sm);
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--font-weight-bold);
+}
+
+.step[data-done='true'] .num {
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+}
+
+.step[data-done='true'] .stepText {
+  color: var(--color-text-muted);
+  text-decoration: line-through;
+}
+
+.stepText {
+  min-width: 0;
+  padding-top: 0.2rem;
 }
 
 .allergens {
@@ -177,45 +258,78 @@
   font-weight: var(--font-weight-medium);
 }
 
-/* Tablette en portrait : grande image en tête, titre, puis les onglets qui remplissent le reste. */
-@media (min-width: 768px) and (min-height: 540px) {
-  .hero {
-    width: min(100%, calc(clamp(14rem, 40dvh, 32rem) * 4 / 3));
-  }
-
-  .title {
-    font-size: clamp(1.375rem, 1rem + 1vw, 2rem);
-    -webkit-line-clamp: 3;
-  }
-
-  .meta {
-    font-size: var(--font-size-md);
-  }
-
-  .panel {
-    padding-right: 0;
-  }
+/* Tablette et ordinateur : photo entière à gauche avec le reste, préparation à droite. */
+.columns {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+  grid-template-rows: minmax(0, 1fr);
+  gap: var(--space-6);
+  min-height: 0;
 }
 
-/* Paysage et ordinateur : photo entière (4:3) et titre à gauche, onglets à droite. */
-@media (min-width: 1000px) and (min-height: 540px) {
-  .recipe {
-    display: grid;
-    grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
-    grid-template-rows: minmax(0, 1fr);
-    gap: var(--space-6);
+.leftScroll {
+  padding-right: var(--space-3);
+}
+
+.left {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding-bottom: var(--space-4);
+}
+
+.hero {
+  border-radius: var(--radius-xl);
+}
+
+.wide .title {
+  display: block;
+  font-size: clamp(1.375rem, 1rem + 1vw, 2rem);
+}
+
+.wide .meta {
+  font-size: var(--font-size-md);
+}
+
+.block {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--color-border);
+}
+
+.block > .sub {
+  margin-top: 0;
+}
+
+.right {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  align-self: start;
+  max-height: 100%;
+  min-height: 0;
+  padding: var(--space-4) var(--space-3) var(--space-4) var(--space-5);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-xl);
+  background: var(--color-surface);
+}
+
+.stepsTitle {
+  flex: none;
+  font-size: var(--font-size-lg);
+  font-weight: 600;
+}
+
+@media (min-width: 768px) and (max-width: 999px) {
+  .columns {
+    gap: var(--space-4);
   }
 
-  .left {
-    flex: 1;
-    gap: var(--space-3);
-    justify-content: center;
-    min-height: 0;
-  }
-
-  .hero {
-    width: min(100%, calc((100dvh - 14rem) * 4 / 3));
-    margin-inline: 0;
+  .right {
+    padding-left: var(--space-4);
   }
 }
 

@@ -5,7 +5,9 @@ import {
   dayTabs,
   dismissCelebration,
   dismissQuiz,
+  expectRecipeOpen,
   seriousViolations,
+  showRecipeSection,
 } from './helpers';
 
 test('parcours principal : onboarding → menu → remplacement → courses → rechargement', async ({
@@ -22,10 +24,10 @@ test('parcours principal : onboarding → menu → remplacement → courses → 
   console.log(`Durée de l'onboarding : ${onboardingMs} ms`);
   expect(onboardingMs).toBeLessThan(120_000);
 
-  // Quatre onglets : Semaine · Sport · Courses · Moi (rail latéral sur grand écran).
+  // Trois onglets : Semaine · Sport · Moi (rail latéral sur grand écran) ; Courses est dans la Semaine.
   await expect(
     page.getByRole('navigation', { name: 'Navigation principale' }).getByRole('link'),
-  ).toHaveText(['Semaine', 'Sport', 'Courses', 'Moi']);
+  ).toHaveText(['Semaine', 'Sport', 'Moi']);
   await page.getByRole('link', { name: 'Sport' }).click();
   await expect(page.getByRole('heading', { name: /Envie de bouger avec Nutry/ })).toBeVisible();
   await page.getByRole('button', { name: 'Pas maintenant' }).click();
@@ -84,7 +86,7 @@ test('parcours principal : onboarding → menu → remplacement → courses → 
   await expect(
     page.getByTestId('shopping-list').getByRole('checkbox', { name: itemName, checked: true }),
   ).toBeVisible();
-  await page.getByRole('link', { name: 'Semaine' }).click();
+  await page.getByRole('link', { name: 'Semaine', exact: true }).click();
   await expect(page.getByTestId('meal')).toHaveCount(1);
   await expect(page.getByTestId('meal').getByRole('heading')).toHaveText(chosen);
 });
@@ -153,18 +155,20 @@ test('accessibilité : aucune violation axe sérieuse sur les écrans principaux
   report['semaine-equilibre'] = await seriousViolations(page);
   await page.keyboard.press('Escape');
 
-  // Une recette : onglets Ingrédients, Étapes, Infos.
+  // Une recette : Ingrédients, Préparation, Infos (onglets au téléphone, deux colonnes ailleurs).
   await page
     .getByTestId('meal')
     .getByRole('link', { name: /^Voir la recette/ })
     .click();
-  await expect(page.getByRole('tab', { name: 'Ingrédients' })).toBeVisible();
+  await expectRecipeOpen(page);
   report['recette'] = await seriousViolations(page);
-  await page.getByRole('tab', { name: 'Étapes' }).click();
+  await showRecipeSection(page, 'Préparation');
   report['recette-etapes'] = await seriousViolations(page);
-  await page.getByRole('tab', { name: 'Infos' }).click();
+  await showRecipeSection(page, 'Infos');
   report['recette-infos'] = await seriousViolations(page);
 
+  // Courses est dans la Semaine : on y revient depuis la recette, puis on bascule sur « Courses ».
+  await page.getByRole('link', { name: 'Semaine', exact: true }).click();
   for (const [tab, title] of [
     ['Courses', 'Mes courses'],
     ['Moi', 'Moi'],
@@ -202,12 +206,13 @@ test('accessibilité : aucune violation axe sérieuse sur les écrans principaux
   await page.getByRole('button', { name: 'Apparence et suivi' }).click();
   await page.getByText('Sombre', { exact: true }).click();
   await page.keyboard.press('Escape');
-  await page.getByRole('link', { name: 'Semaine' }).click();
+  await page.getByRole('link', { name: 'Semaine', exact: true }).click();
   await expect(page.getByTestId('meal')).toHaveCount(1);
   report['semaine-sombre'] = await seriousViolations(page);
   await page.getByRole('link', { name: 'Moi' }).click();
   await expect(page.getByRole('heading', { name: 'Moi', level: 1 })).toBeVisible();
   report['moi-sombre'] = await seriousViolations(page);
+  await page.getByRole('link', { name: 'Semaine', exact: true }).click();
   await page.getByRole('link', { name: 'Courses' }).click();
   await expect(page.getByRole('heading', { name: 'Mes courses', level: 1 })).toBeVisible();
   report['courses-sombre'] = await seriousViolations(page);

@@ -73,9 +73,12 @@ describe('<App />', () => {
     expect(tabs.getAllByRole('link').map((l) => l.textContent)).toEqual([
       'Semaine',
       'Sport',
-      'Courses',
       'Moi',
     ]);
+    // Les Courses font partie de la Nourriture : sélecteur « Menu · Courses » en haut de la Semaine.
+    const food = within(screen.getByRole('navigation', { name: 'Nourriture' }));
+    expect(food.getByRole('link', { name: 'Menu' })).toHaveAttribute('aria-current', 'page');
+    expect(food.getByRole('link', { name: /^Courses/ })).toBeVisible();
     expect(ports.state.profile).toMatchObject({
       age: 34,
       sex: 'homme',
@@ -111,10 +114,17 @@ describe('<App />', () => {
   it('navigue entre les onglets, titre et focus suivent la route', async () => {
     const { user } = renderApp({ profile: TEST_PROFILE });
     await screen.findByRole('heading', { name: 'Ma semaine' });
-    await user.click(screen.getByRole('link', { name: 'Courses' }));
+    await user.click(screen.getByRole('link', { name: /^Courses/ }));
     const heading = await screen.findByRole('heading', { name: 'Mes courses', level: 1 });
     expect(heading).toHaveFocus();
     expect(document.title).toBe('Mes courses · Nutry');
+    // Courses reste dans l'onglet Semaine ; on revient au menu en un toucher.
+    expect(screen.getByRole('link', { name: 'Semaine' })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('link', { name: /^Courses/ })).toHaveAttribute('aria-current', 'page');
+    await user.click(screen.getByRole('link', { name: 'Menu' }));
+    expect(await screen.findByRole('heading', { name: 'Ma semaine', level: 1 })).toBeVisible();
+    await user.click(screen.getByRole('link', { name: /^Courses/ }));
+    await screen.findByRole('heading', { name: 'Mes courses', level: 1 });
     await user.click(screen.getByRole('link', { name: 'Moi' }));
     expect(await screen.findByRole('heading', { name: 'Moi', level: 1 })).toBeVisible();
     expect(screen.getByRole('link', { name: 'Moi' })).toHaveAttribute('aria-current', 'page');

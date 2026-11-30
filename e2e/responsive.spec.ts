@@ -3,6 +3,7 @@ import {
   completeOnboarding,
   completeSportOnboarding,
   dismissQuiz,
+  expectRecipeOpen,
   openSportSession,
   toFirstExercise,
   seriousViolations,
@@ -48,7 +49,7 @@ for (const wide of WIDE) {
 
       const nav = page.getByRole('navigation', { name: 'Navigation principale' });
       const box = await nav.boundingBox();
-      await expect(nav.getByRole('link')).toHaveText(['Semaine', 'Sport', 'Courses', 'Moi']);
+      await expect(nav.getByRole('link')).toHaveText(['Semaine', 'Sport', 'Moi']);
       expect(box?.x).toBe(0);
       expect(box?.width ?? 0).toBeLessThan(140);
       expect(box?.height ?? 0).toBeGreaterThanOrEqual(wide.size.height - 1);
@@ -62,9 +63,11 @@ for (const wide of WIDE) {
       await page.keyboard.press('Escape');
 
       await page.getByTestId('meal').first().getByRole('link').first().click();
-      await expect(page.getByRole('tab', { name: 'Ingrédients' })).toBeVisible();
+      await expectRecipeOpen(page);
       report['recette'] = await seriousViolations(page);
 
+      // Courses est dans la Semaine : retour depuis la recette, puis « Courses ».
+      await page.getByRole('link', { name: 'Semaine', exact: true }).click();
       for (const [tab, title] of [
         ['Courses', 'Mes courses'],
         ['Moi', 'Moi'],

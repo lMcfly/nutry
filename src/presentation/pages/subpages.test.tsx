@@ -26,16 +26,18 @@ describe('<RecipePage />', () => {
     const recipe = meal ? plan.recipes[meal.recipeId] : undefined;
     if (!recipe) throw new Error('pas de recette');
 
+    const detail = await existing.useCases.getRecipeView(recipe.id);
+    if (!detail) throw new Error('pas de détail');
     const { user, ports } = renderScreen(recipeRoute(), {
       route: `/recette/${recipe.id}`,
       existing,
     });
     expect(await screen.findByRole('heading', { name: recipe.name, level: 1 })).toBeVisible();
-    // Trois onglets : Ingrédients, Étapes, Infos (l'assiette illustrée est dans Infos).
+    // Téléphone : trois onglets Ingrédients, Préparation, Infos (l'assiette illustrée est dans Infos).
     expect(screen.queryAllByRole('meter')).toHaveLength(0);
     expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual([
       'Ingrédients',
-      'Étapes',
+      'Préparation',
       'Infos',
     ]);
     expect(screen.getByText(/Pour 2 personnes/)).toBeVisible();
@@ -44,8 +46,18 @@ describe('<RecipePage />', () => {
       'true',
     );
 
-    await user.click(screen.getByRole('tab', { name: 'Étapes' }));
-    expect(screen.getByRole('list').querySelectorAll('li').length).toBe(recipe.steps.length);
+    // Ingrédients : vraie liste de cases à cocher.
+    const boxes = screen.getAllByRole('checkbox');
+    expect(boxes).toHaveLength(detail.ingredients.length);
+    await user.click(boxes[0] as HTMLElement);
+    expect(boxes[0]).toBeChecked();
+
+    await user.click(screen.getByRole('tab', { name: 'Préparation' }));
+    const steps = within(within(screen.getByRole('tabpanel')).getByRole('list'));
+    expect(steps.getAllByRole('listitem')).toHaveLength(recipe.steps.length);
+    const firstStep = screen.getByRole('checkbox', { name: 'Étape 1 faite' });
+    await user.click(firstStep);
+    expect(firstStep).toBeChecked();
 
     await user.click(screen.getByRole('tab', { name: 'Infos' }));
     expect(screen.queryAllByRole('meter')).toHaveLength(0);
