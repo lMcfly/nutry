@@ -14,7 +14,9 @@ import type { HouseholdKind } from '../features/training/figure/exerciseFigure';
 import type {
   EffortFeeling,
   Equipment,
+  EquipmentFamily,
   EquipmentSetting,
+  LibraryGroup,
   MuscleGroup,
   PregnancyStage,
   ProgressionAdvice,
@@ -402,6 +404,39 @@ export const MUSCLE_GROUP_LABELS: Readonly<Record<MuscleGroup, string>> = {
   quadriceps: 'Quadriceps',
   'ischio-jambiers': 'Ischio-jambiers',
   mollets: 'Mollets',
+};
+
+/** Groupes de la bibliothèque d'exercices (silhouette et grille). */
+export const LIBRARY_GROUP_LABELS: Readonly<Record<LibraryGroup, string>> = {
+  pectoraux: 'Pectoraux',
+  dos: 'Dos',
+  epaules: 'Épaules',
+  biceps: 'Biceps',
+  triceps: 'Triceps',
+  abdominaux: 'Abdos et gainage',
+  fessiers: 'Fessiers',
+  quadriceps: 'Quadriceps',
+  'ischio-jambiers': 'Ischio-jambiers',
+  mollets: 'Mollets',
+  lombaires: 'Lombaires',
+  cardio: 'Cardio',
+  mobilite: 'Mobilité',
+};
+
+/** Puces de matériel (bibliothèque, séance composée, profil). */
+export const EQUIPMENT_FAMILY_LABELS: Readonly<Record<EquipmentFamily, string>> = {
+  'sans-materiel': 'Sans matériel',
+  'petit-materiel': 'Petit matériel',
+  machines: 'Machines',
+  'barre-banc': 'Barre / banc',
+};
+
+/** Ce que chaque puce de matériel recouvre (aide sous les puces). */
+export const EQUIPMENT_FAMILY_HINTS: Readonly<Record<EquipmentFamily, string>> = {
+  'sans-materiel': 'poids du corps, tapis',
+  'petit-materiel': 'haltères, élastique, kettlebell, swiss ball',
+  machines: 'machines guidées, poulie',
+  'barre-banc': 'barre, banc, barre de traction',
 };
 
 export const EQUIPMENT_LABELS: Readonly<Record<Equipment, string>> = {

@@ -17,6 +17,33 @@ import type { CycleInfo, Exercise } from './training.types';
 
 const levelRank = (level: TrainingLevel): number => TRAINING_LEVELS.indexOf(level);
 
+/** Contexte de sécurité d'un exercice, sans créneau : niveau, garde-fous, douleurs. */
+export type SafetyContext = Pick<EligibilityContext, 'level' | 'safety' | 'avoidedExerciseIds'>;
+
+/**
+ * Garde-fous seuls (sans matériel ni créneau) : nature cohérente avec le schéma, muscles
+ * principaux permis par le schéma, niveau au plus égal, aucune étiquette exclue, pas écarté
+ * pour douleur. Sert à la bibliothèque et aux séances composées.
+ */
+export function isExerciseSafe(exercise: Exercise, context: SafetyContext): boolean {
+  return (
+    exercise.kind === PATTERN_KIND[exercise.pattern] &&
+    levelRank(exercise.level) <= levelRank(context.level) &&
+    !exercise.tags.some((tag) => context.safety.excludedTags.includes(tag)) &&
+    !context.avoidedExerciseIds.includes(exercise.id) &&
+    exercise.primaryMuscles.every((group) =>
+      PATTERN_PRIMARY_GROUPS[exercise.pattern].includes(group),
+    )
+  );
+}
+
+/** Matériel requis disponible (le tapis l'est toujours). */
+export function hasEquipment(exercise: Exercise, equipment: readonly Equipment[]): boolean {
+  return exercise.equipment.every(
+    (item) => equipment.includes(item) || ALWAYS_AVAILABLE_EQUIPMENT.includes(item),
+  );
+}
+
 /**
  * Filtre dur (ADR 0015, étape 7) : même schéma, matériel requis disponible, niveau de
  * l'exercice au plus égal à celui de la personne, aucune étiquette exclue, pas écarté pour
@@ -26,16 +53,8 @@ const levelRank = (level: TrainingLevel): number => TRAINING_LEVELS.indexOf(leve
 export function isExerciseEligible(exercise: Exercise, context: EligibilityContext): boolean {
   return (
     exercise.pattern === context.pattern &&
-    exercise.kind === PATTERN_KIND[exercise.pattern] &&
-    exercise.equipment.every(
-      (item) => context.equipment.includes(item) || ALWAYS_AVAILABLE_EQUIPMENT.includes(item),
-    ) &&
-    levelRank(exercise.level) <= levelRank(context.level) &&
-    !exercise.tags.some((tag) => context.safety.excludedTags.includes(tag)) &&
-    !context.avoidedExerciseIds.includes(exercise.id) &&
-    exercise.primaryMuscles.every((group) =>
-      PATTERN_PRIMARY_GROUPS[exercise.pattern].includes(group),
-    )
+    hasEquipment(exercise, context.equipment) &&
+    isExerciseSafe(exercise, context)
   );
 }
 

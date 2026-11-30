@@ -1,14 +1,22 @@
 export type SportQuestionId =
-  'frequency' | 'days' | 'setting' | 'level' | 'goal' | 'duration' | 'pregnancyStage';
+  'frequency' | 'days' | 'equipment' | 'level' | 'style' | 'goal' | 'duration' | 'pregnancyStage';
 
-/** Questions de l'onboarding Sport, dans l'ordre ; l'étape de grossesse seulement si elle est posée. */
-export function sportQuestionIds(askPregnancyStage: boolean): SportQuestionId[] {
+/**
+ * Questions du profil sportif, dans l'ordre ; l'étape de grossesse seulement si elle est posée.
+ * L'onboarding (`wizard`) est raccourci : l'objectif (« forme » par défaut) se règle ensuite
+ * dans « Mon programme » (`list`).
+ */
+export function sportQuestionIds(
+  askPregnancyStage: boolean,
+  variant: 'wizard' | 'list' = 'list',
+): SportQuestionId[] {
   return [
     'frequency',
     'days',
-    'setting',
+    'equipment',
     'level',
-    'goal',
+    'style',
+    ...(variant === 'list' ? (['goal'] as const) : []),
     'duration',
     ...(askPregnancyStage ? (['pregnancyStage'] as const) : []),
   ];

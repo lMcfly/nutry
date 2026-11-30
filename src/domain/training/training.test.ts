@@ -19,10 +19,11 @@ import {
   REP_SCHEMES,
   SAFETY_DISCOURAGED_TAGS,
   SAFETY_EXCLUDED_TAGS,
-  SESSION_KINDS,
+  MUSCLE_GROUP_SPLITS,
   SESSION_TEMPLATES,
   SETS_BY_ROLE,
   SPLIT_CANDIDATES,
+  TEMPLATE_KINDS,
   TRAINING_DISCLAIMER,
   TRAINING_FREQUENCIES,
   TRAINING_GOALS,
@@ -35,7 +36,7 @@ import {
   templateHeavyGroups,
   templateSlots,
   type MovementPattern,
-  type SessionKind,
+  type TemplateKind,
   type SplitAssignment,
   type TrainingLevel,
 } from '.';
@@ -50,7 +51,7 @@ const hasConflict = (assignment: SplitAssignment): boolean => {
 
 /** Séries par schéma quand chaque séance ne garde que ses `keep` premiers blocs. */
 function truncatedSets(
-  kinds: readonly SessionKind[],
+  kinds: readonly TemplateKind[],
   level: TrainingLevel,
   keep: number,
 ): Partial<Record<MovementPattern, number>> {
@@ -123,7 +124,7 @@ describe('gabarits de séance', () => {
   it('ne propose en séance courte (20 min) que des blocs équilibrés à eux seuls', () => {
     // Poussée = tirage, ou genou = hanche, bloc par bloc : l'équilibre hebdomadaire tient quel que
     // soit le bloc qui reste, séance après séance (le niveau est le même pour toutes).
-    for (const kind of SESSION_KINDS) {
+    for (const kind of TEMPLATE_KINDS) {
       if (kind === 'douce') continue;
       for (const index of SESSION_TEMPLATES[kind].shortBlocks) {
         const patterns = (SESSION_TEMPLATES[kind].blocks[index] ?? []).map((s) => s.pattern);
@@ -132,14 +133,19 @@ describe('gabarits de séance', () => {
           (count(PUSH_PATTERNS) === 1 && count(PULL_PATTERNS) === 1) ||
           (count(['genou']) === 1 && count(['hanche']) === 1) ||
           kind === 'poussee' ||
-          kind === 'tirage';
+          kind === 'tirage' ||
+          // Style par groupe : l'équilibre est hebdomadaire (gabarits qui se répondent), testé
+          // ci-dessous pour chaque rotation et chaque nombre de blocs gardés.
+          Object.values(MUSCLE_GROUP_SPLITS).some(
+            (s) => s.split === 'groupes' && s.kinds.includes(kind),
+          );
         expect(balanced, `${kind} bloc ${index}`).toBe(true);
       }
     }
   });
 
   it('décrit chaque type de séance avec des blocs de un ou deux créneaux', () => {
-    for (const kind of SESSION_KINDS) {
+    for (const kind of TEMPLATE_KINDS) {
       const template = SESSION_TEMPLATES[kind];
       expect(template.kind).toBe(kind);
       expect(template.title.length).toBeGreaterThan(0);
@@ -154,7 +160,7 @@ describe('gabarits de séance', () => {
   });
 
   it('commence chaque séance de renforcement par un créneau principal', () => {
-    for (const kind of SESSION_KINDS) {
+    for (const kind of TEMPLATE_KINDS) {
       expect(templateSlots(kind)[0]?.role, kind).toBe('principal');
     }
   });
@@ -175,7 +181,10 @@ describe('gabarits de séance', () => {
   });
 
   describe.each(TRAINING_LEVELS)('équilibres hebdomadaires (%s)', (level) => {
-    const splits = Object.values(SPLIT_CANDIDATES).flat();
+    const splits = [
+      ...Object.values(SPLIT_CANDIDATES).flat(),
+      ...Object.values(MUSCLE_GROUP_SPLITS),
+    ];
     it.each(splits.map((s) => [s.split, s.kinds] as const))(
       '%s garde tirage ≥ poussée et genou ≈ hanche, même raccourci',
       (_name, kinds) => {

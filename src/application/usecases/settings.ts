@@ -17,6 +17,8 @@ export const DEVICE_KEYS = {
   backupReminderDismissed: 'backup-reminder.dismissed',
   /** Corps du mannequin des exercices choisi par la personne (portée `local`, ADR 0015). */
   exerciseBody: 'sport.mannequin',
+  /** Filtres de la bibliothèque d'exercices : puces de matériel et niveau (portée `local`). */
+  libraryFilters: 'sport.bibliotheque',
 } as const;
 
 /** Corps du mannequin des exercices, quand le profil ne le fixe pas (sexe « autre »). */

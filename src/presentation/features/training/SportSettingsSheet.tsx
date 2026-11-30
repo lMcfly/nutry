@@ -22,8 +22,8 @@ interface SportSettingsSheetProps {
 }
 
 /**
- * Réglages du Sport (depuis l'onglet Sport ou « Moi ») : fréquence et jours, matériel, niveau,
- * objectif, durée, étape de grossesse si elle est posée, et corps du mannequin pour le sexe
+ * Réglages du Sport (depuis l'onglet Sport ou « Moi ») : fréquence et jours, matériel en puces,
+ * niveau, style de programme, objectif, durée, étape de grossesse si elle est posée, et corps du mannequin pour le sexe
  * « autre ». Le programme se régénère à l'enregistrement (empreinte des contraintes).
  */
 export function SportSettingsSheet({ open, onClose, onSaved }: SportSettingsSheetProps) {
@@ -122,6 +122,7 @@ export function SportSettingsSheet({ open, onClose, onSaved }: SportSettingsShee
               id={id}
               variant="list"
               draft={draft}
+              styleAdvice={training.styleAdvice}
               onChange={(patch) => {
                 setDraft((d) => (d ? { ...d, ...patch } : d));
                 setDirty(true);

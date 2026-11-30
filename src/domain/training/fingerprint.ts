@@ -1,10 +1,11 @@
 import type { Profile } from '../profile';
+import { effectiveStyle } from './style';
 import { TRAINING_SENIOR_AGE } from './training.constants';
 import type { TrainingProfile } from './training.types';
 
 /**
  * Empreinte des contraintes qui imposent de régénérer le programme enregistré : jours, cadre,
- * matériel (trié), niveau, objectif, durée, étape de grossesse (seulement si grossesse ou
+ * matériel (trié), niveau, objectif, durée, style appliqué, étape de grossesse (seulement si grossesse ou
  * allaitement), et les champs du profil lus par la sécurité (70 ans et plus, moins de 18 ans,
  * grossesse, condition de santé). L'âge lui-même n'y figure pas, seulement ses deux seuils :
  * un anniversaire ordinaire ne régénère pas le programme.
@@ -18,6 +19,7 @@ export function trainingConstraintsKey(profile: Profile, training: TrainingProfi
     `l=${training.level}`,
     `g=${training.goal}`,
     `m=${training.sessionMinutes}`,
+    `st=${effectiveStyle(profile, training)}`,
     `p=${pregnant ? (training.pregnancyStage ?? 'inconnue') : '-'}`,
     `sn=${profile.age >= TRAINING_SENIOR_AGE ? 1 : 0}`,
     `mn=${profile.age < 18 ? 1 : 0}`,

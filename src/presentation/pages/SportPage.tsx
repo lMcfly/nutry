@@ -1,8 +1,9 @@
 import { useCallback, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import type {
   CompanionView,
   ExerciseBody,
+  SessionRef,
   TrainingWeekResult,
   TrainingWeekView,
 } from '@application/usecases';
@@ -11,7 +12,7 @@ import type { DayIndex } from '@domain/mealplan';
 import type { Sex } from '@domain/profile';
 import { daysBetween } from '@domain/shared';
 import { TRAINING_DISCLAIMER, TRAINING_INVITATION } from '@domain/training';
-import type { CycleInfo, MuscleGroup, PlannedSession } from '@domain/training';
+import type { CycleInfo, EquipmentFamily, MuscleGroup, PlannedSession } from '@domain/training';
 import { useDependencies } from '../app/dependencies';
 import { Button, ButtonLink } from '../components/Button';
 import { DayStrip } from '../components/DayStrip';
@@ -33,11 +34,16 @@ import { Notice } from '../components/Notice';
 import { Page } from '../components/Page';
 import { RoundIconButton } from '../components/RoundIconButton';
 import { ScrollArea } from '../components/ScrollArea';
+import { SegmentedTabs } from '../components/SegmentedTabs';
 import { Sheet } from '../components/Sheet';
 import { useToast } from '../components/Toast';
 import { Nutry } from '../features/companion/Nutry';
 import { useCompanion } from '../features/companion/useCompanion';
 import { ExerciseThumb } from '../features/training/ExerciseThumb';
+import { FamilyChips } from '../features/training/FamilyChips';
+import { LibraryView } from '../features/training/LibraryView';
+import { SportSwitch } from '../features/training/SportSwitch';
+import type { SportView } from '../features/training/SportSwitch';
 import type { BodyId } from '../features/training/figure/body';
 import { bodyFor, setsText, weekDates } from '../features/training/format';
 import { HistorySheet } from '../features/training/HistorySheet';
@@ -75,9 +81,23 @@ function cycleText(cycle: CycleInfo): string {
   return `Semaine ${cycle.weekInBlock} sur ${cycle.blockLength}`;
 }
 
-/** Onglet Sport : la semaine d'entraînement, la séance du jour mise en avant. */
+/** Vrai si une séance (pas encore faite) est prévue aujourd'hui. */
+function hasSessionToday(week: TrainingWeekView): boolean {
+  return week.plan.sessions.some(
+    (s) => s.date === week.today && week.logs[s.id]?.status !== 'terminee',
+  );
+}
+
+/**
+ * Onglet Sport, menu principal à deux espaces : « Exercices » (la bibliothèque, par défaut) et
+ * « Ma semaine » (le programme, ouvert d'office quand une séance est prévue aujourd'hui).
+ */
 export function SportPage() {
-  const { getTrainingWeek, getProfile, exerciseBody } = useDependencies();
+  const { getTrainingWeek, getProfile, exerciseBody, acknowledgeTrainingSafety } =
+    useDependencies();
+  const toast = useToast();
+  const [params] = useSearchParams();
+  const asked = params.get('vue');
   const load = useCallback(async (): Promise<SportData> => {
     const [week, profile] = await Promise.all([
       getTrainingWeek(),
@@ -91,14 +111,51 @@ export function SportPage() {
   const [historyOpen, setHistoryOpen] = useState(false);
   const navigate = useNavigate();
 
+  const [safetyFor, setSafetyFor] = useState<SessionRef | undefined>();
+  const [acknowledging, setAcknowledging] = useState(false);
+
   const data = state.status === 'ready' ? state.data : undefined;
   const week = data?.week;
   const ready = week?.status === 'ready' ? week : undefined;
+  const view: SportView =
+    asked === 'exercices' || asked === 'semaine'
+      ? asked
+      : ready && hasSessionToday(ready)
+        ? 'semaine'
+        : 'exercices';
+  const body = bodyFor(data?.sex, data?.chosenBody);
+
+  /** Ouvre une séance, après les garde-fous à lire (« J'ai compris ») s'il y en a. */
+  const openSession = (ref: SessionRef) => {
+    if (ready?.needsAcknowledgement) {
+      setSafetyFor(ref);
+      return;
+    }
+    void navigate(`/sport/seance/${ref.weekStart}/${ref.sessionId}`);
+  };
+
+  const acknowledge = async () => {
+    const target = safetyFor;
+    setAcknowledging(true);
+    try {
+      const result = await acknowledgeTrainingSafety();
+      if (result.status === 'failed') {
+        toast.show(result.message, 'error');
+        return;
+      }
+      setSafetyFor(undefined);
+      reload();
+      if (target) void navigate(`/sport/seance/${target.weekStart}/${target.sessionId}`);
+    } finally {
+      setAcknowledging(false);
+    }
+  };
+  const protectiveMessages = ready?.safety.messages.filter((m) => m.suggestProfessional) ?? [];
 
   return (
     <Page
       title="Sport"
-      subtitle={ready ? cycleText(ready.plan.cycle) : undefined}
+      subtitle={ready && view === 'semaine' ? cycleText(ready.plan.cycle) : undefined}
       actions={
         ready && (
           <RoundIconButton
@@ -139,16 +196,61 @@ export function SportPage() {
         </Notice>
       )}
       {week?.status === 'inactive' && <Invitation onLater={() => void navigate('/semaine')} />}
-      {ready && data && (
+      {ready && <SportSwitch current={view} />}
+      {ready && view === 'exercices' && (
+        <LibraryView
+          body={body}
+          onLaunch={openSession}
+          onAdded={() => {
+            void navigate('/sport?vue=semaine', { replace: true });
+            reload();
+          }}
+        />
+      )}
+      {ready && view === 'semaine' && (
         <SportWeek
           week={ready}
-          body={bodyFor(data.sex, data.chosenBody)}
+          body={body}
           onHistory={() => {
             setHistoryOpen(true);
           }}
-          onAcknowledged={reload}
+          onOpen={openSession}
+          onChanged={reload}
         />
       )}
+
+      <Sheet
+        open={safetyFor !== undefined}
+        variant="dialog"
+        title="Avant de commencer"
+        description="Quelques repères pour bouger en sécurité."
+        onClose={() => {
+          setSafetyFor(undefined);
+        }}
+        footer={
+          <Button
+            block
+            disabled={acknowledging}
+            onClick={() => {
+              void acknowledge();
+            }}
+          >
+            J’ai compris
+          </Button>
+        }
+      >
+        <div className={styles.notes}>
+          {(protectiveMessages.length > 0
+            ? protectiveMessages
+            : (ready?.safety.messages ?? [])
+          ).map((m) => (
+            <Notice key={m.code} tone="accent" emoji={<HeartIcon size={20} />}>
+              {m.text}
+            </Notice>
+          ))}
+          <p className={styles.sheetNote}>{ready?.disclaimer}</p>
+        </div>
+      </Sheet>
 
       <Sheet
         open={menuOpen}
@@ -161,7 +263,7 @@ export function SportPage() {
           <ListRow
             icon={<SettingsIcon />}
             title="Mon programme"
-            hint="jours, matériel, durée"
+            hint="jours, style, matériel, durée"
             onClick={() => {
               setMenuOpen(false);
               setSettingsOpen(true);
@@ -228,12 +330,13 @@ interface SportWeekProps {
   readonly week: TrainingWeekView;
   readonly body: BodyId;
   readonly onHistory: () => void;
-  readonly onAcknowledged: () => void;
+  readonly onOpen: (ref: SessionRef) => void;
+  /** Le profil a changé (matériel) : la semaine se régénère. */
+  readonly onChanged: () => void;
 }
 
-function SportWeek({ week, body, onHistory, onAcknowledged }: SportWeekProps) {
-  const { acknowledgeTrainingSafety } = useDependencies();
-  const navigate = useNavigate();
+function SportWeek({ week, body, onHistory, onOpen, onChanged }: SportWeekProps) {
+  const { setTrainingEquipment } = useDependencies();
   const toast = useToast();
   const { companion } = useCompanion();
   const wide = useMediaQuery(WIDE_QUERY);
@@ -242,11 +345,14 @@ function SportWeek({ week, body, onHistory, onAcknowledged }: SportWeekProps) {
   const todayIndex = Math.min(6, Math.max(0, daysBetween(week.plan.weekStart, week.today)));
   const [selected, setSelected] = useState<number>(todayIndex);
   const [notesOpen, setNotesOpen] = useState(false);
-  const [safetyFor, setSafetyFor] = useState<PlannedSession | undefined>();
-  const [acknowledging, setAcknowledging] = useState(false);
+  const [families, setFamilies] = useState<readonly EquipmentFamily[]>(week.families);
+  const [savingGear, setSavingGear] = useState(false);
+  const [pick, setPick] = useState<string | undefined>();
 
-  const sessionOn = (day: number) => week.plan.sessions.find((s) => s.dayIndex === day);
-  const session = sessionOn(selected);
+  const sessionsOn = (day: number) => week.plan.sessions.filter((s) => s.dayIndex === day);
+  const sessionOn = (day: number) => sessionsOn(day)[0];
+  const daySessions = sessionsOn(selected);
+  const session = daySessions.find((s) => s.id === pick) ?? daySessions[0];
   const date = dates[selected] ?? week.today;
   const isToday = date === week.today;
   const nextSession = week.plan.sessions.find(
@@ -254,37 +360,50 @@ function SportWeek({ week, body, onHistory, onAcknowledged }: SportWeekProps) {
   );
 
   const open = (target: PlannedSession) => {
-    if (week.needsAcknowledgement) {
-      setSafetyFor(target);
-      return;
-    }
-    void navigate(`/sport/seance/${week.plan.weekStart}/${target.id}`);
+    onOpen({ weekStart: week.plan.weekStart, sessionId: target.id });
   };
 
-  const acknowledge = async () => {
-    const target = safetyFor;
-    setAcknowledging(true);
+  /** Puces de matériel : un toucher, et le programme se régénère. */
+  const changeGear = async (next: EquipmentFamily[]) => {
+    const previous = families;
+    setFamilies(next);
+    setSavingGear(true);
     try {
-      const result = await acknowledgeTrainingSafety();
-      if (result.status === 'failed') {
-        toast.show(result.message, 'error');
+      const result = await setTrainingEquipment(next);
+      if (result.status === 'active') {
+        toast.show('Matériel noté : ton programme s’adapte.', 'success');
+        onChanged();
         return;
       }
-      setSafetyFor(undefined);
-      onAcknowledged();
-      if (target) void navigate(`/sport/seance/${week.plan.weekStart}/${target.id}`);
+      setFamilies(previous);
+      toast.show(
+        'message' in result ? result.message : 'Le matériel n’a pas pu être changé.',
+        'error',
+      );
+    } catch {
+      setFamilies(previous);
+      toast.show('Oups, ça n’a pas fonctionné. Réessaie.', 'error');
     } finally {
-      setAcknowledging(false);
+      setSavingGear(false);
     }
   };
 
   const tallPhone = useMediaQuery('(min-height: 701px)');
   // Téléphone haut : grille 2 × 2 ; téléphone bas : une rangée de trois ; grand écran : six.
   const previewCount = wide || tablet ? 6 : tallPhone ? 4 : 3;
-  const protectiveMessages = week.safety.messages.filter((m) => m.suggestProfessional);
 
   return (
     <div className={styles.layout}>
+      <FamilyChips
+        label="Mon matériel"
+        mode="available"
+        layout="row"
+        selected={families}
+        disabled={savingGear}
+        onChange={(next) => {
+          void changeGear(next);
+        }}
+      />
       <DayStrip
         idPrefix="sport-jour"
         className={styles.days}
@@ -292,10 +411,13 @@ function SportWeek({ week, body, onHistory, onAcknowledged }: SportWeekProps) {
         value={String(selected)}
         onChange={(id) => {
           setSelected(Number(id));
+          setPick(undefined);
         }}
         days={dates.map((d, i) => {
           const s = sessionOn(i);
-          const done = s !== undefined && week.logs[s.id]?.status === 'terminee';
+          const done =
+            sessionsOn(i).length > 0 &&
+            sessionsOn(i).every((x) => week.logs[x.id]?.status === 'terminee');
           return {
             id: String(i),
             weekday: DAY_SHORT_LABELS[i as DayIndex],
@@ -310,6 +432,17 @@ function SportWeek({ week, body, onHistory, onAcknowledged }: SportWeekProps) {
       />
 
       <div className={styles.main}>
+        {daySessions.length > 1 && session && (
+          <SegmentedTabs
+            label="Séances du jour"
+            idPrefix="seance-du-jour"
+            variant="chips"
+            controlsPanel={false}
+            value={session.id}
+            onChange={setPick}
+            tabs={daySessions.map((s) => ({ id: s.id, label: s.title }))}
+          />
+        )}
         {session ? (
           <SessionCard
             session={session}
@@ -415,36 +548,6 @@ function SportWeek({ week, body, onHistory, onAcknowledged }: SportWeekProps) {
           ))}
         </div>
       </Sheet>
-
-      <Sheet
-        open={safetyFor !== undefined}
-        variant="dialog"
-        title="Avant de commencer"
-        description="Quelques repères pour bouger en sécurité."
-        onClose={() => {
-          setSafetyFor(undefined);
-        }}
-        footer={
-          <Button
-            block
-            disabled={acknowledging}
-            onClick={() => {
-              void acknowledge();
-            }}
-          >
-            J’ai compris
-          </Button>
-        }
-      >
-        <div className={styles.notes}>
-          {(protectiveMessages.length > 0 ? protectiveMessages : week.safety.messages).map((m) => (
-            <Notice key={m.code} tone="accent" emoji={<HeartIcon size={20} />}>
-              {m.text}
-            </Notice>
-          ))}
-          <p className={styles.sheetNote}>{week.disclaimer}</p>
-        </div>
-      </Sheet>
     </div>
   );
 }
@@ -501,7 +604,11 @@ function SessionCard({
         <div className={styles.cardHead}>
           <p className={styles.eyebrow}>
             {isToday ? 'Aujourd’hui' : dayLabel}
-            {session.kind === 'douce' ? ' · séance douce' : ''}
+            {session.kind === 'douce'
+              ? ' · séance douce'
+              : session.kind === 'perso'
+                ? ' · ma séance'
+                : ''}
           </p>
           {done && (
             <span className={styles.badgeDone}>

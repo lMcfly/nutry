@@ -9,6 +9,7 @@ import {
   pickSportDay,
   seriousViolations,
   setActivitySedentary,
+  showSportSpace,
   sportDayTabs,
   toFirstExercise,
 } from './helpers';
@@ -30,6 +31,7 @@ test('parcours sport : onboarding, séance guidée, minuteur, tuto, douleur, fin
   await expect(nav.getByRole('link')).toHaveText(['Semaine', 'Sport', 'Moi']);
 
   await completeSportOnboarding(page);
+  await showSportSpace(page, 'Ma semaine');
   await expect(page.getByRole('note')).toContainText('Nutry ne remplace pas un coach');
   await expect(sportDayTabs(page)).toHaveCount(7);
   // Trois jours de séance repérés dans le bandeau du Sport…
@@ -38,7 +40,7 @@ test('parcours sport : onboarding, séance guidée, minuteur, tuto, douleur, fin
   );
   expect(tabs.filter((l) => !l.endsWith(', repos'))).toHaveLength(3);
   // …et dans celui de la Semaine, sans en changer la hauteur.
-  await page.getByRole('link', { name: 'Semaine' }).click();
+  await page.getByRole('link', { name: 'Semaine', exact: true }).click();
   await expect(dayTabs(page).filter({ hasText: /./ })).toHaveCount(7);
   await expect(page.getByRole('tab', { name: /jour de séance/ })).toHaveCount(3);
   await page.getByRole('link', { name: 'Sport' }).click();
@@ -116,7 +118,7 @@ test('parcours sport : onboarding, séance guidée, minuteur, tuto, douleur, fin
   expect(await seriousViolations(page)).toEqual([]);
   await page.keyboard.press('Escape');
 
-  // Rechargement : tout est gardé.
+  // Rechargement : tout est gardé (l'adresse garde l'espace « Ma semaine »).
   await page.reload();
   await expect(page.getByText('1 séance sur 3')).toBeVisible();
 });
@@ -221,5 +223,130 @@ test('niveau d’activité suggéré (d’un cran), refusable, et accessoires de
   await expect(
     sheet.getByRole('button', { name: /Médaille, verrouillé, à 20 séances/ }),
   ).toBeVisible();
+  expect(await seriousViolations(page)).toEqual([]);
+});
+
+test('bibliothèque : silhouette au clavier, liste d’un muscle, tuto, filtre mémorisé, axe', async ({
+  page,
+}) => {
+  test.setTimeout(90_000);
+  await page.goto('./');
+  await completeOnboarding(page);
+  await dismissQuiz(page);
+  await completeSportOnboarding(page);
+  await showSportSpace(page, 'Exercices');
+
+  // Chaque muscle est un bouton nommé, atteignable au clavier.
+  const back = page.getByRole('group', { name: 'Muscles, de dos' });
+  const dos = back.getByRole('button', { name: /^Dos, \d+ exercices/ });
+  await dos.focus();
+  await page.keyboard.press('Enter');
+  const list = page.getByRole('list', { name: /^Dos · \d+ exercices/ });
+  await expect(list).toBeVisible();
+  expect(await list.getByRole('listitem').count()).toBeGreaterThan(5);
+  expect(await seriousViolations(page)).toEqual([]);
+
+  // Toucher un exercice ouvre le tuto existant.
+  await list
+    .getByRole('button', { name: /voir le tuto/ })
+    .first()
+    .click();
+  await expect(page.getByRole('dialog', { name: /^Tuto/ })).toBeVisible();
+  await page.getByRole('button', { name: 'Fermer le tuto' }).click();
+
+  // Filtre « Machines » : la liste ne garde que des machines ; il est mémorisé.
+  const chips = page.getByRole('group', { name: 'Filtrer par matériel' });
+  await chips.getByRole('button', { name: 'Machines' }).click();
+  await expect(chips.getByRole('button', { name: 'Machines' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  const metas = await list.getByRole('button', { name: /voir le tuto/ }).allInnerTexts();
+  expect(metas.length).toBeGreaterThan(0);
+  for (const text of metas) expect(text).toMatch(/machine|poulie/i);
+  await page.reload();
+  await expect(
+    page
+      .getByRole('group', { name: 'Filtrer par matériel' })
+      .getByRole('button', { name: 'Machines' }),
+  ).toHaveAttribute('aria-pressed', 'true');
+
+  // Recherche par nom.
+  await page.getByRole('searchbox', { name: 'Chercher un exercice' }).fill('presse');
+  await expect(page.getByRole('list', { name: /^Recherche/ })).toContainText(/Presse/i);
+  expect(await seriousViolations(page)).toEqual([]);
+});
+
+test('créer une séance en trois touchers, la retoucher, la lancer', async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.goto('./');
+  await completeOnboarding(page);
+  await dismissQuiz(page);
+  await completeSportOnboarding(page);
+  await showSportSpace(page, 'Exercices');
+
+  await page.getByRole('button', { name: 'Créer ma séance' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Créer ma séance' });
+  // 1. les muscles, 2. la durée (le matériel du profil est déjà coché), 3. « Créer ma séance ».
+  await sheet.getByRole('button', { name: 'Pectoraux' }).click();
+  await sheet.getByText('20 min', { exact: true }).click();
+  await sheet.getByRole('button', { name: 'Créer ma séance' }).click();
+  const preview = page.getByRole('dialog', { name: 'Pecs' });
+  await expect(preview).toContainText(/Environ \d+ min/);
+  expect(await seriousViolations(page)).toEqual([]);
+
+  // Retirer puis ajouter un exercice à la main.
+  const remove = preview.getByRole('button', { name: /^Retirer/ });
+  const before = await remove.count();
+  await remove.first().click();
+  await expect(remove).toHaveCount(before - 1);
+  await preview.getByRole('button', { name: 'Ajouter un exercice' }).click();
+  await preview
+    .getByRole('button', { name: /^Ajouter (?!un exercice)/ })
+    .first()
+    .click();
+  await expect(remove).toHaveCount(before);
+
+  await preview.getByRole('button', { name: 'Lancer la séance' }).click();
+  await expect(page.getByRole('progressbar', { name: 'Progression de la séance' })).toBeVisible();
+  await page.getByRole('button', { name: 'Quitter la séance' }).click();
+  const keep = page.getByRole('button', { name: 'Reprendre plus tard' });
+  if (await keep.isVisible()) await keep.click();
+  // La séance est dans « Ma semaine », aujourd'hui.
+  await showSportSpace(page, 'Ma semaine');
+  await expect(
+    page
+      .getByRole('tab', { name: 'Pecs' })
+      .or(page.getByTestId('sport-session').filter({ hasText: 'Pecs' })),
+  ).toHaveCount(1);
+});
+
+test('style par groupe musculaire : la semaine alterne pecs, dos, jambes', async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.goto('./');
+  await completeOnboarding(page);
+  await dismissQuiz(page);
+  await completeSportOnboarding(page, undefined, {
+    level: 'Intermédiaire',
+    style: 'Par groupe musculaire',
+    gear: ['Petit matériel'],
+  });
+  await showSportSpace(page, 'Ma semaine');
+  const titles = await sportDayTabs(page).evaluateAll((els) =>
+    els.map((el) => el.getAttribute('aria-label') ?? '').filter((l) => !l.endsWith(', repos')),
+  );
+  expect(titles).toHaveLength(3);
+  const all = titles.join(' | ');
+  expect(all).toMatch(/Pecs, épaules et triceps/);
+  expect(all).toMatch(/Dos et biceps/);
+  expect(all).toMatch(/Jambes et abdos/);
+
+  // Le matériel se change d'un toucher : le programme se régénère.
+  const gear = page.getByRole('group', { name: 'Mon matériel' });
+  await gear.getByRole('button', { name: 'Machines' }).click();
+  await expect(gear.getByRole('button', { name: 'Machines' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
   expect(await seriousViolations(page)).toEqual([]);
 });

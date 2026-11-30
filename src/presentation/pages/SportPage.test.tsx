@@ -103,4 +103,92 @@ describe('<SportPage />', () => {
     expect(await screen.findByText('Le Sport fait une petite pause')).toBeVisible();
     expect(screen.getByRole('button', { name: 'Réessayer' })).toBeVisible();
   });
+
+  it('menu principal : « Ma semaine » s’ouvre seul un jour de séance, sinon « Exercices »', async () => {
+    const env = await createSportEnv();
+    const { user } = render(env);
+    const nav = await screen.findByRole('navigation', { name: 'Sport' });
+    expect(within(nav).getByRole('link', { name: 'Ma semaine' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    await user.click(within(nav).getByRole('link', { name: 'Exercices' }));
+    expect(await screen.findByRole('group', { name: 'Muscles, de face' })).toBeVisible();
+
+    const rest = await createSportEnv({ training: { frequency: 1, days: [5] } });
+    render(rest);
+    expect((await screen.findAllByRole('group', { name: 'Muscles, de dos' }))[0]).toBeVisible();
+  });
+
+  it('bibliothèque : un muscle, ses exercices, le tuto ; recherche et filtres mémorisés', async () => {
+    const env = await createSportEnv({ training: { frequency: 1, days: [5] } });
+    const { user } = render(env);
+    const back = await screen.findByRole('group', { name: 'Muscles, de dos' });
+    await user.click(within(back).getByRole('button', { name: /^Dos, \d+ exercices/ }));
+    const list = await screen.findByRole('list', { name: /^Dos · \d+ exercices/ });
+    expect(within(list).getAllByRole('listitem').length).toBeGreaterThan(3);
+    await user.click(
+      within(list).getAllByRole('button', { name: /voir le tuto/ })[0] as HTMLElement,
+    );
+    expect(await screen.findByRole('dialog', { name: /^Tuto/ })).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Fermer le tuto' }));
+
+    await user.click(screen.getByRole('button', { name: 'Retour à la silhouette' }));
+    const chips = screen.getByRole('group', { name: 'Filtrer par matériel' });
+    await user.click(within(chips).getByRole('button', { name: /Machines/ }));
+    expect(JSON.parse(env.ports.device.get('local', 'sport.bibliotheque') ?? '{}')).toEqual({
+      families: ['machines'],
+    });
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Niveau' }), 'debutant');
+    await user.type(screen.getByRole('searchbox', { name: 'Chercher un exercice' }), 'machine');
+    const found = await screen.findByRole('list', { name: /^Recherche/ });
+    for (const item of within(found).getAllByRole('button', { name: /voir le tuto/ })) {
+      expect(item).toHaveAccessibleName(/machine/i);
+    }
+  });
+
+  it('créer une séance en trois touchers, la retoucher, puis la lancer', async () => {
+    const env = await createSportEnv({ training: { frequency: 1, days: [5] } });
+    const { user } = render(env);
+    await user.click(await screen.findByRole('button', { name: 'Créer ma séance' }));
+    const sheet = await screen.findByRole('dialog', { name: 'Créer ma séance' });
+    await user.click(within(sheet).getByRole('button', { name: 'Dos' }));
+    await user.click(within(sheet).getByRole('button', { name: 'Biceps' }));
+    await user.click(within(sheet).getByRole('radio', { name: '30 min' }));
+    await user.click(within(sheet).getByRole('button', { name: 'Créer ma séance' }));
+    const preview = await screen.findByRole('dialog', { name: 'Dos et biceps' });
+    const items = within(preview).getAllByRole('button', { name: /^Retirer/ });
+    await user.click(items[0] as HTMLElement);
+    await waitFor(() => {
+      expect(within(preview).getAllByRole('button', { name: /^Retirer/ })).toHaveLength(
+        items.length - 1,
+      );
+    });
+    await user.click(within(preview).getByRole('button', { name: 'Ajouter un exercice' }));
+    await user.click(
+      within(preview).getAllByRole('button', { name: /^Ajouter / })[0] as HTMLElement,
+    );
+    await waitFor(() => {
+      expect(within(preview).getAllByRole('button', { name: /^Retirer/ })).toHaveLength(
+        items.length,
+      );
+    });
+    await user.click(within(preview).getByRole('button', { name: 'Lancer la séance' }));
+    expect(await screen.findByRole('heading', { name: 'Séance ouverte' })).toBeVisible();
+    const week = await env.useCases.getTrainingWeek();
+    expect(week.status === 'ready' && week.plan.sessions.some((s) => s.kind === 'perso')).toBe(
+      true,
+    );
+  });
+
+  it('Ma semaine : le matériel en puces, d’un toucher, régénère le programme', async () => {
+    const env = await createSportEnv();
+    const { user } = render(env);
+    const gear = await screen.findByRole('group', { name: 'Mon matériel' });
+    await user.click(within(gear).getByRole('button', { name: /Machines/ }));
+    await waitFor(() => {
+      expect(env.ports.state.training?.equipment).toContain('machine');
+    });
+    expect(env.ports.state.training?.setting).toBe('salle');
+  });
 });

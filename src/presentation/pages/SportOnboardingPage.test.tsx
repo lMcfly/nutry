@@ -47,18 +47,25 @@ describe('<SportOnboardingPage />', () => {
     await user.click(screen.getByRole('checkbox', { name: 'Dimanche' }));
     await user.click(screen.getByRole('button', { name: 'Continuer' }));
 
-    await question('Où t’entraînes-tu ?');
-    await user.click(screen.getByRole('radio', { name: /En salle/ }));
-    await user.click(screen.getByRole('button', { name: 'Ajuster mon matériel' }));
+    await question('Quel matériel as-tu ?');
     const gear = screen.getByRole('group', { name: 'Mon matériel' });
-    expect(within(gear).getByRole('checkbox', { name: /Machines guidées/ })).toBeChecked();
-    await user.click(within(gear).getByRole('checkbox', { name: /Machines guidées/ }));
+    expect(within(gear).getByRole('button', { name: /Sans matériel/ })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await user.click(within(gear).getByRole('button', { name: /Barre \/ banc/ }));
+    await user.click(within(gear).getByRole('button', { name: /Petit matériel/ }));
+    expect(within(gear).getByRole('button', { name: /Sans matériel/ })).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    );
     await user.click(screen.getByRole('button', { name: 'Continuer' }));
 
     await question('Quel est ton niveau ?');
     await user.click(screen.getByRole('radio', { name: /Intermédiaire/ }));
-    await question('Quel est ton objectif ?');
-    await user.click(screen.getByRole('radio', { name: /Me muscler/ }));
+    await question('Comment veux-tu t’entraîner ?');
+    expect(screen.getByRole('radio', { name: /Par groupe musculaire/ })).toBeChecked();
+    await user.click(screen.getByRole('radio', { name: /Par groupe musculaire/ }));
     await question('Combien de temps par séance ?');
     await user.click(screen.getByRole('radio', { name: /45 min/ }));
     await user.click(screen.getByRole('button', { name: 'Créer mon programme' }));
@@ -72,9 +79,12 @@ describe('<SportOnboardingPage />', () => {
       days: [1, 3, 4, 6],
       setting: 'salle',
       level: 'intermediaire',
-      goal: 'muscle',
+      goal: 'forme',
+      style: 'par-groupe',
       sessionMinutes: 45,
     });
+    expect(ports.state.training?.equipment).toContain('barre');
+    expect(ports.state.training?.equipment).toContain('halteres');
     expect(ports.state.training?.equipment).not.toContain('machine');
     await user.click(screen.getByRole('button', { name: 'J’ai compris' }));
     expect(await screen.findByRole('heading', { name: 'Onglet Sport' })).toBeVisible();
@@ -104,6 +114,10 @@ describe('<SportOnboardingPage />', () => {
     await user.click(screen.getByRole('button', { name: 'Continuer' }));
     await user.click(screen.getByRole('button', { name: 'Continuer' }));
     await user.click(screen.getByRole('button', { name: 'Continuer' }));
+    await question('Comment veux-tu t’entraîner ?');
+    // Grossesse : le corps entier seul, avec la phrase d'explication.
+    expect(screen.getAllByRole('radio')).toHaveLength(1);
+    expect(screen.getByText(/Pendant la grossesse/)).toBeVisible();
     await user.click(screen.getByRole('button', { name: 'Continuer' }));
     await question('Combien de temps par séance ?');
     await user.click(screen.getByRole('button', { name: 'Continuer' }));

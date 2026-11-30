@@ -182,7 +182,7 @@ function SessionShell({
   return (
     <div className={styles.session}>
       <header className={styles.top}>
-        <Link to="/sport" className={styles.close} aria-label="Quitter la séance">
+        <Link to="/sport?vue=semaine" className={styles.close} aria-label="Quitter la séance">
           <CloseIcon />
         </Link>
         <div className={styles.titles}>
@@ -845,7 +845,7 @@ function ActiveSession({ initial, body }: ActiveSessionProps) {
               variant="ghost"
               onClick={() => {
                 setLeaving(false);
-                void navigate('/sport');
+                void navigate('/sport?vue=semaine');
               }}
             >
               Reprendre plus tard
@@ -935,7 +935,7 @@ function SessionRecap({ recap }: { readonly recap: Recap }) {
       <p className={styles.hydrate}>
         <span aria-hidden="true">💧</span> Pense à boire un grand verre d’eau.
       </p>
-      <ButtonLink to="/sport" className={styles.recapButton}>
+      <ButtonLink to="/sport?vue=semaine" className={styles.recapButton}>
         Retour à ma semaine
       </ButtonLink>
     </section>

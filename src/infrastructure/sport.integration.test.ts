@@ -78,8 +78,11 @@ function env() {
 }
 type Env = ReturnType<typeof env>;
 
-const input = (over: Partial<TrainingProfileInput>): TrainingProfileInput => ({
-  ...defaultTrainingInput(),
+const input = (
+  over: Partial<TrainingProfileInput>,
+  profile: Partial<Profile> = {},
+): TrainingProfileInput => ({
+  ...defaultTrainingInput(makeProfile(profile)),
   ...over,
 });
 
@@ -145,7 +148,7 @@ describe('programme avec le vrai catalogue', { timeout: 60_000 }, () => {
   it.each(CASES)('$name : généré, jamais régénéré inutilement, séance jouable', async (c) => {
     const e = env();
     await e.uc.saveProfile(makeProfile(c.profile));
-    expect((await e.uc.saveTrainingProfile(input(c.training))).status).toBe('saved');
+    expect((await e.uc.saveTrainingProfile(input(c.training, c.profile))).status).toBe('saved');
     const first = await e.uc.getTrainingWeek();
     if (first.status !== 'ready') throw new Error(`programme attendu : ${first.status}`);
     expect(first.origin).toBe('generated');

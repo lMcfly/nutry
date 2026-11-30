@@ -12,6 +12,7 @@ import { avoidedExerciseIds } from './pain';
 import { prescribe } from './progression';
 import { assessTrainingSafety } from './safety';
 import { isExerciseEligible, pickExercise, rankExercises } from './select';
+import { effectiveStyle } from './style';
 import { SESSION_TEMPLATES, chooseSplit } from './templates';
 import { weeklyVolumeByGroup } from './volume';
 import {
@@ -109,10 +110,64 @@ function overlap(exercise: Exercise, groups: readonly MuscleGroup[]): number {
 }
 
 /**
+ * Échauffement (cardio doux puis jusqu'à trois mouvements de mobilité des groupes du jour) et
+ * retour au calme (deux mouvements de mobilité), avec les durées de `TIMING`. `context` donne
+ * le matériel, le niveau, la sécurité et les exercices écartés ; le schéma y est remplacé.
+ */
+export function warmupAndCooldown(input: {
+  readonly main: readonly PlannedExercise[];
+  readonly byId: ReadonlyMap<string, Exercise>;
+  readonly catalog: readonly Exercise[];
+  readonly context: EligibilityContext;
+  readonly cycle: CycleInfo;
+  readonly minutes: number;
+}): { readonly warmup: PlannedExercise[]; readonly cooldown: PlannedExercise[] } {
+  const { main, byId, catalog, cycle } = input;
+  const warmupSeconds =
+    (input.minutes === 20 ? TIMING.warmupMinutes.short : TIMING.warmupMinutes.normal) * 60;
+  const cooldownSeconds =
+    (input.minutes === 20 ? TIMING.cooldownMinutes.short : TIMING.cooldownMinutes.normal) * 60;
+  const rankedFor = (pattern: MovementPattern, groups: readonly MuscleGroup[]): Exercise[] => {
+    const context: EligibilityContext = { ...input.context, pattern, role: 'accessoire' };
+    return rankExercises(
+      catalog.filter((exercise) => isExerciseEligible(exercise, context)),
+      { ...context, preferredEquipment: [], usedThisWeek: [] },
+    )
+      .map((exercise, index) => ({ exercise, index, hits: overlap(exercise, groups) }))
+      .sort((a, b) => b.hits - a.hits || a.index - b.index)
+      .map((entry) => entry.exercise);
+  };
+  const dayGroups = MUSCLE_GROUPS.filter((group) =>
+    main.some((item) => byId.get(item.exerciseId)?.primaryMuscles.includes(group)),
+  );
+  const cardio = pickExercise(rankedFor('cardio', []), 'accessoire', cycle);
+  const mobility = rankedFor('mobilite', dayGroups);
+  const warmMoves = mobility.slice(0, 3);
+  const cardioSeconds = cardio ? (warmMoves.length > 0 ? warmupSeconds * 0.4 : warmupSeconds) : 0;
+  const warmup: PlannedExercise[] = [];
+  if (cardio) warmup.push(chainedMove('w0', cardio, round5(cardioSeconds)));
+  warmMoves.forEach((exercise, i) => {
+    warmup.push(
+      chainedMove(
+        `w${i + 1}`,
+        exercise,
+        round5((warmupSeconds - cardioSeconds) / warmMoves.length),
+      ),
+    );
+  });
+  const rest = mobility.filter((exercise) => !warmMoves.includes(exercise));
+  const calm = (rest.length > 0 ? rest : mobility).slice(0, 2);
+  const cooldown = calm.map((exercise, i) =>
+    chainedMove(`c${i}`, exercise, round5(cooldownSeconds / calm.length)),
+  );
+  return { warmup, cooldown };
+}
+
+/**
  * Séance douce : le cardio en une série continue, mobilité et équilibre en séries tenues.
  * Semaine allégée : une série de moins par mouvement tenu (arrondi au-dessus de la moitié).
  */
-function gentlePrescription(
+export function gentlePrescription(
   exercise: Exercise,
   training: TrainingProfile,
   cycle: CycleInfo,
@@ -149,7 +204,11 @@ export function planTrainingWeek(input: PlanTrainingWeekInput): WeeklyTrainingPl
   const { profile, training, catalog } = input;
   const weekStart = startOfWeek(input.weekStart);
   const safety = assessTrainingSafety(profile, training);
-  const assignment = chooseSplit(training.days, safety.maxStrengthSessions);
+  const assignment = chooseSplit(
+    training.days,
+    safety.maxStrengthSessions,
+    effectiveStyle(profile, training),
+  );
   const cycle = computeCycle({
     level: training.level,
     weekStart,
@@ -216,25 +275,6 @@ export function planTrainingWeek(input: PlanTrainingWeekInput): WeeklyTrainingPl
   }
 
   const gentleWarm = (kind: SessionKind): boolean => kind !== 'douce';
-  const warmupSeconds =
-    (training.sessionMinutes === 20 ? TIMING.warmupMinutes.short : TIMING.warmupMinutes.normal) *
-    60;
-  const cooldownSeconds =
-    (training.sessionMinutes === 20
-      ? TIMING.cooldownMinutes.short
-      : TIMING.cooldownMinutes.normal) * 60;
-
-  const rankedFor = (pattern: MovementPattern, groups: readonly MuscleGroup[]): Exercise[] => {
-    const context = contextFor(pattern, 'accessoire');
-    return rankExercises(
-      catalog.filter((exercise) => isExerciseEligible(exercise, context)),
-      { ...context, preferredEquipment: [], usedThisWeek: [] },
-    )
-      .map((exercise, index) => ({ exercise, index, hits: overlap(exercise, groups) }))
-      .sort((a, b) => b.hits - a.hits || a.index - b.index)
-      .map((entry) => entry.exercise);
-  };
-
   const drafts: { draft: Draft; blocks: Record<string, number>; strength: boolean }[] = layouts.map(
     (layout, index) => {
       const { entry, template, slots } = layout;
@@ -268,37 +308,16 @@ export function planTrainingWeek(input: PlanTrainingWeekInput): WeeklyTrainingPl
       }
 
       // Échauffement : cardio doux puis mobilité des groupes du jour ; retour au calme : mobilité.
-      let warmup: PlannedExercise[] = [];
-      let cooldown: PlannedExercise[] = [];
-      if (gentleWarm(entry.kind)) {
-        const dayGroups = MUSCLE_GROUPS.filter((group) =>
-          main.some((item) => byId.get(item.exerciseId)?.primaryMuscles.includes(group)),
-        );
-        const cardio = pickExercise(rankedFor('cardio', []), 'accessoire', cycle);
-        const mobility = rankedFor('mobilite', dayGroups);
-        const warmMoves = mobility.slice(0, 3);
-        const cardioSeconds = cardio
-          ? warmMoves.length > 0
-            ? warmupSeconds * 0.4
-            : warmupSeconds
-          : 0;
-        warmup = [];
-        if (cardio) warmup.push(chainedMove('w0', cardio, round5(cardioSeconds)));
-        warmMoves.forEach((exercise, i) => {
-          warmup.push(
-            chainedMove(
-              `w${i + 1}`,
-              exercise,
-              round5((warmupSeconds - cardioSeconds) / warmMoves.length),
-            ),
-          );
-        });
-        const rest = mobility.filter((exercise) => !warmMoves.includes(exercise));
-        const calm = (rest.length > 0 ? rest : mobility).slice(0, 2);
-        cooldown = calm.map((exercise, i) =>
-          chainedMove(`c${i}`, exercise, round5(cooldownSeconds / calm.length)),
-        );
-      }
+      const { warmup, cooldown } = gentleWarm(entry.kind)
+        ? warmupAndCooldown({
+            main,
+            byId,
+            catalog,
+            context: contextFor('cardio', 'accessoire'),
+            cycle,
+            minutes: training.sessionMinutes,
+          })
+        : { warmup: [], cooldown: [] };
 
       const draft: Draft = {
         id: `d${entry.dayIndex}`,

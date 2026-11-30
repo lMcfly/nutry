@@ -1,21 +1,21 @@
-import { useState } from 'react';
 import {
   DEFAULT_TRAINING_DAYS,
-  EQUIPMENT,
-  EQUIPMENT_BY_SETTING,
-  EQUIPMENT_SETTINGS,
   PREGNANCY_STAGES,
+  PROGRAM_STYLES,
   SESSION_DURATIONS,
   TRAINING_ANSWERS,
   TRAINING_FREQUENCIES,
   TRAINING_GOALS,
   TRAINING_LEVELS,
   TRAINING_QUESTIONS,
+  equipmentOfFamilies,
+  familiesOfEquipment,
+  settingOfFamilies,
 } from '@domain/training';
 import type {
-  Equipment,
-  EquipmentSetting,
   PregnancyStage,
+  ProgramStyle,
+  ProgramStyleAdvice,
   SessionDuration,
   TrainingFrequency,
   TrainingGoal,
@@ -25,18 +25,15 @@ import type {
 import { DAY_INDEXES } from '@domain/mealplan';
 import type { DayIndex } from '@domain/mealplan';
 import { ChipGroup, RadioGroup } from '../../components/Choice';
-import { ChevronDownIcon } from '../../components/icons';
 import {
   DAY_LABELS,
-  EQUIPMENT_EMOJIS,
-  EQUIPMENT_LABELS,
-  EQUIPMENT_SETTING_EMOJIS,
   PREGNANCY_STAGE_EMOJIS,
   SESSION_DURATION_EMOJIS,
   TRAINING_FREQUENCY_EMOJIS,
   TRAINING_GOAL_EMOJIS,
   TRAINING_LEVEL_EMOJIS,
 } from '../../i18n/labels';
+import { FamilyChips } from './FamilyChips';
 import type { SportQuestionId } from './sportQuestionIds';
 import styles from './SportQuestions.module.css';
 
@@ -48,14 +45,27 @@ interface SportQuestionProps {
   readonly onChange: (patch: Partial<TrainingProfileInput>) => void;
   /** Choix au doigt (passage automatique à la question suivante). */
   readonly onPick?: () => void;
+  /** Style conseillé et permis selon le niveau (garde-fous du profil). */
+  readonly styleAdvice?: Readonly<Record<TrainingLevel, ProgramStyleAdvice>> | undefined;
 }
 
+const STYLE_EMOJIS: Readonly<Record<ProgramStyle, string>> = {
+  'par-groupe': '🎯',
+  'corps-entier': '🧍',
+};
+
 /** Une question du profil sportif ; textes et réponses du domain (ADR 0010). */
-export function SportQuestion({ id, variant, draft, onChange, onPick }: SportQuestionProps) {
+export function SportQuestion({
+  id,
+  variant,
+  draft,
+  onChange,
+  onPick,
+  styleAdvice,
+}: SportQuestionProps) {
   const wizard = variant === 'wizard';
   const q = TRAINING_QUESTIONS[id];
   const legend = q.label;
-  const [adjusting, setAdjusting] = useState(false);
 
   switch (id) {
     case 'frequency':
@@ -108,55 +118,53 @@ export function SportQuestion({ id, variant, draft, onChange, onPick }: SportQue
           )}
         </div>
       );
-    case 'setting':
+    case 'equipment':
       return (
         <div className={styles.setting}>
-          <RadioGroup
-            legend={legend}
-            hideLegend={wizard}
-            layout="cards"
-            options={EQUIPMENT_SETTINGS.map((s) => ({
-              value: s,
-              label: TRAINING_ANSWERS.setting[s].label,
-              emoji: EQUIPMENT_SETTING_EMOJIS[s],
-              ...(TRAINING_ANSWERS.setting[s].description !== undefined
-                ? { hint: TRAINING_ANSWERS.setting[s].description }
-                : {}),
-            }))}
-            value={draft.setting}
-            onChange={(setting: EquipmentSetting) => {
-              onChange({ setting, equipment: EQUIPMENT_BY_SETTING[setting] });
+          {!wizard && <p className={styles.legend}>{legend}</p>}
+          <FamilyChips
+            label={legend}
+            mode="available"
+            hints
+            selected={familiesOfEquipment(draft.equipment)}
+            onChange={(families) => {
+              onChange({
+                equipment: equipmentOfFamilies(families),
+                setting: settingOfFamilies(families),
+              });
             }}
           />
-          {wizard && (
-            <button
-              type="button"
-              className={styles.disclosure}
-              aria-expanded={adjusting}
-              onClick={() => {
-                setAdjusting((a) => !a);
-              }}
-            >
-              Ajuster mon matériel
-              <ChevronDownIcon size={18} className={adjusting ? styles.open : undefined} />
-            </button>
-          )}
-          {(!wizard || adjusting) && (
-            <ChipGroup
-              legend="Mon matériel"
-              options={EQUIPMENT.map((e) => ({
-                value: e,
-                label: EQUIPMENT_LABELS[e],
-                emoji: EQUIPMENT_EMOJIS[e],
-              }))}
-              selected={draft.equipment}
-              onChange={(equipment: Equipment[]) => {
-                onChange({ equipment });
-              }}
-            />
-          )}
+          {!wizard && q.hint !== undefined && <p className={styles.counter}>{q.hint}</p>}
         </div>
       );
+    case 'style': {
+      const advice = styleAdvice?.[draft.level];
+      const allowed = advice?.allowed ?? PROGRAM_STYLES;
+      return (
+        <RadioGroup
+          legend={legend}
+          hideLegend={wizard}
+          hint={advice?.message}
+          layout="cards"
+          options={PROGRAM_STYLES.filter((style) => allowed.includes(style)).map((style) => ({
+            value: style,
+            label:
+              advice?.recommended === style && allowed.length > 1
+                ? `${TRAINING_ANSWERS.style[style].label} (conseillé)`
+                : TRAINING_ANSWERS.style[style].label,
+            emoji: STYLE_EMOJIS[style],
+            ...(TRAINING_ANSWERS.style[style].description !== undefined
+              ? { hint: TRAINING_ANSWERS.style[style].description }
+              : {}),
+          }))}
+          value={draft.style}
+          onChange={(style: ProgramStyle) => {
+            onChange({ style });
+          }}
+          onPick={onPick}
+        />
+      );
+    }
     case 'level':
       return (
         <RadioGroup
@@ -173,7 +181,13 @@ export function SportQuestion({ id, variant, draft, onChange, onPick }: SportQue
           }))}
           value={draft.level}
           onChange={(level: TrainingLevel) => {
-            onChange({ level });
+            const advice = styleAdvice?.[level];
+            // L'onboarding suit le conseil ; les réglages ne corrigent qu'un style non permis.
+            const style =
+              advice && (wizard || !advice.allowed.includes(draft.style))
+                ? advice.recommended
+                : draft.style;
+            onChange({ level, style });
           }}
           onPick={onPick}
         />

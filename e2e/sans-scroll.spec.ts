@@ -177,7 +177,7 @@ for (const viewport of VIEWPORTS) {
       await expectFits(page, 'Crédits photos');
 
       // Une recette : chaque onglet, la liste défile dans sa carte.
-      await page.getByRole('link', { name: 'Semaine' }).click();
+      await page.getByRole('link', { name: 'Semaine', exact: true }).click();
       await page.getByTestId('meal').getByRole('link').first().click();
       await expectRecipeOpen(page);
       await expectFits(page, 'Recette, ingrédients');

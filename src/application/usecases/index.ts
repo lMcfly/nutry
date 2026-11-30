@@ -109,6 +109,12 @@ export type { ShareResult } from '../ports';
 export { MANUAL_ITEM_MAX_LENGTH } from './shopping';
 export type {
   ActiveSessionResult,
+  CustomSessionPreview,
+  ExerciseLibraryResult,
+  ExerciseLibraryView,
+  LibraryEntry,
+  LibraryFilters,
+  SaveCustomSessionResult,
   ActivitySuggestion,
   ActivitySuggestionResult,
   ActiveSessionView,

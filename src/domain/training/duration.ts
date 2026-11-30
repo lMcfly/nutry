@@ -94,7 +94,8 @@ function minimumBlocks(
   blocksBySlot: Readonly<Record<string, number>>,
   options: TrimOptions,
 ): number {
-  const base = options.short ? 1 : SESSION_TEMPLATES[session.kind].minBlocks;
+  const base =
+    options.short || session.kind === 'perso' ? 1 : SESSION_TEMPLATES[session.kind].minBlocks;
   return base + (startsWithBalance(session, blocksBySlot) ? 1 : 0);
 }
 
@@ -109,7 +110,8 @@ function shortBlockToKeep(
   offset: number,
   rotation: number,
 ): number {
-  const candidates = SESSION_TEMPLATES[session.kind].shortBlocks
+  const shortBlocks = session.kind === 'perso' ? [] : SESSION_TEMPLATES[session.kind].shortBlocks;
+  const candidates = shortBlocks
     .map((block) => block + offset)
     .filter((block) => present.includes(block));
   const pool = candidates.length > 0 ? candidates : present.filter((block) => block >= offset);
