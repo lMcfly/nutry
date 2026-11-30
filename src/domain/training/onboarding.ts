@@ -6,7 +6,9 @@ import {
   EQUIPMENT,
   EQUIPMENT_BY_SETTING,
   EQUIPMENT_SETTINGS,
+  DEFAULT_PROGRAM_STYLE,
   PREGNANCY_STAGES,
+  PROGRAM_STYLES,
   SESSION_DURATIONS,
   TRAINING_FREQUENCIES,
   TRAINING_GOALS,
@@ -14,15 +16,19 @@ import {
   type Equipment,
   type EquipmentSetting,
   type PregnancyStage,
+  type ProgramStyle,
   type SessionDuration,
   type TrainingFrequency,
   type TrainingGoal,
   type TrainingLevel,
 } from './training.constants';
+import { PROGRAM_STYLE_TEXTS, programStyleAdvice } from './style';
 import type { TrainingProfile } from './training.types';
 
 /**
- * Onboarding Sport (ADR 0015, section 9) : cinq écrans facultatifs, plus l'étape de grossesse.
+ * Onboarding Sport (ADR 0015, section 9, raccourci par le complément « bibliothèque ») : jours,
+ * matériel en puces, niveau, style de programme, durée, plus l'étape de grossesse ; l'objectif
+ * (« forme » par défaut) se règle ensuite dans « Mon programme ».
  * Textes ici (ADR 0010) : ils sont indissociables de la règle « quelles questions pose-t-on ? »
  * (l'étape de grossesse n'est demandée qu'aux personnes concernées), au tutoiement.
  */
@@ -37,8 +43,9 @@ export const TRAINING_INVITATION = {
 export const TRAINING_QUESTION_IDS = [
   'frequency',
   'days',
-  'setting',
+  'equipment',
   'level',
+  'style',
   'goal',
   'duration',
   'pregnancyStage',
@@ -63,12 +70,16 @@ export const TRAINING_QUESTIONS: Readonly<Record<TrainingQuestionId, TrainingQue
     prompt: 'Quels jours te conviennent ?',
     hint: 'Je les ai préremplis ; change-les si besoin. Deux jours d’écart laissent les muscles récupérer.',
   },
-  setting: {
-    label: 'Où t’entraînes-tu ?',
-    prompt: 'Où t’entraînes-tu ?',
-    hint: 'Tu pourras ajuster ton matériel ensuite.',
+  equipment: {
+    label: 'Mon matériel',
+    prompt: 'Quel matériel as-tu ?',
+    hint: 'Coche tout ce qui te va. Le poids du corps marche toujours.',
   },
   level: { label: 'Ton niveau', prompt: 'Quel est ton niveau ?' },
+  style: {
+    label: 'Style de programme',
+    prompt: 'Comment veux-tu t’entraîner ?',
+  },
   goal: { label: 'Ton objectif', prompt: 'Quel est ton objectif ?' },
   duration: { label: 'Durée d’une séance', prompt: 'Combien de temps par séance ?' },
   pregnancyStage: {
@@ -88,6 +99,7 @@ export const TRAINING_ANSWERS: {
   readonly frequency: Readonly<Record<TrainingFrequency, TrainingAnswerText>>;
   readonly setting: Readonly<Record<EquipmentSetting, TrainingAnswerText>>;
   readonly level: Readonly<Record<TrainingLevel, TrainingAnswerText>>;
+  readonly style: Readonly<Record<ProgramStyle, TrainingAnswerText>>;
   readonly goal: Readonly<Record<TrainingGoal, TrainingAnswerText>>;
   readonly duration: Readonly<Record<SessionDuration, TrainingAnswerText>>;
   readonly pregnancyStage: Readonly<Record<PregnancyStage, TrainingAnswerText>>;
@@ -113,6 +125,7 @@ export const TRAINING_ANSWERS: {
     intermediaire: { label: 'Intermédiaire', description: 'Je m’entraîne déjà régulièrement' },
     confirme: { label: 'Confirmé', description: 'Je m’entraîne depuis longtemps' },
   },
+  style: PROGRAM_STYLE_TEXTS,
   goal: {
     forme: { label: 'Me sentir en forme', description: 'Bouger, rester tonique' },
     force: {
@@ -147,21 +160,27 @@ export interface TrainingProfileInput {
   readonly level: TrainingLevel;
   readonly goal: TrainingGoal;
   readonly sessionMinutes: SessionDuration;
+  readonly style: ProgramStyle;
   readonly pregnancyStage?: PregnancyStage;
 }
 
-/** Réponses proposées d'emblée : 3 séances, à la maison, débutant, en forme, 30 minutes. */
-export function defaultTrainingInput(): TrainingProfileInput {
+/**
+ * Réponses proposées d'emblée : 3 séances, à la maison, débutant, en forme, 30 minutes ; style
+ * recommandé pour ce profil (corps entier pour un débutant ou un profil protégé).
+ */
+export function defaultTrainingInput(profile?: Profile): TrainingProfileInput {
   const frequency: TrainingFrequency = 3;
   const setting: EquipmentSetting = 'maison';
+  const level: TrainingLevel = 'debutant';
   return {
     frequency,
     days: DEFAULT_TRAINING_DAYS[frequency],
     setting,
     equipment: EQUIPMENT_BY_SETTING[setting],
-    level: 'debutant',
+    level,
     goal: 'forme',
     sessionMinutes: 30,
+    style: profile ? programStyleAdvice(profile, level).recommended : DEFAULT_PROGRAM_STYLE,
   };
 }
 
@@ -178,6 +197,7 @@ export const TRAINING_INPUT_MESSAGES = {
   level: 'Choisis ton niveau.',
   goal: 'Choisis ton objectif.',
   sessionMinutes: 'Choisis une durée de 20, 30, 45 ou 60 minutes.',
+  style: 'Ce style n’est pas proposé dans ta situation : je garde le corps entier.',
   pregnancyStage: 'Cette étape n’est pas dans la liste.',
 } as const;
 
@@ -189,8 +209,14 @@ export interface TrainingInputIssue {
 const includes = <T extends string | number>(list: readonly T[], value: unknown): value is T =>
   list.includes(value as T);
 
-/** Valide les réponses (données venues de l'interface : rien n'est supposé). */
-export function validateTrainingInput(input: TrainingProfileInput): TrainingInputIssue[] {
+/**
+ * Valide les réponses (données venues de l'interface : rien n'est supposé). Avec le profil, le
+ * style doit aussi être permis par les garde-fous (`programStyleAdvice`).
+ */
+export function validateTrainingInput(
+  input: TrainingProfileInput,
+  profile?: Profile,
+): TrainingInputIssue[] {
   const issues: TrainingInputIssue[] = [];
   const add = (field: TrainingInputIssue['field']) => {
     issues.push({ field, message: TRAINING_INPUT_MESSAGES[field] });
@@ -208,6 +234,18 @@ export function validateTrainingInput(input: TrainingProfileInput): TrainingInpu
   if (!includes(SESSION_DURATIONS, input.sessionMinutes)) add('sessionMinutes');
   if (input.pregnancyStage !== undefined && !includes(PREGNANCY_STAGES, input.pregnancyStage)) {
     add('pregnancyStage');
+  }
+  if (!includes(PROGRAM_STYLES, input.style)) add('style');
+  else if (
+    profile &&
+    includes(TRAINING_LEVELS, input.level) &&
+    !programStyleAdvice(
+      profile,
+      input.level,
+      asksPregnancyStage(profile) ? input.pregnancyStage : undefined,
+    ).allowed.includes(input.style)
+  ) {
+    add('style');
   }
   return issues;
 }
@@ -235,6 +273,7 @@ export function buildTrainingProfile(input: {
     level: answers.level,
     goal: answers.goal,
     sessionMinutes: answers.sessionMinutes,
+    style: answers.style,
     ...(pregnancyStage === undefined ? {} : { pregnancyStage }),
     startedOn: existing?.startedOn ?? startOfWeek(input.today),
     ...(acknowledgedOn === undefined ? {} : { safetyAcknowledgedOn: acknowledgedOn }),
@@ -251,6 +290,7 @@ export function trainingInputOf(training: TrainingProfile): TrainingProfileInput
     level: training.level,
     goal: training.goal,
     sessionMinutes: training.sessionMinutes,
+    style: training.style ?? 'corps-entier',
     ...(training.pregnancyStage === undefined ? {} : { pregnancyStage: training.pregnancyStage }),
   };
 }

@@ -9,12 +9,16 @@ export {
   BALANCE_RULES,
   BODYWEIGHT_REP_CEILING,
   CAUTIOUS_MIN_REST_SECONDS,
+  CUSTOM_SESSION_RULES,
+  DEFAULT_PROGRAM_STYLE,
   DEFAULT_TRAINING_DAYS,
   DELOAD,
   DELOAD_EVERY_WEEKS,
   EFFORT_FEELINGS,
   EQUIPMENT,
+  EQUIPMENT_BY_FAMILY,
   EQUIPMENT_BY_SETTING,
+  EQUIPMENT_FAMILIES,
   EQUIPMENT_SETTINGS,
   EXERCISE_KINDS,
   EXERCISE_MEASURES,
@@ -24,6 +28,7 @@ export {
   GUIDED_EQUIPMENT_BONUS,
   HOLD_REST_SECONDS,
   HOLD_SECONDS,
+  LIBRARY_GROUPS,
   LOAD_DECREASE_RATIO,
   LOAD_INCREMENT_KG,
   MAX_STRENGTH_SESSIONS,
@@ -40,6 +45,7 @@ export {
   PATTERN_PRIMARY_GROUPS,
   PREFERRED_EQUIPMENT,
   PREGNANCY_STAGES,
+  PROGRAM_STYLES,
   PULL_PATTERNS,
   PUSH_PATTERNS,
   RECOVERY_EXEMPT_PATTERNS,
@@ -62,17 +68,21 @@ export {
 export type {
   EffortFeeling,
   Equipment,
+  EquipmentFamily,
   EquipmentSetting,
   ExerciseKind,
   ExerciseMeasure,
   ExerciseTag,
+  LibraryGroup,
   MovementPattern,
   MuscleGroup,
   PregnancyStage,
+  ProgramStyle,
   RepScheme,
   SessionDuration,
   SessionKind,
   SlotRole,
+  TemplateKind,
   TrainingFrequency,
   TrainingGoal,
   TrainingIntensity,
@@ -115,9 +125,12 @@ export type {
 export { assessTrainingSafety, excludedTagsOf } from './safety';
 export { avoidedExerciseIds, painAvoidanceEnd, painMessages } from './pain';
 export { computeCycle } from './cycle';
+export type { SafetyContext } from './select';
 export {
   findAlternatives,
+  hasEquipment,
   isExerciseEligible,
+  isExerciseSafe,
   isLoadedExercise,
   loadEquipmentOf,
   pickExercise,
@@ -135,6 +148,27 @@ export {
   trimSession,
 } from './duration';
 export { historyByExercise, planTrainingWeek } from './plan';
+export type { ProgramStyleAdvice, ProgramStyleReason } from './style';
+export {
+  PROGRAM_STYLE_REASONS,
+  PROGRAM_STYLE_TEXTS,
+  effectiveStyle,
+  programStyleAdvice,
+} from './style';
+export type { CustomSessionInput, CustomSessionResult, CustomSessionSpec } from './custom';
+export {
+  CUSTOM_SESSION_TEXTS,
+  LIBRARY_GROUP_NAMES,
+  buildCustomSession,
+  customSessionTitle,
+  equipmentFamilyOf,
+  equipmentOfFamilies,
+  familiesOfEquipment,
+  libraryGroupOf,
+  matchesFamilies,
+  recoveringGroups,
+  settingOfFamilies,
+} from './custom';
 export { trainingConstraintsKey } from './fingerprint';
 export {
   finishSessionLog,
@@ -156,8 +190,11 @@ export {
   TRAINING_SAFETY_MESSAGES,
 } from './safety.constants';
 export {
+  MUSCLE_GROUP_SPLITS,
   SESSION_TEMPLATES,
   SPLIT_CANDIDATES,
+  TEMPLATE_KINDS,
+  splitCandidates,
   chooseSplit,
   cyclicDayGap,
   patternSets,

@@ -1,0 +1,63 @@
+/* Silhouette cliquable : deux mannequins (face, dos) qui remplissent la hauteur donnée. */
+.map {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-2);
+  min-height: 0;
+}
+
+.side {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-height: 0;
+  margin: 0;
+}
+
+.svg {
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  max-height: 100%;
+  overflow: visible;
+}
+
+.caption {
+  flex: none;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+}
+
+.body {
+  fill: var(--map-body);
+}
+
+.zone {
+  cursor: pointer;
+  outline: none;
+  fill: var(--map-muscle);
+  stroke: var(--map-line);
+  stroke-width: 0.6;
+  transition: fill var(--duration-fast) var(--ease-out);
+  -webkit-tap-highlight-color: transparent;
+}
+
+.zone:hover {
+  fill: var(--map-muscle-hover);
+}
+
+.zone[aria-pressed='true'] {
+  fill: var(--color-primary);
+  stroke: var(--color-primary);
+}
+
+.zone:focus-visible {
+  stroke: var(--color-focus);
+  stroke-width: 2.4;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .zone {
+    transition: none;
+  }
+}

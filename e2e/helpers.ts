@@ -124,12 +124,18 @@ export async function collectWeekNames(page: Page): Promise<string[]> {
 
 /**
  * Onboarding Sport depuis l'onglet Sport : invitation de Nutry, six questions (3 séances, jours
- * proposés, à la maison, débutant, en forme, 30 min), garde-fous et « J'ai compris ».
+ * proposés, matériel en puces, niveau, style, 30 min), garde-fous et « J'ai compris ».
+ * Par défaut : sans matériel, débutant, corps entier (le style conseillé au débutant).
  * `onScreen` est appelé sur chaque écran (numéro à partir de 1 ; l'invitation est l'écran 0).
  */
 export async function completeSportOnboarding(
   page: Page,
   onScreen?: (screen: number) => Promise<void>,
+  options: {
+    readonly level?: 'Débutant' | 'Intermédiaire';
+    readonly style?: 'Corps entier' | 'Par groupe musculaire';
+    readonly gear?: readonly string[];
+  } = {},
 ): Promise<void> {
   const nextBtn = page.getByRole('button', { name: 'Continuer' });
   await page.getByRole('link', { name: 'Sport' }).click();
@@ -142,15 +148,21 @@ export async function completeSportOnboarding(
   await expectQuestion(page, /Quels jours te conviennent/);
   await onScreen?.(2);
   await nextBtn.click();
-  await expectQuestion(page, /Où t’entraînes-tu/);
+  await expectQuestion(page, /Quel matériel as-tu/);
+  for (const chip of options.gear ?? []) {
+    await page
+      .getByRole('group', { name: 'Mon matériel' })
+      .getByRole('button', { name: chip })
+      .click();
+  }
   await onScreen?.(3);
   await nextBtn.click();
   await expectQuestion(page, /Quel est ton niveau/);
   await onScreen?.(4);
-  await page.getByText('Débutant', { exact: true }).click();
-  await expectQuestion(page, /Quel est ton objectif/);
+  await page.getByText(options.level ?? 'Débutant', { exact: true }).click();
+  await expectQuestion(page, /Comment veux-tu t’entraîner/);
   await onScreen?.(5);
-  await page.getByText('Me sentir en forme', { exact: true }).click();
+  await page.getByText(new RegExp(`^${options.style ?? 'Corps entier'}`)).click();
   await expectQuestion(page, /Combien de temps par séance/);
   await onScreen?.(6);
   await page.getByRole('button', { name: 'Créer mon programme' }).click();
@@ -160,12 +172,20 @@ export async function completeSportOnboarding(
   await expect(page.getByRole('heading', { name: 'Sport', level: 1 })).toBeVisible();
 }
 
+/** Ouvre l'espace « Ma semaine » (ou « Exercices ») de l'onglet Sport. */
+export async function showSportSpace(page: Page, space: 'Ma semaine' | 'Exercices'): Promise<void> {
+  const link = page.getByRole('navigation', { name: 'Sport' }).getByRole('link', { name: space });
+  if ((await link.getAttribute('aria-current')) !== 'page') await link.click();
+  await expect(link).toHaveAttribute('aria-current', 'page');
+}
+
 /** Jours du bandeau de l'onglet Sport. */
 export const sportDayTabs = (page: Page) =>
   page.getByRole('tablist', { name: 'Jours de la semaine d’entraînement' }).getByRole('tab');
 
 /** Choisit, dans le bandeau du Sport, le premier jour avec (ou sans) séance. */
 export async function pickSportDay(page: Page, withSession: boolean): Promise<void> {
+  await showSportSpace(page, 'Ma semaine');
   const tabs = sportDayTabs(page);
   await expect(tabs).toHaveCount(7);
   const count = await tabs.count();

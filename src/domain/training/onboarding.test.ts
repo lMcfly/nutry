@@ -15,6 +15,7 @@ import {
 import {
   DEFAULT_TRAINING_DAYS,
   EQUIPMENT_SETTINGS,
+  PROGRAM_STYLES,
   SESSION_DURATIONS,
   TRAINING_FREQUENCIES,
   TRAINING_GOALS,
@@ -31,6 +32,7 @@ describe('textes de l’onboarding Sport', () => {
       TRAINING_FREQUENCIES.length +
         EQUIPMENT_SETTINGS.length +
         TRAINING_LEVELS.length +
+        PROGRAM_STYLES.length +
         TRAINING_GOALS.length +
         SESSION_DURATIONS.length +
         3,
@@ -49,6 +51,45 @@ describe('defaultTrainingInput', () => {
     expect(input.days).toEqual(DEFAULT_TRAINING_DAYS[3]);
     expect(input.level).toBe('debutant');
     expect(validateTrainingInput(input)).toEqual([]);
+    expect(input.style).toBe('par-groupe');
+  });
+
+  it('propose le style recommandé pour le profil : corps entier pour un débutant', () => {
+    expect(defaultTrainingInput(makeProfile()).style).toBe('corps-entier');
+    expect(defaultTrainingInput(makeProfile({ age: 72 })).style).toBe('corps-entier');
+  });
+});
+
+describe('style de programme dans les réponses', () => {
+  it('refuse un style inconnu, et le style par groupe pendant la grossesse', () => {
+    const base = defaultTrainingInput();
+    expect(validateTrainingInput({ ...base, style: 'split' as never }).map((i) => i.field)).toEqual(
+      ['style'],
+    );
+    const pregnant = makeProfile({ sex: 'femme', pregnantOrBreastfeeding: true });
+    expect(
+      validateTrainingInput({ ...base, style: 'par-groupe' }, pregnant).map((i) => i.field),
+    ).toEqual(['style']);
+    expect(
+      validateTrainingInput(
+        { ...base, style: 'par-groupe', pregnancyStage: 'post-partum' },
+        pregnant,
+      ),
+    ).toEqual([]);
+    expect(validateTrainingInput({ ...base, style: 'par-groupe' }, makeProfile())).toEqual([]);
+  });
+
+  it('garde le style choisi et relit corps entier pour un profil d’avant le style', () => {
+    const built = buildTrainingProfile({
+      answers: { ...defaultTrainingInput(), style: 'par-groupe' },
+      profile: makeProfile(),
+      existing: undefined,
+      today: '2026-11-25',
+    });
+    expect(built.style).toBe('par-groupe');
+    const legacy = makeTraining();
+    expect('style' in legacy).toBe(false);
+    expect(trainingInputOf(legacy).style).toBe('corps-entier');
   });
 });
 
@@ -76,6 +117,7 @@ describe('validateTrainingInput', () => {
     expect(fields({ days: [0, 2, 9] })).toEqual(['days']);
     expect(fields({ days: [0, 2, 1.5] })).toEqual(['days']);
     expect(fields({ setting: 'plage' })).toEqual(['setting']);
+    expect(fields({ style: 'au-hasard' })).toEqual(['style']);
     expect(fields({ equipment: ['tapis', 'canon'] })).toEqual(['equipment']);
     expect(fields({ level: 'dieu' })).toEqual(['level']);
     expect(fields({ goal: 'gloire' })).toEqual(['goal']);

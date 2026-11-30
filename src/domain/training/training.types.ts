@@ -10,9 +10,11 @@ import type {
   MovementPattern,
   MuscleGroup,
   PregnancyStage,
+  ProgramStyle,
   SessionDuration,
   SessionKind,
   SlotRole,
+  TemplateKind,
   TrainingFrequency,
   TrainingGoal,
   TrainingIntensity,
@@ -71,6 +73,11 @@ export interface TrainingProfile {
   readonly level: TrainingLevel;
   readonly goal: TrainingGoal;
   readonly sessionMinutes: SessionDuration;
+  /**
+   * Style de programme choisi. Absent (profil d'avant le style) : `corps-entier`. Un style que
+   * les garde-fous n'autorisent pas (grossesse) retombe sur `corps-entier` (`effectiveStyle`).
+   */
+  readonly style?: ProgramStyle;
   /** Seulement si `Profile.pregnantOrBreastfeeding` ; absent = règle la plus protectrice. */
   readonly pregnancyStage?: PregnancyStage;
   /** Lundi de la première semaine d'entraînement (origine des blocs). */
@@ -138,7 +145,7 @@ export interface SessionSlot {
 export type SessionBlock = readonly [SessionSlot] | readonly [SessionSlot, SessionSlot];
 
 export interface SessionTemplate {
-  readonly kind: SessionKind;
+  readonly kind: TemplateKind;
   /** Titre affiché (« Haut du corps A »), ADR 0010. */
   readonly title: string;
   /** Blocs dans l'ordre d'exécution ; les derniers sont abandonnés en premier. */
@@ -154,12 +161,14 @@ export interface SessionTemplate {
 
 // ------------------------------------------------------------------ Planning
 
-export type SplitName = 'full-body' | 'haut-bas' | 'ppl' | 'ppl-haut-bas' | 'haut-bas-full';
+/** `groupes` : rotation par groupe musculaire (style `par-groupe`, 3 à 6 séances). */
+export type SplitName =
+  'full-body' | 'haut-bas' | 'ppl' | 'ppl-haut-bas' | 'haut-bas-full' | 'groupes';
 
 /** Répartition retenue : un type de séance par jour d'entraînement. */
 export interface SplitAssignment {
   readonly split: SplitName;
-  readonly sessions: readonly { readonly dayIndex: DayIndex; readonly kind: SessionKind }[];
+  readonly sessions: readonly { readonly dayIndex: DayIndex; readonly kind: TemplateKind }[];
   /** Des séances sont devenues `douce` pour respecter le plafond de renforcement. */
   readonly capped: boolean;
   /** Des séances sont devenues `douce` faute de 48 h de récupération entre les jours choisis. */
@@ -205,7 +214,10 @@ export interface PlannedExercise {
 }
 
 export interface PlannedSession {
-  /** Identifiant stable dans la semaine : le jour, ex. `d2`. */
+  /**
+   * Identifiant stable dans la semaine : le jour, ex. `d2` ; une séance composée depuis la
+   * bibliothèque : `p1`, `p2`… (`kind` `perso`).
+   */
   readonly id: string;
   readonly dayIndex: DayIndex;
   readonly date: IsoDate;

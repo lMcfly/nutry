@@ -193,7 +193,7 @@ describe('<SessionPage />', () => {
     expect([...ports.state.sessionLogs.values()][0]?.effort).toBe('correct');
     expect(screen.getByRole('link', { name: 'Retour à ma semaine' })).toHaveAttribute(
       'href',
-      '/sport',
+      '/sport?vue=semaine',
     );
   });
 

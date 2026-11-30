@@ -413,6 +413,24 @@
   }
 }
 
+/*
+ * Petit téléphone (le bandeau « Mon matériel » prend une ligne) : la liste du programme, qui
+ * défile dans la carte, remplace les mannequins ; les muscles sont déjà dans le titre.
+ */
+@media (max-width: 767px) and (max-height: 700px) {
+  .muscles,
+  .preview {
+    display: none;
+  }
+
+  .program {
+    display: block;
+    flex: 1 1 auto;
+    order: 2;
+    min-height: 0;
+  }
+}
+
 /* Tablette portrait : l'aperçu passe en grille de grands mannequins. */
 @media (min-width: 768px) and (min-height: 540px) {
   .card {

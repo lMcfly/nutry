@@ -1,0 +1,37 @@
+.switch {
+  flex: none;
+}
+
+/* Sélecteur segmenté discret : un filet, le segment actif en vert doux (comme Menu · Courses). */
+.list {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2px;
+  max-width: 20rem;
+  padding: 2px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  list-style: none;
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--touch-small);
+  border-radius: var(--radius-pill);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  text-decoration: none;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out);
+}
+
+.item[aria-current='page'] {
+  background: var(--color-primary-soft);
+  color: var(--color-on-primary-soft);
+}

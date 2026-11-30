@@ -22,9 +22,10 @@ const violations = (c: (typeof ALL_CASES)[number], plan: ReturnType<typeof planT
 
 describe('planTrainingWeek : propriétés sur toutes les combinaisons', () => {
   it(`couvre ${ALL_CASES.length} combinaisons de jours, niveaux, matériels, durées, objectifs et profils santé`, () => {
-    expect(SWEEP_DAYS).toHaveLength(126 * 3);
+    expect(SWEEP_DAYS).toHaveLength(126 * 3 * 2);
     expect(new Set(SWEEP_DAYS.map((c) => c.input.training.days.join())).size).toBe(126);
-    expect(SWEEP_HEALTH).toHaveLength(3 * 16 * 5 * 3 * 4);
+    expect(new Set(ALL_CASES.map((c) => c.input.training.style)).size).toBe(2);
+    expect(SWEEP_HEALTH).toHaveLength(3 * 16 * 5 * 3 * 4 * 2);
   });
 
   it('respecte 48 h, équilibres, volume, durée, garde-fous et matériel dans chaque cas', () => {

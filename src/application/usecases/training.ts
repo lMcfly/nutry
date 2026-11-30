@@ -5,13 +5,27 @@ import {
   suggestActivityLevel,
   weeklyTrainingMinutes,
   ALWAYS_AVAILABLE_EQUIPMENT,
+  CUSTOM_SESSION_RULES,
   EFFORT_FEELINGS,
+  EQUIPMENT_FAMILIES,
+  TRAINING_LEVELS,
   TRAINING_DISCLAIMER,
   assessTrainingSafety,
   asksPregnancyStage,
   avoidedExerciseIds,
+  buildCustomSession,
   buildTrainingProfile,
   completedSessionCount,
+  computeCycle,
+  effectiveStyle,
+  equipmentFamilyOf,
+  equipmentOfFamilies,
+  familiesOfEquipment,
+  isExerciseSafe,
+  libraryGroupOf,
+  programStyleAdvice,
+  recoveringGroups,
+  settingOfFamilies,
   defaultTrainingInput,
   finishSessionLog,
   findAlternatives,
@@ -39,9 +53,17 @@ import {
   validateTrainingInput,
 } from '@domain/training';
 import type {
+  CustomSessionResult,
+  CustomSessionSpec,
   EffortFeeling,
   EligibilityContext,
+  EquipmentFamily,
   Exercise,
+  LibraryGroup,
+  ProgramStyle,
+  ProgramStyleAdvice,
+  SessionDuration,
+  TrainingLevel,
   PlannedExercise,
   PlannedSession,
   SavedTrainingPlan,
@@ -60,7 +82,8 @@ import type { DayIndex } from '@domain/mealplan';
 import type { ActivityLevel, Profile } from '@domain/profile';
 import type { ExerciseCredit, ExerciseMedia, ExerciseVideo } from '../ports';
 import { NO_PROFILE } from './context';
-import type { AppPorts, NoProfile, SerialRunner } from './context';
+import type { AppPorts, NoProfile, ResolvedPorts, SerialRunner } from './context';
+import { DEVICE_KEYS } from './settings';
 import { recordCompanionActivity } from './companion';
 import type { PlanOrigin } from './plan';
 
@@ -80,6 +103,8 @@ export const TRAINING_MESSAGES = {
     'Aucune série n’est cochée pour l’instant : coche au moins une série pour terminer ta séance, ou quitte simplement l’écran, rien n’est perdu.',
   noReplacement:
     'Je n’ai pas trouvé de remplaçant adapté à ton matériel et à ta situation : passe cet exercice, ou garde-le plus léger.',
+  tooManyCustom: `Ta semaine compte déjà ${CUSTOM_SESSION_RULES.maxPerWeek} séances ajoutées : fais-en une avant d’en créer une autre.`,
+  invalidEquipment: 'Ce matériel n’est pas dans la liste.',
 } as const;
 
 /** Texte de l'écran « Crédits exercices » (ADR 0010 : indissociable de la licence). */
@@ -123,6 +148,8 @@ export interface TrainingOnboardingView {
   readonly askPregnancyStage: boolean;
   /** Réponses proposées d'emblée. */
   readonly defaults: TrainingProfileInput;
+  /** Style conseillé et styles permis, selon le niveau choisi (garde-fous du profil). */
+  readonly styleAdvice: Readonly<Record<TrainingLevel, ProgramStyleAdvice>>;
 }
 
 export interface TrainingProfileView {
@@ -135,6 +162,9 @@ export interface TrainingProfileView {
   /** Messages de prudence à lire (« J'ai compris ») avant la première séance. */
   readonly needsAcknowledgement: boolean;
   readonly disclaimer: string;
+  readonly styleAdvice: Readonly<Record<TrainingLevel, ProgramStyleAdvice>>;
+  /** Puces de matériel du profil. */
+  readonly families: readonly EquipmentFamily[];
 }
 
 export type TrainingProfileResult = NoProfile | TrainingOnboardingView | TrainingProfileView;
@@ -162,6 +192,10 @@ export interface TrainingWeekView {
   readonly safety: TrainingSafety;
   readonly needsAcknowledgement: boolean;
   readonly disclaimer: string;
+  /** Puces de matériel du profil (modifiables d'un toucher, le programme se régénère). */
+  readonly families: readonly EquipmentFamily[];
+  /** Style appliqué cette semaine. */
+  readonly style: ProgramStyle;
 }
 
 export type TrainingWeekResult = NoProfile | SportInactive | TrainingWeekView | TrainingFailure;
@@ -273,6 +307,54 @@ export interface ActivitySuggestion {
 export type ActivitySuggestionResult =
   { readonly status: 'updated'; readonly level: ActivityLevel } | { readonly status: 'none' };
 
+/** Filtres mémorisés de la bibliothèque (sur cet appareil). */
+export interface LibraryFilters {
+  /** Puces de matériel cochées ; vide : tout. */
+  readonly families: readonly EquipmentFamily[];
+  /** Niveau des exercices montrés ; absent : tous. */
+  readonly level?: TrainingLevel;
+}
+
+export interface LibraryEntry {
+  readonly exercise: Exercise;
+  readonly group: LibraryGroup;
+  readonly family: EquipmentFamily;
+  /** Faux : déconseillé pour toi (garde-fous, douleur récente ou niveau au-dessus). */
+  readonly suitable: boolean;
+}
+
+export interface ExerciseLibraryView {
+  readonly status: 'ready';
+  readonly entries: readonly LibraryEntry[];
+  readonly filters: LibraryFilters;
+  /** Puces du profil : matériel proposé par défaut pour créer une séance. */
+  readonly profileFamilies: readonly EquipmentFamily[];
+  readonly sessionMinutes: SessionDuration;
+  readonly disclaimer: string;
+}
+
+export type ExerciseLibraryResult =
+  NoProfile | SportInactive | ExerciseLibraryView | TrainingFailure;
+
+/** Aperçu d'une séance composée : la séance, ses exercices, ce qu'on peut ajouter. */
+export type CustomSessionPreview =
+  | NoProfile
+  | SportInactive
+  | TrainingFailure
+  | (Extract<CustomSessionResult, { status: 'ready' }> & {
+      readonly weekStart: IsoDate;
+      readonly exercises: Readonly<Record<string, Exercise>>;
+    })
+  | Exclude<CustomSessionResult, { status: 'ready' }>;
+
+export type SaveCustomSessionResult =
+  | NoProfile
+  | SportInactive
+  | TrainingFailure
+  | TrainingUnavailable
+  | Exclude<CustomSessionResult, { status: 'ready' }>
+  | { readonly status: 'saved'; readonly ref: SessionRef };
+
 export interface SessionRef {
   readonly weekStart: IsoDate;
   readonly sessionId: string;
@@ -332,6 +414,18 @@ export interface TrainingUseCases {
   /** Garde l'écran allumé pendant la séance ; faux si le navigateur ne sait pas (sans erreur). */
   readonly keepScreenOn: () => Promise<boolean>;
   readonly releaseScreen: () => Promise<void>;
+  /** Bibliothèque : tous les exercices rangés par groupe et par matériel, filtres mémorisés. */
+  readonly getExerciseLibrary: () => Promise<ExerciseLibraryResult>;
+  /** Mémorise les filtres de la bibliothèque sur cet appareil. */
+  readonly saveLibraryFilters: (filters: LibraryFilters) => void;
+  /** Séance composée (groupes, matériel, durée, exercices à la main) : aperçu, sans rien écrire. */
+  readonly previewCustomSession: (spec: CustomSessionSpec) => Promise<CustomSessionPreview>;
+  /** Ajoute la séance composée à aujourd'hui dans la semaine (pour la lancer, ou plus tard). */
+  readonly saveCustomSession: (spec: CustomSessionSpec) => Promise<SaveCustomSessionResult>;
+  /** Change le matériel du profil d'un toucher (puces) ; le programme se régénère. */
+  readonly setTrainingEquipment: (
+    families: readonly EquipmentFamily[],
+  ) => Promise<TrainingProfileResult | TrainingFailure | TrainingUnavailable>;
 }
 
 // ---------------------------------------------------------------------------- Contexte
@@ -401,17 +495,60 @@ function eligibilityFor(
   };
 }
 
+/**
+ * L'exercice d'un créneau existe encore et passe les filtres durs actuels. Une séance composée
+ * (`perso`) a son propre matériel (les puces du moment) : seuls les garde-fous comptent.
+ */
+function isItemUsable(
+  ctx: TrainingContext,
+  session: PlannedSession,
+  item: PlannedExercise,
+  avoided: readonly string[],
+): boolean {
+  const exercise = ctx.byId.get(item.exerciseId);
+  if (exercise === undefined) return false;
+  if (session.kind === 'perso') {
+    return isExerciseSafe(exercise, {
+      level: ctx.training.level,
+      safety: ctx.safety,
+      avoidedExerciseIds: avoided,
+    });
+  }
+  return isExerciseEligible(exercise, eligibilityFor(ctx, item, avoided));
+}
+
 /** Tous les exercices du programme existent encore et passent les filtres durs actuels. */
 function isPlanUsable(plan: SavedTrainingPlan, ctx: TrainingContext, avoided: readonly string[]) {
   return plan.sessions.every((session) =>
-    [...session.warmup, ...session.main, ...session.cooldown].every((item) => {
-      const exercise = ctx.byId.get(item.exerciseId);
-      return (
-        exercise !== undefined && isExerciseEligible(exercise, eligibilityFor(ctx, item, avoided))
-      );
-    }),
+    [...session.warmup, ...session.main, ...session.cooldown].every((item) =>
+      isItemUsable(ctx, session, item, avoided),
+    ),
   );
 }
+
+/**
+ * Séances composées gardées quand le programme se régénère : leurs exercices encore permis
+ * (une séance vidée disparaît). Les séances déjà commencées restent dans le journal.
+ */
+function keptCustomSessions(
+  stored: SavedTrainingPlan | undefined,
+  ctx: TrainingContext,
+  avoided: readonly string[],
+): PlannedSession[] {
+  return (stored?.sessions ?? [])
+    .filter((session) => session.kind === 'perso')
+    .map((session) => ({
+      ...session,
+      warmup: session.warmup.filter((item) => isItemUsable(ctx, session, item, avoided)),
+      main: session.main.filter((item) => isItemUsable(ctx, session, item, avoided)),
+      cooldown: session.cooldown.filter((item) => isItemUsable(ctx, session, item, avoided)),
+    }))
+    .filter((session) => session.main.length > 0);
+}
+
+/** Séances triées par jour (programme d'abord, puis séances composées dans leur ordre). */
+const byDay = (a: PlannedSession, b: PlannedSession): number =>
+  a.dayIndex - b.dayIndex || (a.kind === 'perso' ? 1 : 0) - (b.kind === 'perso' ? 1 : 0);
 
 async function ensureWeek(
   ports: AppPorts,
@@ -429,16 +566,18 @@ async function ensureWeek(
   if (stored && stored.constraintsKey === key && isPlanUsable(stored, ctx, avoided)) {
     return { plan: stored, origin: 'stored' };
   }
+  const generated = planTrainingWeek({
+    weekStart,
+    profile: ctx.profile,
+    training: ctx.training,
+    catalog: ctx.catalog,
+    logs,
+    painReports,
+    today,
+  });
   const plan: SavedTrainingPlan = {
-    ...planTrainingWeek({
-      weekStart,
-      profile: ctx.profile,
-      training: ctx.training,
-      catalog: ctx.catalog,
-      logs,
-      painReports,
-      today,
-    }),
+    ...generated,
+    sessions: [...generated.sessions, ...keptCustomSessions(stored, ctx, avoided)].sort(byDay),
     constraintsKey: key,
     generatedAt: ports.clock.now().toISOString(),
   };
@@ -495,6 +634,25 @@ function sessionView(
   };
 }
 
+/** Conseil de style pour chaque niveau (l'onboarding demande le niveau avant le style). */
+function styleAdviceOf(
+  profile: Profile,
+  pregnancyStage?: TrainingProfile['pregnancyStage'],
+): Record<TrainingLevel, ProgramStyleAdvice> {
+  return Object.fromEntries(
+    TRAINING_LEVELS.map((level) => [level, programStyleAdvice(profile, level, pregnancyStage)]),
+  ) as Record<TrainingLevel, ProgramStyleAdvice>;
+}
+
+function onboardingView(profile: Profile): TrainingOnboardingView {
+  return {
+    status: 'inactive',
+    askPregnancyStage: asksPregnancyStage(profile),
+    defaults: defaultTrainingInput(profile),
+    styleAdvice: styleAdviceOf(profile),
+  };
+}
+
 function profileView(
   profile: Profile,
   training: TrainingProfile,
@@ -508,8 +666,30 @@ function profileView(
     needsAcknowledgement:
       safety.requiresAcknowledgement && training.safetyAcknowledgedOn === undefined,
     disclaimer: TRAINING_DISCLAIMER,
+    styleAdvice: styleAdviceOf(profile, training.pregnancyStage),
+    families: familiesOfEquipment(training.equipment),
   };
 }
+
+/** Filtres relus de l'appareil : tout ce qui n'est pas connu est ignoré. */
+function readLibraryFilters(ports: ResolvedPorts): LibraryFilters {
+  try {
+    const raw: unknown = JSON.parse(ports.device.get('local', DEVICE_KEYS.libraryFilters) ?? '{}');
+    if (typeof raw !== 'object' || raw === null) return { families: [] };
+    const { families, level } = raw as { families?: unknown; level?: unknown };
+    const known = Array.isArray(families)
+      ? EQUIPMENT_FAMILIES.filter((family) => families.includes(family))
+      : [];
+    return TRAINING_LEVELS.includes(level as TrainingLevel)
+      ? { families: known, level: level as TrainingLevel }
+      : { families: known };
+  } catch {
+    return { families: [] };
+  }
+}
+
+const validFamilies = (families: readonly unknown[]): families is readonly EquipmentFamily[] =>
+  families.every((family) => EQUIPMENT_FAMILIES.includes(family as EquipmentFamily));
 
 /** Bornes des saisies (les mêmes que celles de la sauvegarde importée). */
 export const MAX_SETS_PER_EXERCISE = 20;
@@ -568,7 +748,10 @@ async function currentSuggestion(ports: AppPorts): Promise<ActivitySuggestion | 
   };
 }
 
-export function createTrainingUseCases(ports: AppPorts, serial: SerialRunner): TrainingUseCases {
+export function createTrainingUseCases(
+  ports: ResolvedPorts,
+  serial: SerialRunner,
+): TrainingUseCases {
   /** Sérialise et rend les échecs techniques en messages doux (jamais d'exception vers l'UI). */
   const run = <T>(kind: 'load' | 'save', task: () => Promise<T>): Promise<T | TrainingFailure> =>
     serial(async () => {
@@ -704,8 +887,52 @@ export function createTrainingUseCases(ports: AppPorts, serial: SerialRunner): T
       needsAcknowledgement:
         ctx.safety.requiresAcknowledgement && ctx.training.safetyAcknowledgedOn === undefined,
       disclaimer: TRAINING_DISCLAIMER,
+      families: familiesOfEquipment(ctx.training.equipment),
+      style: effectiveStyle(ctx.profile, ctx.training),
     };
   };
+
+  /** Séance composée pour aujourd'hui, avec le programme de la semaine et les journaux. */
+  async function composeCustom(ctx: TrainingContext, spec: CustomSessionSpec) {
+    const today = ports.clock.today();
+    const { plan } = await ensureWeek(ports, ctx);
+    const [logs, painReports] = await Promise.all([
+      ports.sessionLogs.listAll(),
+      ports.painReports.list(),
+    ]);
+    const custom = plan.sessions.filter((session) => session.kind === 'perso');
+    const next = Math.max(0, ...custom.map((session) => Number(session.id.slice(1)) || 0)) + 1;
+    const cycle = computeCycle({
+      level: ctx.training.level,
+      weekStart: plan.weekStart,
+      completedWeekStarts: logs.filter((l) => l.status === 'terminee').map((l) => l.weekStart),
+    });
+    const result = buildCustomSession({
+      groups: Array.isArray(spec.groups) ? spec.groups : [],
+      families: Array.isArray(spec.families) ? spec.families : [],
+      minutes: spec.minutes,
+      ...(Array.isArray(spec.exerciseIds) ? { exerciseIds: spec.exerciseIds } : {}),
+      id: `p${next}`,
+      weekStart: plan.weekStart,
+      date: today,
+      training: ctx.training,
+      safety: ctx.safety,
+      catalog: ctx.catalog,
+      cycle,
+      history: historyByExercise(logs, plan.weekStart),
+      avoidedExerciseIds: avoidedExerciseIds(painReports, today),
+      recovering: recoveringGroups({
+        date: today,
+        today,
+        weekStart: plan.weekStart,
+        logs,
+        planned: plan.sessions,
+        byId: ctx.byId,
+      }),
+      rotation: cycle.activeWeeks + custom.length,
+    });
+    return { plan, result, customCount: custom.length };
+  }
 
   return {
     getTrainingProfile: () =>
@@ -713,13 +940,7 @@ export function createTrainingUseCases(ports: AppPorts, serial: SerialRunner): T
         const profile = await ports.profiles.get();
         if (!profile) return NO_PROFILE;
         const training = await ports.training.getProfile();
-        if (!training) {
-          return {
-            status: 'inactive',
-            askPregnancyStage: asksPregnancyStage(profile),
-            defaults: defaultTrainingInput(),
-          };
-        }
+        if (!training) return onboardingView(profile);
         return {
           status: 'active',
           ...profileView(profile, training),
@@ -730,7 +951,7 @@ export function createTrainingUseCases(ports: AppPorts, serial: SerialRunner): T
       run('save', async (): Promise<SaveTrainingProfileResult> => {
         const profile = await ports.profiles.get();
         if (!profile) return NO_PROFILE;
-        const issues = validateTrainingInput(input);
+        const issues = validateTrainingInput(input, profile);
         if (issues.length > 0) return { status: 'invalid', issues };
         const training = buildTrainingProfile({
           answers: input,
@@ -750,13 +971,7 @@ export function createTrainingUseCases(ports: AppPorts, serial: SerialRunner): T
         const profile = await ports.profiles.get();
         if (!profile) return NO_PROFILE;
         const stored = await ports.training.getProfile();
-        if (!stored) {
-          return {
-            status: 'inactive',
-            askPregnancyStage: asksPregnancyStage(profile),
-            defaults: defaultTrainingInput(),
-          };
-        }
+        if (!stored) return onboardingView(profile);
         const training: TrainingProfile = {
           ...stored,
           safetyAcknowledgedOn: ports.clock.today(),
@@ -1011,6 +1226,104 @@ export function createTrainingUseCases(ports: AppPorts, serial: SerialRunner): T
         next: nextSportAccessory(count),
       };
     },
+
+    getExerciseLibrary: () =>
+      run('load', async (): Promise<ExerciseLibraryResult> => {
+        const loaded = await loadContext(ports);
+        if (loaded.status !== 'ready') return loaded;
+        const { ctx } = loaded;
+        const avoided = avoidedExerciseIds(await ports.painReports.list(), ports.clock.today());
+        const safetyContext = {
+          level: ctx.training.level,
+          safety: ctx.safety,
+          avoidedExerciseIds: avoided,
+        };
+        return {
+          status: 'ready',
+          entries: [...ctx.catalog]
+            .sort((a, b) => a.name.localeCompare(b.name, 'fr'))
+            .map((exercise) => ({
+              exercise,
+              group: libraryGroupOf(exercise),
+              family: equipmentFamilyOf(exercise),
+              suitable: isExerciseSafe(exercise, safetyContext),
+            })),
+          filters: readLibraryFilters(ports),
+          profileFamilies: familiesOfEquipment(ctx.training.equipment),
+          sessionMinutes: ctx.training.sessionMinutes,
+          disclaimer: TRAINING_DISCLAIMER,
+        };
+      }),
+
+    saveLibraryFilters(filters) {
+      const families = Array.isArray(filters.families)
+        ? EQUIPMENT_FAMILIES.filter((family) => filters.families.includes(family))
+        : [];
+      const level = TRAINING_LEVELS.includes(filters.level as TrainingLevel)
+        ? filters.level
+        : undefined;
+      try {
+        ports.device.set(
+          'local',
+          DEVICE_KEYS.libraryFilters,
+          JSON.stringify(level === undefined ? { families } : { families, level }),
+        );
+      } catch {
+        // Mémoire de confort : sans stockage, les filtres valent pour cette visite.
+      }
+    },
+
+    previewCustomSession: (spec) =>
+      run('load', async (): Promise<CustomSessionPreview> => {
+        const loaded = await loadContext(ports);
+        if (loaded.status !== 'ready') return loaded;
+        const { plan, result } = await composeCustom(loaded.ctx, spec);
+        if (result.status !== 'ready') return result;
+        const exercises: Record<string, Exercise> = {};
+        const { session } = result;
+        for (const item of [...session.warmup, ...session.main, ...session.cooldown]) {
+          const exercise = loaded.ctx.byId.get(item.exerciseId);
+          if (exercise) exercises[item.exerciseId] = exercise;
+        }
+        return { ...result, weekStart: plan.weekStart, exercises };
+      }),
+
+    saveCustomSession: (spec) =>
+      run('save', async (): Promise<SaveCustomSessionResult> => {
+        const loaded = await loadContext(ports);
+        if (loaded.status !== 'ready') return loaded;
+        const { plan, result, customCount } = await composeCustom(loaded.ctx, spec);
+        if (result.status !== 'ready') return result;
+        if (customCount >= CUSTOM_SESSION_RULES.maxPerWeek) {
+          return unavailable(TRAINING_MESSAGES.tooManyCustom);
+        }
+        await ports.training.savePlan({
+          ...plan,
+          sessions: [...plan.sessions, result.session].sort(byDay),
+        });
+        return {
+          status: 'saved',
+          ref: { weekStart: plan.weekStart, sessionId: result.session.id },
+        };
+      }),
+
+    setTrainingEquipment: (families) =>
+      run('save', async (): Promise<TrainingProfileResult | TrainingUnavailable> => {
+        if (!Array.isArray(families) || !validFamilies(families) || families.length === 0) {
+          return unavailable(TRAINING_MESSAGES.invalidEquipment);
+        }
+        const profile = await ports.profiles.get();
+        if (!profile) return NO_PROFILE;
+        const stored = await ports.training.getProfile();
+        if (!stored) return onboardingView(profile);
+        const training: TrainingProfile = {
+          ...stored,
+          equipment: equipmentOfFamilies(families),
+          setting: settingOfFamilies(families),
+        };
+        await ports.training.saveProfile(training);
+        return { status: 'active', ...profileView(profile, training) };
+      }),
 
     async keepScreenOn() {
       try {

@@ -34,6 +34,7 @@ import {
   MOVEMENT_PATTERNS,
   MUSCLE_GROUPS,
   PREGNANCY_STAGES,
+  PROGRAM_STYLES,
   SESSION_DURATIONS,
   SESSION_KINDS,
   SLOT_ROLES,
@@ -91,7 +92,8 @@ export const BACKUP_LIMITS = {
   trainingPlans: 1_500,
   sessionLogs: 3_000,
   painReports: 500,
-  sessionsPerWeek: 7,
+  /** 7 jours de programme et jusqu'à 7 séances composées (`CUSTOM_SESSION_RULES.maxPerWeek`). */
+  sessionsPerWeek: 14,
   exercisesPerSession: 60,
   setsPerExercise: 20,
   reps: 200,
@@ -344,6 +346,7 @@ const trainingProfileSchema = z.object({
   level: z.enum(TRAINING_LEVELS),
   goal: z.enum(TRAINING_GOALS),
   sessionMinutes: DURATIONS,
+  style: z.enum(PROGRAM_STYLES).optional(),
   pregnancyStage: z.enum(PREGNANCY_STAGES).optional(),
   startedOn: mondayDate,
   safetyAcknowledgedOn: isoDate.optional(),
@@ -355,6 +358,7 @@ const SPLIT_NAMES = [
   'ppl',
   'ppl-haut-bas',
   'haut-bas-full',
+  'groupes',
 ] as const satisfies readonly SplitName[];
 const NOTICE_CODES_TRAINING = [
   'jours-rapproches',

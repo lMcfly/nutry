@@ -145,7 +145,12 @@ export type PregnancyStage = (typeof PREGNANCY_STAGES)[number];
 export const SLOT_ROLES = ['principal', 'secondaire', 'accessoire'] as const;
 export type SlotRole = (typeof SLOT_ROLES)[number];
 
-/** Types de séance (gabarits de `templates.ts`). `douce` : mobilité, équilibre, cardio léger. */
+/**
+ * Types de séance. Tous ont un gabarit dans `templates.ts` (`TemplateKind`) sauf `perso`,
+ * la séance composée par la personne depuis la bibliothèque (`custom.ts`).
+ * `douce` : mobilité, équilibre, cardio léger. Les types « par groupe musculaire » (de
+ * `pecs-epaules-triceps` à `fessiers-abdos`) servent le style `par-groupe`.
+ */
 export const SESSION_KINDS = [
   'full-a',
   'full-b',
@@ -157,9 +162,62 @@ export const SESSION_KINDS = [
   'poussee',
   'tirage',
   'jambes',
+  'pecs-epaules-triceps',
+  'dos-biceps',
+  'jambes-abdos',
+  'pecs-triceps',
+  'epaules-abdos',
+  'pecs',
+  'dos',
+  'epaules-bras',
+  'fessiers-abdos',
   'douce',
+  'perso',
 ] as const;
 export type SessionKind = (typeof SESSION_KINDS)[number];
+/** Types de séance tirés d'un gabarit (tous sauf la séance composée `perso`). */
+export type TemplateKind = Exclude<SessionKind, 'perso'>;
+
+/**
+ * Style de programme : `par-groupe` (une séance par groupe musculaire, rotation selon le nombre
+ * de séances) ou `corps-entier` (tout le corps à chaque séance, splits historiques). Un profil
+ * enregistré sans style reste en `corps-entier` (comportement d'avant le style).
+ */
+export const PROGRAM_STYLES = ['par-groupe', 'corps-entier'] as const;
+export type ProgramStyle = (typeof PROGRAM_STYLES)[number];
+
+/**
+ * Familles de matériel, les « puces » de la bibliothèque, de la séance composée et du profil :
+ * sans matériel (poids du corps, tapis), petit matériel, machines (et poulie), barre et banc.
+ */
+export const EQUIPMENT_FAMILIES = [
+  'sans-materiel',
+  'petit-materiel',
+  'machines',
+  'barre-banc',
+] as const;
+export type EquipmentFamily = (typeof EQUIPMENT_FAMILIES)[number];
+
+/**
+ * Groupes de la bibliothèque : les onze groupes musculaires, plus le cardio et la mobilité
+ * (mobilité et équilibre). Un exercice de force appartient au groupe de son muscle principal.
+ */
+export const LIBRARY_GROUPS = [
+  'pectoraux',
+  'dos',
+  'epaules',
+  'biceps',
+  'triceps',
+  'abdominaux',
+  'fessiers',
+  'quadriceps',
+  'ischio-jambiers',
+  'mollets',
+  'lombaires',
+  'cardio',
+  'mobilite',
+] as const;
+export type LibraryGroup = (typeof LIBRARY_GROUPS)[number];
 
 /** Ressenti facultatif après un exercice ou une séance. */
 export const EFFORT_FEELINGS = ['facile', 'correct', 'difficile'] as const;
@@ -249,6 +307,14 @@ export const EQUIPMENT_BY_SETTING: Readonly<Record<EquipmentSetting, readonly Eq
   ],
 };
 
+/** Matériel de chaque famille (le tapis est toujours disponible, il ne fait pas famille à part). */
+export const EQUIPMENT_BY_FAMILY: Readonly<Record<EquipmentFamily, readonly Equipment[]>> = {
+  'sans-materiel': ['tapis'],
+  'petit-materiel': ['halteres', 'elastique', 'kettlebell', 'swiss-ball'],
+  machines: ['machine', 'poulie'],
+  'barre-banc': ['barre', 'barre-ez', 'banc', 'banc-incline', 'barre-traction'],
+};
+
 /**
  * Matériel préféré par cadre pour les créneaux `principal` (bonus de sélection) :
  * à la salle, les charges libres et la poulie ; à la maison, le poids du corps.
@@ -260,6 +326,23 @@ export const PREFERRED_EQUIPMENT: Readonly<Record<EquipmentSetting, readonly Equ
 };
 
 // --------------------------------------------------------------------- Barèmes
+
+/** Style proposé aux nouveaux profils (sauf profils protégés, voir `programStyleAdvice`). */
+export const DEFAULT_PROGRAM_STYLE: ProgramStyle = 'par-groupe';
+
+/**
+ * Séance composée (bibliothèque) : 1 à 3 groupes, nombre d'exercices visé selon la durée (la
+ * séance est ensuite ajustée à la durée), 10 exercices au plus à la main, 7 séances composées
+ * par semaine au plus, et pas plus de la moitié du plafond hebdomadaire de séries d'un groupe
+ * dans une seule séance.
+ */
+export const CUSTOM_SESSION_RULES = {
+  maxGroups: 3,
+  maxExercises: 10,
+  maxPerWeek: 7,
+  exercisesByMinutes: { 20: 3, 30: 4, 45: 5, 60: 6 } as Readonly<Record<SessionDuration, number>>,
+  groupVolumeShare: 0.5,
+} as const;
 
 /** Écart minimal, en jours, entre deux séances qui sollicitent fortement un même groupe. */
 export const MIN_RECOVERY_DAYS = 2;

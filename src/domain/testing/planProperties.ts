@@ -24,6 +24,7 @@ import {
   cyclicDayGap,
   estimateSessionMinutes,
   planTrainingWeek,
+  programStyleAdvice,
   weeklySetsByPattern,
   weeklyVolumeByGroup,
   type Equipment,
@@ -32,6 +33,7 @@ import {
   type ExerciseTag,
   type MuscleGroup,
   type PlanTrainingWeekInput,
+  type ProgramStyle,
   type SessionDuration,
   type SessionLog,
   type TrainingGoal,
@@ -180,6 +182,8 @@ const GEARS: readonly Gear[] = [
 const DURATIONS: readonly SessionDuration[] = [20, 30, 45, 60];
 const GOALS: readonly TrainingGoal[] = ['forme', 'force', 'muscle', 'endurance'];
 const CYCLES: readonly CycleCase[] = ['aucun', 'milieu', 'allegee', 'reprise'];
+/** Les deux styles de programme : chaque balayage est rejoué pour chacun. */
+export const STYLES: readonly ProgramStyle[] = ['par-groupe', 'corps-entier'];
 
 /** Les 126 ensembles de 1 à 6 jours parmi 7. */
 const ALL_DAY_SETS: DayIndex[][] = Array.from({ length: 127 }, (_, mask) => mask + 1)
@@ -199,8 +203,10 @@ function makeCase(
   goal: TrainingGoal,
   health: Health,
   cycle: CycleCase,
+  style: ProgramStyle,
 ): PlanCase {
   const training = makeTraining({
+    style,
     frequency: days.length as 1,
     days,
     level,
@@ -211,7 +217,7 @@ function makeCase(
     ...health.training,
   });
   return {
-    label: `${days.join('')}|${level}|${gear.name}|${minutes}|${goal}|${health.name}|${cycle}`,
+    label: `${days.join('')}|${level}|${gear.name}|${minutes}|${goal}|${health.name}|${cycle}|${style}`,
     input: makePlanInput(training, health.profile, { catalog, logs: logsFor(level, cycle) }),
   };
 }
@@ -222,42 +228,53 @@ export function buildPlanCases(catalog: readonly Exercise[]): {
   readonly sweepHealth: PlanCase[];
   readonly all: PlanCase[];
 } {
-  /** Balayage 1 : tous les jours × tous les niveaux, les autres dimensions en rotation. */
-  const sweepDays: PlanCase[] = ALL_DAY_SETS.flatMap((days, i) =>
-    TRAINING_LEVELS.map((level, l) => {
-      const k = i * 3 + l;
-      return makeCase(
-        catalog,
-        days,
-        level,
-        GEARS[(k * 7) % GEARS.length] as Gear,
-        DURATIONS[(k * 5) % DURATIONS.length] as SessionDuration,
-        GOALS[(k * 3) % GOALS.length] as TrainingGoal,
-        HEALTH[(k * 11) % HEALTH.length] as Health,
-        CYCLES[(k * 13) % CYCLES.length] as CycleCase,
-      );
-    }),
+  /**
+   * Balayage 1 : tous les jours × tous les niveaux × les deux styles, les autres dimensions en
+   * rotation.
+   */
+  const sweepDays: PlanCase[] = STYLES.flatMap((style) =>
+    ALL_DAY_SETS.flatMap((days, i) =>
+      TRAINING_LEVELS.map((level, l) => {
+        const k = i * 3 + l;
+        return makeCase(
+          catalog,
+          days,
+          level,
+          GEARS[(k * 7) % GEARS.length] as Gear,
+          DURATIONS[(k * 5) % DURATIONS.length] as SessionDuration,
+          GOALS[(k * 3) % GOALS.length] as TrainingGoal,
+          HEALTH[(k * 11) % HEALTH.length] as Health,
+          CYCLES[(k * 13) % CYCLES.length] as CycleCase,
+          style,
+        );
+      }),
+    ),
   );
 
-  /** Balayage 2 : profils santé × matériel × niveaux × durées, sur trois jeux de jours. */
-  const sweepHealth: PlanCase[] = [
-    [0, 2, 4],
-    [0, 1, 2, 3, 4, 5],
-    [5, 6],
-  ].flatMap((days, d) =>
-    HEALTH.flatMap((health, h) =>
-      GEARS.flatMap((gear, g) =>
-        TRAINING_LEVELS.flatMap((level, l) =>
-          DURATIONS.map((minutes, m) =>
-            makeCase(
-              catalog,
-              days as DayIndex[],
-              level,
-              gear,
-              minutes,
-              GOALS[(d + h + g + l + m) % GOALS.length] as TrainingGoal,
-              health,
-              CYCLES[(d + h + g + l + m) % CYCLES.length] as CycleCase,
+  /**
+   * Balayage 2 : profils santé × matériel × niveaux × durées × styles, sur trois jeux de jours.
+   */
+  const sweepHealth: PlanCase[] = STYLES.flatMap((style) =>
+    [
+      [0, 2, 4],
+      [0, 1, 2, 3, 4, 5],
+      [5, 6],
+    ].flatMap((days, d) =>
+      HEALTH.flatMap((health, h) =>
+        GEARS.flatMap((gear, g) =>
+          TRAINING_LEVELS.flatMap((level, l) =>
+            DURATIONS.map((minutes, m) =>
+              makeCase(
+                catalog,
+                days as DayIndex[],
+                level,
+                gear,
+                minutes,
+                GOALS[(d + h + g + l + m) % GOALS.length] as TrainingGoal,
+                health,
+                CYCLES[(d + h + g + l + m) % CYCLES.length] as CycleCase,
+                style,
+              ),
             ),
           ),
         ),
@@ -383,7 +400,9 @@ export function planViolations(
     const floor =
       (training.sessionMinutes === SHORT_SESSION_MINUTES
         ? 1
-        : SESSION_TEMPLATES[s.kind].minBlocks) + 1;
+        : s.kind === 'perso'
+          ? 1
+          : SESSION_TEMPLATES[s.kind].minBlocks) + 1;
     const seniorFloor = safety.includeBalance && s.kind !== 'douce' && blocks.size <= floor;
     const allowed = seniorFloor ? training.sessionMinutes * SENIOR_FLOOR_OVERRUN : limit;
     if (s.estimatedMinutes > allowed) {
@@ -402,7 +421,10 @@ export function planViolations(
 
 /**
  * Cible minimale de volume des grands groupes dès trois séances de 45 min ou plus (semaine non
- * allégée) : la cible entière pour un débutant, 40 % pour les autres niveaux.
+ * allégée) : la cible entière pour un débutant, 40 % pour les autres niveaux. Non vérifiée pour
+ * un profil protégé (70 ans et plus, condition de santé, post-partum) qui choisit le style par
+ * groupe malgré la recommandation du corps entier : chaque groupe n'y est travaillé qu'une fois
+ * par semaine et le bloc équilibre prend de la place (écart documenté dans l'ADR 0015).
  */
 export function volumeTargetFailures(
   cases: readonly PlanCase[],
@@ -414,6 +436,8 @@ export function volumeTargetFailures(
   for (const c of cases) {
     const { training } = c.input;
     if (training.days.length !== 3 || training.sessionMinutes < 45) continue;
+    const advice = programStyleAdvice(c.input.profile, training.level, training.pregnancyStage);
+    if (training.style === 'par-groupe' && advice.reason === 'protege') continue;
     const plan = planTrainingWeek(c.input);
     if (plan.cycle.deload || strength(plan).length < 3) continue;
     checked += 1;

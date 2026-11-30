@@ -297,10 +297,10 @@ describe('bornes et cohérence du Sport', () => {
       'date postérieure à l’export',
     ],
     [
-      '8 séances dans la semaine',
+      '15 séances dans la semaine',
       (r) =>
         r['trainingPlans'][0].sessions.push(
-          ...Array.from({ length: 8 }, (_, i) => ({
+          ...Array.from({ length: 15 }, (_, i) => ({
             ...clone(r['trainingPlans'][0].sessions[0]),
             id: `x${i}`,
           })),

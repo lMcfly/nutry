@@ -28,7 +28,7 @@ type ScreenId = SportQuestionId | 'safety';
 const AUTO_ADVANCE_MS = 260;
 
 /** Écrans à choix unique : un toucher passe à la suite. */
-const AUTO_ADVANCE: ReadonlySet<ScreenId> = new Set(['frequency', 'level', 'goal']);
+const AUTO_ADVANCE: ReadonlySet<ScreenId> = new Set(['frequency', 'level', 'style']);
 
 /**
  * Onboarding Sport (ADR 0015, section 9) : une question par écran, posée par Nutry, puis les
@@ -59,7 +59,7 @@ export function SportOnboardingPage() {
   }, [loaded]);
 
   const screens = useMemo<ScreenId[]>(
-    () => [...sportQuestionIds(askPregnancy), 'safety'],
+    () => [...sportQuestionIds(askPregnancy, 'wizard'), 'safety'],
     [askPregnancy],
   );
   const [currentId, setCurrentId] = useState<ScreenId>('frequency');
@@ -105,7 +105,7 @@ export function SportOnboardingPage() {
         const field = result.issues[0]?.field;
         const screenOf: Partial<Record<TrainingInputIssue['field'], ScreenId>> = {
           sessionMinutes: 'duration',
-          equipment: 'setting',
+          setting: 'equipment',
         };
         const target = screens.find((s) => s === (field && (screenOf[field] ?? field)));
         if (target) goTo(target, 'back');
@@ -281,6 +281,9 @@ export function SportOnboardingPage() {
                   id={currentId}
                   variant="wizard"
                   draft={draft}
+                  styleAdvice={
+                    loaded && loaded.status !== 'no-profile' ? loaded.styleAdvice : undefined
+                  }
                   onChange={(patch) => {
                     setIssues([]);
                     setDraft((d) => ({ ...d, ...patch }));
@@ -311,6 +314,7 @@ export function SportOnboardingPage() {
                   level: draft.level,
                   goal: draft.goal,
                   sessionMinutes: draft.sessionMinutes,
+                  style: draft.style,
                 };
                 setDraft(skipped);
                 void save(skipped);

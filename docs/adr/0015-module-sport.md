@@ -659,3 +659,100 @@ ressembler à celles des grandes salles », « trop de boutons ».
   toucher le mannequin ouvre le tuto ; étapes par glissement ou petites flèches ; répétitions et
   charge préremplies, modifiables d'un toucher sur la valeur. « +15 s » est retiré. Le Sport garde
   un seul CTA (« Prochaine séance » devient un lien discret).
+
+## Complément (bibliothèque, séance en trois touchers, style par groupe musculaire)
+
+Retours de l'utilisateur : « rendre la création et l'utilisation plus simples », « les séances
+sont trop souvent les mêmes ».
+
+- **Onglet Sport = menu principal à deux espaces**, sélecteur « Exercices · Ma semaine »
+  (`SportSwitch`, même allure que « Menu · Courses »), adresse `/sport?vue=exercices|semaine`
+  (aucune route nouvelle). Sans `vue`, l'onglet ouvre « Ma semaine » si une séance non faite est
+  prévue aujourd'hui, sinon « Exercices ». La séance et sa fin ramènent à « Ma semaine ».
+- **Exercices** (`LibraryView`) : silhouette de face et de dos façon mannequin (`BodyMap`, SVG,
+  chaque muscle est un `role="button"` focalisable, nommé « Dos, 24 exercices », Entrée ou
+  Espace), puces « Cardio » et « Mobilité » (mobilité et équilibre), recherche par nom (sans
+  accents), puces de matériel et niveau mémorisés sur l'appareil (`DEVICE_KEYS.libraryFilters`,
+  cas d'usage `saveLibraryFilters`). Un exercice appartient au groupe de son muscle principal
+  (`libraryGroupOf`). Liste visuelle : petit mannequin, nom, niveau, matériel, « Déconseillé pour
+  toi » si les garde-fous l'excluent ; toucher ouvre le tuto existant. Téléphone : silhouette, puis
+  liste du muscle (retour) ; tablette et ordinateur : silhouette et liste côte à côte (l'une sur
+  l'autre en portrait). Un seul bouton principal : « Créer ma séance ».
+- **Puces de matériel** (`EQUIPMENT_FAMILIES`, `EQUIPMENT_BY_FAMILY`) : sans matériel (poids du
+  corps, tapis), petit matériel (haltères, élastique, kettlebell, swiss ball), machines (et
+  poulie), barre / banc (barre, barre EZ, bancs, barre de traction). Famille d'un exercice : la
+  plus « lourde » de son matériel (`equipmentFamilyOf`). Dans la bibliothèque, les puces filtrent
+  (aucune = tout). Pour le profil et la séance composée, elles disent le matériel disponible
+  (« Sans matériel » exclusif, le poids du corps reste toujours possible) : `equipmentOfFamilies`,
+  `familiesOfEquipment`, `settingOfFamilies` (le cadre se déduit des puces). « Ma semaine » montre
+  les puces du profil : un toucher (`setTrainingEquipment`) change le matériel et le programme se
+  régénère par l'empreinte.
+- **Séance composée en trois touchers** (`buildCustomSession`, `custom.ts`) : 1 à 3 groupes, les
+  puces (préremplies), la durée (20 / 30 / 45 / 60), « Créer ma séance ». Mêmes garde-fous que le
+  programme : `isExerciseSafe` (sécurité, niveau, douleurs), matériel des puces, plancher de
+  répétitions et prescription habituelle (`prescribe`), échauffement et retour au calme partagés
+  avec le planificateur (`warmupAndCooldown`), au plus la moitié du plafond hebdomadaire de séries
+  par groupe dans la séance, ajustement à la durée (accessoires, séries à 2, derniers exercices).
+  **48 h** (`recoveringGroups`) : un groupe sollicité fortement (hors gainage, cardio, mobilité,
+  équilibre) par une séance faite ou commencée à moins de deux jours, ou par une séance prévue les
+  jours suivants (pas encore commencée), est laissé de côté, avec la phrase « … je les laisse
+  récupérer » ; si tous les groupes choisis récupèrent, aucun exercice n'est proposé. Écart
+  assumé : la séance prévue **le jour même** ne bloque pas (la séance composée peut la remplacer ;
+  si elle est faite d'abord, son journal bloque). Variété : départ qui tourne avec les semaines
+  actives et les séances déjà composées dans la semaine. Aperçu : retirer ou ajouter un exercice à
+  la main (`exerciseIds`, chaque exercice revérifié côté domaine, 10 au plus), puis « Lancer la
+  séance » ou « Ajouter à ma semaine ». La séance (`kind: 'perso'`, `id` `p1`, `p2`…, 7 par
+  semaine au plus) est ajoutée **à aujourd'hui** dans le programme enregistré ; elle se joue comme
+  les autres, survit à la régénération (exercices encore permis, sans contrôle de matériel puisque
+  les puces du moment peuvent différer du profil) ; « Ma semaine » montre plusieurs séances d'un
+  même jour en puces. `BACKUP_LIMITS.sessionsPerWeek` passe à 14. Cas d'usage :
+  `getExerciseLibrary`, `previewCustomSession`, `saveCustomSession`.
+- **Style de programme** (`PROGRAM_STYLES`, `TrainingProfile.style?`, `style.ts`) :
+  `par-groupe` (défaut des nouveaux profils) ou `corps-entier` (profil d'avant le style : style
+  absent = corps entier, rien ne change pour lui). Rotations par groupe (`MUSCLE_GROUP_SPLITS`),
+  titres clairs :
+
+  | Séances | Rotation                                                    |
+  | ------- | ----------------------------------------------------------- |
+  | 1       | Corps entier A                                              |
+  | 2       | Haut du corps / Bas du corps                                |
+  | 3       | Pecs, épaules et triceps / Dos et biceps / Jambes et abdos  |
+  | 4       | Pecs et triceps / Dos et biceps / Jambes / Épaules et abdos |
+  | 5       | Pecs / Dos / Jambes / Épaules et bras / Fessiers et abdos   |
+  | 6       | la rotation de 3, deux fois (poussée, tirage, jambes × 2)   |
+
+  Les gabarits de poussée et de tirage se répondent (mêmes rôles aux mêmes positions de blocs,
+  `shortBlocks: [0]` partout) : l'équilibre tirage/poussée (1 à 2) et genou/hanche (0,67 à 1,5)
+  tient sur la semaine à chaque niveau de raccourcissement (raccourcissement uniforme, inchangé).
+  `chooseSplit(jours, plafond, style)` essaie la rotation par groupe (sous-ensembles × rotations),
+  puis les splits du corps entier (`splitCandidates`) ; la rotation trouve une place sans conflit
+  de 48 h pour chacun des 126 ensembles de jours (test exhaustif), y compris trois jours
+  consécutifs, là où le corps entier passe une séance en douce. Plafond de volume inchangé ;
+  rotation des exercices inchangée (accessoires chaque semaine, principaux à chaque bloc) et
+  pénalité « déjà utilisé cette semaine » : la rotation de 6 ne répète pas les mêmes exercices.
+
+- **Garde-fous du style** (`programStyleAdvice`) : grossesse (1er trimestre, après, ou étape
+  inconnue) → corps entier seul ; post-partum, 70 ans et plus, condition de santé → corps entier
+  conseillé, par groupe permis ; débutant → corps entier conseillé, non imposé. La phrase
+  d'explication s'affiche sous le choix. `effectiveStyle` ramène au corps entier un style devenu
+  non permis ; l'empreinte du programme inclut le style appliqué. `validateTrainingInput` (avec le
+  profil) refuse un style non permis.
+- **Onboarding Sport raccourci** : jours, **matériel en puces** (avec ce qu'elles recouvrent),
+  niveau, **style** (conseil selon le niveau, passage au toucher), durée (+ étape de grossesse).
+  L'objectif (« forme » par défaut) se règle dans « Mon programme », qui gagne les puces et le
+  style.
+- **Tests** : propriétés du planificateur rejouées pour les **deux styles** sur toutes les
+  combinaisons (balayage des 126 ensembles de jours × niveaux, et profils santé × matériel ×
+  niveaux × durées), fixtures et vrai catalogue ; `style.test.ts` (conseil, rotations, titres,
+  variété), `custom.test.ts` et `exercises.custom.test.ts` (13 groupes × 15 jeux de puces × 6
+  profils santé, vrai catalogue : garde-fous, matériel, niveau, durée, plafond, récupération,
+  déterminisme), `library.test.ts` (cas d'usage). Écart assumé : la cible minimale de volume
+  n'est pas vérifiée pour un profil protégé (70 ans et plus, condition, post-partum) qui choisit
+  le style par groupe malgré le conseil (chaque groupe une fois par semaine, bloc équilibre).
+- **E2E** : bibliothèque au clavier (silhouette, liste, tuto, filtre mémorisé, recherche, axe),
+  création en trois touchers avec retrait et ajout, rotation par groupe et puces de « Ma
+  semaine » ; `sans-scroll` inchangé et vert (petit téléphone : la liste du programme remplace les
+  mannequins dans la carte du jour). Captures : `sport.png` (semaine par groupes),
+  `sport-bibliotheque.png`, `sport-muscle.png`, `sport-creer.png`, `sport-creer-apercu.png`,
+  `sport-bibliotheque-tablette.png`, `sport-bibliotheque-ordinateur.png`,
+  `sport-semaine-ordinateur.png`, `onboarding-sport-style.png`.

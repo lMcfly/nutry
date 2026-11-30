@@ -1,13 +1,15 @@
 import type { DayIndex } from '../mealplan';
 import {
+  SESSION_KINDS,
   MIN_RECOVERY_DAYS,
   PATTERN_PRIMARY_GROUPS,
   RECOVERY_EXEMPT_PATTERNS,
   SETS_BY_ROLE,
   type MovementPattern,
   type MuscleGroup,
-  type SessionKind,
+  type ProgramStyle,
   type SlotRole,
+  type TemplateKind,
   type TrainingLevel,
 } from './training.constants';
 import type { SessionSlot, SessionTemplate, SplitAssignment, SplitName } from './training.types';
@@ -19,7 +21,7 @@ import type { SessionSlot, SessionTemplate, SplitAssignment, SplitName } from '.
 
 const slot = (pattern: MovementPattern, role: SlotRole): SessionSlot => ({ pattern, role });
 
-export const SESSION_TEMPLATES: Readonly<Record<SessionKind, SessionTemplate>> = {
+export const SESSION_TEMPLATES: Readonly<Record<TemplateKind, SessionTemplate>> = {
   'full-a': {
     kind: 'full-a',
     title: 'Corps entier A',
@@ -130,6 +132,103 @@ export const SESSION_TEMPLATES: Readonly<Record<SessionKind, SessionTemplate>> =
     minBlocks: 1,
     shortBlocks: [0, 1],
   },
+  // Style « par groupe musculaire » : un thème par séance. Les gabarits de poussée et de tirage
+  // se répondent (mêmes rôles, mêmes positions de blocs) pour que l'équilibre tirage/poussée
+  // tienne sur la semaine à chaque niveau de raccourcissement ; une séance de 20 min garde son
+  // premier bloc (`shortBlocks: [0]`), le même partout, pour la même raison.
+  'pecs-epaules-triceps': {
+    kind: 'pecs-epaules-triceps',
+    title: 'Pecs, épaules et triceps',
+    blocks: [
+      [slot('poussee-horizontale', 'principal'), slot('poussee-verticale', 'secondaire')],
+      [slot('poussee-horizontale', 'secondaire'), slot('poussee-verticale', 'secondaire')],
+      [slot('extension-coude', 'secondaire'), slot('extension-coude', 'accessoire')],
+    ],
+    minBlocks: 1,
+    shortBlocks: [0],
+  },
+  'dos-biceps': {
+    kind: 'dos-biceps',
+    title: 'Dos et biceps',
+    blocks: [
+      [slot('tirage-vertical', 'principal'), slot('tirage-horizontal', 'principal')],
+      [slot('tirage-horizontal', 'secondaire'), slot('tirage-vertical', 'secondaire')],
+      [slot('flexion-coude', 'secondaire'), slot('flexion-coude', 'accessoire')],
+    ],
+    minBlocks: 1,
+    shortBlocks: [0],
+  },
+  'jambes-abdos': {
+    kind: 'jambes-abdos',
+    title: 'Jambes et abdos',
+    blocks: [
+      [slot('genou', 'principal'), slot('hanche', 'principal')],
+      [slot('genou', 'secondaire'), slot('hanche', 'secondaire')],
+      [slot('gainage', 'secondaire'), slot('mollets', 'accessoire')],
+    ],
+    minBlocks: 1,
+    shortBlocks: [0],
+  },
+  'pecs-triceps': {
+    kind: 'pecs-triceps',
+    title: 'Pecs et triceps',
+    blocks: [
+      [slot('poussee-horizontale', 'principal'), slot('extension-coude', 'secondaire')],
+      [slot('poussee-horizontale', 'secondaire'), slot('extension-coude', 'accessoire')],
+    ],
+    minBlocks: 1,
+    shortBlocks: [0],
+  },
+  'epaules-abdos': {
+    kind: 'epaules-abdos',
+    title: 'Épaules et abdos',
+    blocks: [
+      [slot('poussee-verticale', 'principal'), slot('gainage', 'secondaire')],
+      [slot('poussee-verticale', 'secondaire'), slot('gainage', 'accessoire')],
+    ],
+    minBlocks: 1,
+    shortBlocks: [0],
+  },
+  pecs: {
+    kind: 'pecs',
+    title: 'Pecs',
+    blocks: [
+      [slot('poussee-horizontale', 'principal')],
+      [slot('poussee-horizontale', 'secondaire'), slot('poussee-horizontale', 'accessoire')],
+    ],
+    minBlocks: 1,
+    shortBlocks: [0],
+  },
+  dos: {
+    kind: 'dos',
+    title: 'Dos',
+    blocks: [
+      [slot('tirage-vertical', 'principal'), slot('tirage-horizontal', 'principal')],
+      [slot('tirage-horizontal', 'secondaire'), slot('tirage-vertical', 'accessoire')],
+    ],
+    minBlocks: 1,
+    shortBlocks: [0],
+  },
+  'epaules-bras': {
+    kind: 'epaules-bras',
+    title: 'Épaules et bras',
+    blocks: [
+      [slot('poussee-verticale', 'principal'), slot('flexion-coude', 'secondaire')],
+      [slot('extension-coude', 'secondaire'), slot('flexion-coude', 'accessoire')],
+    ],
+    minBlocks: 1,
+    shortBlocks: [0],
+  },
+  'fessiers-abdos': {
+    kind: 'fessiers-abdos',
+    title: 'Fessiers et abdos',
+    blocks: [
+      [slot('hanche', 'principal'), slot('genou', 'secondaire')],
+      [slot('gainage', 'secondaire'), slot('gainage', 'accessoire')],
+    ],
+    minBlocks: 1,
+    shortBlocks: [0],
+  },
   douce: {
     kind: 'douce',
     title: 'Séance douce',
@@ -142,9 +241,14 @@ export const SESSION_TEMPLATES: Readonly<Record<SessionKind, SessionTemplate>> =
   },
 };
 
+/** Les types de séance tirés d'un gabarit, dans l'ordre de `SESSION_KINDS`. */
+export const TEMPLATE_KINDS: readonly TemplateKind[] = SESSION_KINDS.filter(
+  (kind): kind is TemplateKind => kind !== 'perso',
+);
+
 /** Splits candidats par nombre de séances de renforcement, dans l'ordre de préférence. */
 export const SPLIT_CANDIDATES: Readonly<
-  Record<number, readonly { readonly split: SplitName; readonly kinds: readonly SessionKind[] }[]>
+  Record<number, readonly { readonly split: SplitName; readonly kinds: readonly TemplateKind[] }[]>
 > = {
   1: [{ split: 'full-body', kinds: ['full-a'] }],
   2: [
@@ -160,8 +264,50 @@ export const SPLIT_CANDIDATES: Readonly<
   6: [{ split: 'ppl', kinds: ['poussee', 'tirage', 'jambes', 'poussee', 'tirage', 'jambes'] }],
 };
 
+/**
+ * Rotations du style « par groupe musculaire », par nombre de séances de renforcement :
+ * 1 → corps entier ; 2 → haut / bas ; 3 → pecs-épaules-triceps / dos-biceps / jambes-abdos ;
+ * 4 → pecs-triceps / dos-biceps / jambes / épaules-abdos ; 5 → pecs / dos / jambes /
+ * épaules-bras / fessiers-abdos ; 6 → la rotation de 3, deux fois (poussée, tirage, jambes × 2).
+ */
+export const MUSCLE_GROUP_SPLITS: Readonly<
+  Record<number, { readonly split: SplitName; readonly kinds: readonly TemplateKind[] }>
+> = {
+  1: { split: 'full-body', kinds: ['full-a'] },
+  2: { split: 'haut-bas', kinds: ['haut-a', 'bas-a'] },
+  3: { split: 'groupes', kinds: ['pecs-epaules-triceps', 'dos-biceps', 'jambes-abdos'] },
+  4: { split: 'groupes', kinds: ['pecs-triceps', 'dos-biceps', 'jambes', 'epaules-abdos'] },
+  5: { split: 'groupes', kinds: ['pecs', 'dos', 'jambes', 'epaules-bras', 'fessiers-abdos'] },
+  6: {
+    split: 'groupes',
+    kinds: [
+      'pecs-epaules-triceps',
+      'dos-biceps',
+      'jambes-abdos',
+      'pecs-epaules-triceps',
+      'dos-biceps',
+      'jambes-abdos',
+    ],
+  },
+};
+
+/**
+ * Splits candidats pour un style : le style par groupe essaie d'abord sa rotation, puis les
+ * splits du corps entier (si ses séances ne trouvent pas 48 h de récupération entre les jours
+ * choisis, mieux vaut un autre split qu'une séance douce).
+ */
+export function splitCandidates(
+  count: number,
+  style: ProgramStyle,
+): readonly { readonly split: SplitName; readonly kinds: readonly TemplateKind[] }[] {
+  const base = SPLIT_CANDIDATES[count] ?? [];
+  const grouped = MUSCLE_GROUP_SPLITS[count];
+  if (style !== 'par-groupe' || !grouped) return base;
+  return [grouped, ...base.filter((c) => c.split !== grouped.split)];
+}
+
 /** Tous les créneaux d'un gabarit, dans l'ordre. */
-export function templateSlots(kind: SessionKind): readonly SessionSlot[] {
+export function templateSlots(kind: TemplateKind): readonly SessionSlot[] {
   return SESSION_TEMPLATES[kind].blocks.flat();
 }
 
@@ -169,7 +315,7 @@ export function templateSlots(kind: SessionKind): readonly SessionSlot[] {
  * Groupes qu'une séance de ce type peut solliciter fortement : muscles principaux permis par
  * ses schémas, hors schémas peu fatigants (gainage, cardio, mobilité, équilibre).
  */
-export function templateHeavyGroups(kind: SessionKind): readonly MuscleGroup[] {
+export function templateHeavyGroups(kind: TemplateKind): readonly MuscleGroup[] {
   const groups = new Set<MuscleGroup>();
   for (const { pattern } of templateSlots(kind)) {
     if (RECOVERY_EXEMPT_PATTERNS.includes(pattern)) continue;
@@ -186,8 +332,8 @@ export function cyclicDayGap(a: DayIndex, b: DayIndex): number {
 
 /** Vrai si deux séances placées ces jours-là violent la règle des 48 h. */
 export function sessionsConflict(
-  a: { readonly dayIndex: DayIndex; readonly kind: SessionKind },
-  b: { readonly dayIndex: DayIndex; readonly kind: SessionKind },
+  a: { readonly dayIndex: DayIndex; readonly kind: TemplateKind },
+  b: { readonly dayIndex: DayIndex; readonly kind: TemplateKind },
 ): boolean {
   if (cyclicDayGap(a.dayIndex, b.dayIndex) >= MIN_RECOVERY_DAYS) return false;
   const heavyB = templateHeavyGroups(b.kind);
@@ -196,7 +342,7 @@ export function sessionsConflict(
 
 /** Séries prévues par schéma de mouvement pour une suite de séances (gabarits complets). */
 export function patternSets(
-  kinds: readonly SessionKind[],
+  kinds: readonly TemplateKind[],
   level: TrainingLevel,
 ): Readonly<Record<MovementPattern, number>> {
   const totals: Partial<Record<MovementPattern, number>> = {};
@@ -208,7 +354,7 @@ export function patternSets(
   return totals as Readonly<Record<MovementPattern, number>>;
 }
 
-type Placed = { readonly dayIndex: DayIndex; readonly kind: SessionKind };
+type Placed = { readonly dayIndex: DayIndex; readonly kind: TemplateKind };
 
 function hasConflict(sessions: readonly Placed[]): boolean {
   return sessions.some((a, i) => sessions.slice(i + 1).some((b) => sessionsConflict(a, b)));
@@ -229,18 +375,23 @@ function combinations<T>(items: readonly T[], size: number): T[][] {
 /**
  * Choisit le split et place une séance par jour choisi, de façon déterministe :
  * 1. `min(jours, maxStrength)` séances de renforcement ; les autres jours : `douce` (`capped`) ;
- * 2. pour chaque split candidat (ordre de préférence), chaque sous-ensemble de jours (ordre
- *    lexicographique) et chaque rotation de la suite de séances, la première combinaison sans
- *    conflit de récupération l'emporte ;
+ * 2. pour chaque split candidat du style (ordre de préférence, `splitCandidates`), chaque
+ *    sous-ensemble de jours (ordre lexicographique) et chaque rotation de la suite de séances,
+ *    la première combinaison sans conflit de récupération l'emporte (le style par groupe en
+ *    trouve une pour chacun des 126 ensembles de jours, test exhaustif) ;
  * 3. sinon : premier candidat, premiers jours, sans rotation, et chaque séance en conflit avec
  *    une séance déjà gardée devient `douce` (`tooClose`).
  */
-export function chooseSplit(days: readonly DayIndex[], maxStrength: number): SplitAssignment {
+export function chooseSplit(
+  days: readonly DayIndex[],
+  maxStrength: number,
+  style: ProgramStyle = 'corps-entier',
+): SplitAssignment {
   const sorted = [...new Set(days)].sort((a, b) => a - b);
   const strengthCount = Math.max(0, Math.min(sorted.length, maxStrength));
   const capped = strengthCount < sorted.length;
-  const candidates = SPLIT_CANDIDATES[strengthCount];
-  if (!candidates) {
+  const candidates = splitCandidates(strengthCount, style);
+  if (candidates.length === 0) {
     return {
       split: 'full-body',
       sessions: sorted.map((dayIndex) => ({ dayIndex, kind: 'douce' })),
@@ -254,14 +405,14 @@ export function chooseSplit(days: readonly DayIndex[], maxStrength: number): Spl
       (dayIndex) =>
         strength.find((s) => s.dayIndex === dayIndex) ?? { dayIndex, kind: 'douce' as const },
     );
+  const place = (subset: readonly DayIndex[], kinds: readonly TemplateKind[]): Placed[] =>
+    subset.map((dayIndex, i) => ({ dayIndex, kind: kinds[i] as TemplateKind }));
 
   for (const { split, kinds } of candidates) {
     for (const subset of subsets) {
       for (let rotation = 0; rotation < kinds.length; rotation += 1) {
-        const placed = subset.map((dayIndex, i) => ({
-          dayIndex,
-          kind: kinds[(i + rotation) % kinds.length] as SessionKind,
-        }));
+        const rotated = kinds.map((_, i) => kinds[(i + rotation) % kinds.length] as TemplateKind);
+        const placed = place(subset, rotated);
         if (!hasConflict(placed)) {
           return { split, sessions: withRest(placed), capped, tooClose: false };
         }
@@ -274,7 +425,7 @@ export function chooseSplit(days: readonly DayIndex[], maxStrength: number): Spl
   const [subset] = subsets as [DayIndex[]];
   const kept: Placed[] = [];
   for (const [i, dayIndex] of subset.entries()) {
-    const session: Placed = { dayIndex, kind: first.kinds[i] as SessionKind };
+    const session: Placed = { dayIndex, kind: first.kinds[i] as TemplateKind };
     if (!kept.some((other) => sessionsConflict(other, session))) kept.push(session);
   }
   return { split: first.split, sessions: withRest(kept), capped, tooClose: true };

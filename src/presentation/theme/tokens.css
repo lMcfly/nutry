@@ -72,6 +72,11 @@
   --figure-guide: #44725a;
   /* Lisibilité du mouvement : fond teinté, contour, fantôme, trajectoire, articulations */
   --figure-bg: #eef3ec;
+  /* Silhouette cliquable de la bibliothèque : corps, muscles, contour */
+  --map-body: #e4e2da;
+  --map-muscle: #c9d8cd;
+  --map-muscle-hover: #a9c4b1;
+  --map-line: #858c86;
   --figure-outline: rgb(45 38 34 / 55%);
   --figure-ghost-opacity: 0.2;
   --figure-path: #b2512f;
@@ -197,6 +202,10 @@
     --figure-contact: rgb(140 196 160 / 40%);
     --figure-guide: #8cc4a0;
     --figure-bg: #1f2721;
+    --map-body: #2e3530;
+    --map-muscle: #4a5d50;
+    --map-muscle-hover: #5f7a67;
+    --map-line: #8d968f;
     --figure-outline: rgb(0 0 0 / 55%);
     --figure-ghost-opacity: 0.24;
     --figure-path: #f0a585;
@@ -272,6 +281,10 @@
   --figure-contact: rgb(140 196 160 / 40%);
   --figure-guide: #8cc4a0;
   --figure-bg: #1f2721;
+  --map-body: #2e3530;
+  --map-muscle: #4a5d50;
+  --map-muscle-hover: #5f7a67;
+  --map-line: #8d968f;
   --figure-outline: rgb(0 0 0 / 55%);
   --figure-ghost-opacity: 0.24;
   --figure-path: #f0a585;

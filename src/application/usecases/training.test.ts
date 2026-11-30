@@ -100,10 +100,11 @@ describe('profil sportif', () => {
   it('Sport non activé : les réponses proposées, et la question de grossesse seulement si besoin', async () => {
     const { uc } = build();
     await uc.saveProfile(makeProfile({ sex: 'femme', pregnantOrBreastfeeding: true }));
-    expect(await uc.getTrainingProfile()).toEqual({
+    expect(await uc.getTrainingProfile()).toMatchObject({
       status: 'inactive',
       askPregnancyStage: true,
-      defaults: defaultTrainingInput(),
+      defaults: { ...defaultTrainingInput(), style: 'corps-entier' },
+      styleAdvice: { confirme: { allowed: ['corps-entier'], reason: 'grossesse' } },
     });
     expect(await uc.acknowledgeTrainingSafety()).toMatchObject({ status: 'inactive' });
     expect(await uc.getTrainingWeek()).toEqual({ status: 'inactive' });
