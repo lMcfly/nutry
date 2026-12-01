@@ -135,6 +135,27 @@ ol {
   object-fit: cover;
 }
 
+/* Mannequin d'un exercice : vignette ↔ fiche tuto (voir `transitions/exerciseTransition.ts`). */
+.vt-exercise {
+  view-transition-name: exercise-figure;
+}
+
+::view-transition-group(exercise-figure) {
+  animation-duration: 380ms;
+  animation-timing-function: var(--ease-out);
+}
+
+::view-transition-image-pair(exercise-figure) {
+  overflow: clip;
+  border-radius: var(--radius-lg);
+}
+
+::view-transition-old(exercise-figure),
+::view-transition-new(exercise-figure) {
+  height: 100%;
+  object-fit: cover;
+}
+
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-group(*),
   ::view-transition-old(*),

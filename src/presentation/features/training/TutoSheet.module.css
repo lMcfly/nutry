@@ -1,6 +1,6 @@
 /*
- * Fiche d'exercice : le mannequin reste visible en haut (en face du texte sur grand écran), le
- * détail défile dans sa zone, jamais la page.
+ * Fiche tuto, mise en page comme la fiche recette : téléphone, mannequin en haut à gauche et
+ * onglets ; grand écran, deux colonnes. Seules les zones de texte défilent, jamais la page.
  */
 .tuto {
   display: flex;
@@ -16,28 +16,21 @@
   text-align: center;
 }
 
-.visual {
-  display: flex;
-  flex: none;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-
-.figureBox {
+/* Le mannequin : fond de carte teinté, il remplit son cadre. */
+.thumb,
+.hero {
   display: flex;
   align-items: center;
   justify-content: center;
-  height: clamp(11rem, 36dvh, 22rem);
-  border-radius: var(--radius-lg);
-  background: var(--figure-bg);
-  border: 1px solid var(--color-border);
   overflow: hidden;
+  border: 1px solid var(--color-border);
+  background: var(--figure-bg);
 }
 
 .figure {
   width: 100%;
   height: 100%;
-  padding: var(--space-2);
+  padding: var(--space-1);
 }
 
 .figure > div {
@@ -45,114 +38,136 @@
   height: 100%;
 }
 
-.figureBox .figure svg[data-figure] {
+.thumb .figure svg[data-figure],
+.hero .figure svg[data-figure] {
   width: 100%;
   height: 100%;
 }
 
-.details {
+/* Téléphone : mannequin (45 %) à gauche, nom et essentiel à droite (place pour le ✕). */
+.head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-3);
+  padding-right: 2.75rem;
+}
+
+.thumb {
+  flex: 0 0 45%;
+  width: 45%;
+  aspect-ratio: 1;
+  border-radius: var(--radius-lg);
+}
+
+.headText {
   display: flex;
   flex: 1;
   flex-direction: column;
-  gap: var(--space-4);
-  min-height: 0;
-  padding-right: var(--space-1);
+  gap: var(--space-2);
+  min-width: 0;
 }
 
-.section {
+.name {
+  font-size: var(--font-size-lg);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.25;
+}
+
+.facts {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
-}
-
-.heading {
-  font-size: var(--font-size-md);
-  font-weight: 600;
-}
-
-.chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1);
+  gap: 2px;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+  line-height: 1.35;
   list-style: none;
 }
 
-.chip {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  padding: var(--space-1) var(--space-3);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-pill);
-  background: var(--color-surface);
-  font-size: var(--font-size-sm);
-}
-
-.chip.primary {
-  border-color: transparent;
-  background: var(--color-primary-soft);
+.primaryMuscles {
   color: var(--color-on-primary-soft);
   font-weight: var(--font-weight-medium);
 }
 
-.legend {
+.panel {
   display: flex;
-  align-items: center;
-  gap: var(--space-1);
-  color: var(--color-text-muted);
-  font-size: var(--font-size-xs);
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
 }
 
-.swatch {
-  display: inline-block;
-  width: 0.75rem;
-  height: 0.75rem;
-  border-radius: 50%;
-  background: var(--color-surface-alt);
-  border: 1px solid var(--color-border-strong);
+.scroll {
+  flex: 1;
+  min-height: 0;
+  padding-right: var(--space-2);
 }
 
-.swatch.primary {
-  background: var(--figure-highlight);
-  border-color: transparent;
+.panelInner,
+.rightInner {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding-top: var(--space-2);
+  padding-bottom: var(--space-2);
 }
 
+/* Consignes : grand numéro rond, texte aéré ; cocher une consigne la grise. */
 .steps {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
-  padding: 0;
+  gap: var(--space-4);
   list-style: none;
-  counter-reset: step;
 }
 
-.steps li {
+.step {
   position: relative;
-  padding-left: 2.25rem;
-  line-height: 1.5;
-  counter-increment: step;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  line-height: 1.6;
+  cursor: pointer;
 }
 
-.steps li::before {
-  content: counter(step);
-  position: absolute;
-  top: 0;
-  left: 0;
+.num {
   display: grid;
+  flex: none;
   place-items: center;
-  width: 1.6rem;
-  height: 1.6rem;
+  width: 2rem;
+  height: 2rem;
+  border: 1.5px solid var(--color-primary);
   border-radius: 50%;
+  background: var(--color-primary-soft);
+  color: var(--color-on-primary-soft);
+  font-size: var(--font-size-sm);
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--font-weight-bold);
+}
+
+.step:has(input:focus-visible) .num {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.step[data-done='true'] .num {
   background: var(--color-primary);
   color: var(--color-on-primary);
-  font-size: var(--font-size-xs);
-  font-weight: var(--font-weight-bold);
+}
+
+.step[data-done='true'] .stepText {
+  color: var(--color-text-muted);
+  text-decoration: line-through;
+}
+
+.stepText {
+  min-width: 0;
+  padding-top: 0.2rem;
 }
 
 .tips {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
+  gap: var(--space-3);
   list-style: none;
 }
 
@@ -189,6 +204,10 @@
 .variants dd {
   margin: 0;
   font-weight: var(--font-weight-medium);
+}
+
+.muted {
+  color: var(--color-text-muted);
 }
 
 .video video {
@@ -232,28 +251,121 @@
   font-size: var(--font-size-xs);
 }
 
-/* Grand écran : le mannequin à gauche, toute la hauteur ; la fiche à droite. */
-@media (min-width: 1000px) and (min-height: 540px) {
-  .tuto {
-    display: grid;
-    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
-    gap: var(--space-5);
+/* Tablette et ordinateur : deux colonnes, comme la recette ; une marge pour le ✕ flottant. */
+.wide {
+  padding-top: var(--space-6);
+}
+
+.columns {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+  grid-template-rows: minmax(0, 1fr);
+  gap: var(--space-6);
+  width: 100%;
+  max-width: 76rem;
+  min-height: 0;
+  margin: 0 auto;
+}
+
+.leftScroll {
+  padding-right: var(--space-3);
+}
+
+.left {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding-bottom: var(--space-4);
+}
+
+.hero {
+  height: clamp(14rem, 48dvh, 30rem);
+  border-radius: var(--radius-xl);
+}
+
+.wide .name {
+  font-size: clamp(1.375rem, 1rem + 1vw, 2rem);
+}
+
+.wide .facts {
+  font-size: var(--font-size-md);
+}
+
+.block {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--color-border);
+}
+
+.sub {
+  margin-top: var(--space-2);
+  font-size: var(--font-size-md);
+  font-weight: 600;
+}
+
+.block > .sub {
+  margin-top: 0;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  list-style: none;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  font-size: var(--font-size-sm);
+}
+
+.primaryChip {
+  border-color: transparent;
+  background: var(--color-primary-soft);
+  color: var(--color-on-primary-soft);
+  font-weight: var(--font-weight-medium);
+}
+
+.right {
+  display: flex;
+  flex-direction: column;
+  align-self: start;
+  max-height: 100%;
+  min-height: 0;
+  padding: var(--space-4) var(--space-3) var(--space-4) var(--space-5);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-xl);
+  background: var(--color-surface);
+}
+
+.rightTitle {
+  font-size: var(--font-size-lg);
+  font-weight: 600;
+}
+
+@media (min-width: 768px) and (max-width: 999px) {
+  .columns {
+    gap: var(--space-4);
   }
 
-  .visual {
-    min-height: 0;
-  }
-
-  .figureBox {
-    flex: 1;
-    height: auto;
-    min-height: 0;
+  .right {
+    padding-left: var(--space-4);
   }
 }
 
-/* Écran bas (téléphone en paysage, clavier) : un mannequin plus petit. */
+/* Écran bas (téléphone en paysage) : un mannequin plus petit. */
 @media (max-height: 560px) {
-  .figureBox {
-    height: 9rem;
+  .thumb {
+    flex-basis: 30%;
+    width: 30%;
   }
 }

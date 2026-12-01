@@ -11,6 +11,7 @@ import {
   expectQuestion,
   expectRecipeOpen,
   openSportSession,
+  pickSportDay,
   setActivitySedentary,
   showRecipeSection,
   showSportSpace,
@@ -235,9 +236,13 @@ test('captures Sport : onboarding, semaine, séance, tuto, ordinateur', async ({
     { level: 'Intermédiaire', style: 'Par groupe musculaire', gear: ['Petit matériel'] },
   );
   // La semaine par groupes musculaires.
-  await showSportSpace(page, 'Ma semaine');
+  await pickSportDay(page, true);
   await page.waitForTimeout(500);
   await page.screenshot({ path: 'docs/captures/sport.png' });
+  await page.getByRole('button', { name: 'Voir le détail' }).click();
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: 'docs/captures/sport-detail.png' });
+  await page.keyboard.press('Escape');
 
   await openSportSession(page);
   await toFirstExercise(page);
@@ -248,9 +253,13 @@ test('captures Sport : onboarding, semaine, séance, tuto, ordinateur', async ({
   await page.screenshot({ path: 'docs/captures/seance.png' });
   await page.getByRole('button', { name: 'Passer' }).click();
   await page.getByRole('button', { name: 'Voir le tuto' }).click();
-  await expect(page.getByRole('heading', { name: 'Comment faire' })).toBeVisible();
+  await expect(page.getByRole('list', { name: 'Consignes' })).toBeVisible();
   await page.waitForTimeout(900);
   await page.screenshot({ path: 'docs/captures/tuto.png' });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.waitForTimeout(900);
+  await page.screenshot({ path: 'docs/captures/tuto-ordinateur.png' });
+  await page.setViewportSize({ width: 412, height: 915 });
   await page.keyboard.press('Escape');
 
   await page.setViewportSize({ width: 820, height: 1180 });
@@ -349,23 +358,41 @@ test('captures Sport : bibliothèque, silhouette, muscle, créer une séance', a
   await page.waitForTimeout(500);
   await page.screenshot({ path: 'docs/captures/sport-bibliotheque.png' });
 
-  await page
-    .getByRole('group', { name: 'Muscles, de dos' })
-    .getByRole('button', { name: /^Dos,/ })
-    .focus();
+  const modes = page.getByRole('group', { name: 'Affichage des muscles' });
+  await modes.getByRole('button', { name: 'Dos' }).click();
+  const dos = page.getByRole('group', { name: 'Muscles, de dos' }).getByRole('button', {
+    name: /^Dos,/,
+  });
+  // Survol de l'étiquette : le muscle se colore et la ligne du haut dit son nombre d'exercices.
+  await dos.locator('rect').last().hover();
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: 'docs/captures/sport-bibliotheque-dos.png' });
+  await modes.getByRole('button', { name: 'Liste' }).click();
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: 'docs/captures/sport-groupes.png' });
+  await page.getByRole('button', { name: 'Filtres' }).click();
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: 'docs/captures/sport-filtres.png' });
+  await page.keyboard.press('Escape');
+  await modes.getByRole('button', { name: 'Dos' }).click();
+
+  await dos.focus();
   await page.keyboard.press('Enter');
-  await expect(page.getByRole('list', { name: /^Dos ·/ })).toBeVisible();
+  await expect(page.getByRole('region', { name: /^Dos ·/ })).toBeVisible();
   await page.waitForTimeout(500);
   await page.screenshot({ path: 'docs/captures/sport-muscle.png' });
 
   await page.getByRole('button', { name: 'Créer ma séance' }).click();
   const sheet = page.getByRole('dialog', { name: 'Créer ma séance' });
-  await sheet.getByRole('button', { name: 'Biceps' }).click();
+  // Des muscles reposés (le dos et les biceps sont au programme plus tard dans la semaine).
+  await sheet.getByRole('button', { name: 'Dos', exact: true }).click();
+  await sheet.getByRole('button', { name: 'Pectoraux' }).click();
+  await sheet.getByRole('button', { name: 'Triceps' }).click();
   await sheet.getByText('30 min', { exact: true }).click();
   await page.waitForTimeout(400);
   await page.screenshot({ path: 'docs/captures/sport-creer.png' });
   await sheet.getByRole('button', { name: 'Créer ma séance' }).click();
-  await expect(page.getByRole('dialog', { name: 'Dos et biceps' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Lancer la séance' })).toBeVisible();
   await page.waitForTimeout(500);
   await page.screenshot({ path: 'docs/captures/sport-creer-apercu.png' });
   await page.keyboard.press('Escape');
@@ -376,7 +403,7 @@ test('captures Sport : bibliothèque, silhouette, muscle, créer une séance', a
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.waitForTimeout(700);
   await page.screenshot({ path: 'docs/captures/sport-bibliotheque-ordinateur.png' });
-  await showSportSpace(page, 'Ma semaine');
+  await pickSportDay(page, true);
   await page.waitForTimeout(700);
   await page.screenshot({ path: 'docs/captures/sport-semaine-ordinateur.png' });
 });

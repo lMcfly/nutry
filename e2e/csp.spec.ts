@@ -55,6 +55,8 @@ test.describe('Content Security Policy', () => {
     await openSportSession(page);
     await toFirstExercise(page);
     await page.getByRole('button', { name: 'Voir le tuto' }).click();
+    // Téléphone : la recherche YouTube est dans l’onglet « Conseils » du tuto.
+    await page.getByRole('tab', { name: 'Conseils' }).click();
     await expect(page.getByRole('link', { name: /^Voir une vidéo/ })).toBeVisible();
     await expect(page.locator('iframe')).toHaveCount(0);
     await page.keyboard.press('Escape');

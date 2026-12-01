@@ -86,6 +86,30 @@
   }
 }
 
+/* Plein écran sur toute la largeur (fiche tuto) : en fondu, le mannequin voyage par-dessus. */
+.full.cover {
+  width: 100%;
+  max-width: none;
+  border-left: 0;
+  animation: fade var(--duration-medium) var(--ease-out);
+}
+
+.host:has(.cover) {
+  justify-content: center;
+}
+
+/* Titre masqué : seul le ✕ reste, en haut à droite, par-dessus le contenu. */
+.floatingHeader {
+  position: absolute;
+  top: var(--space-2);
+  right: var(--space-2);
+  z-index: 1;
+}
+
+.floatingHeader .close {
+  background: var(--color-bg);
+}
+
 .handleArea {
   display: flex;
   justify-content: center;

@@ -1,63 +1,298 @@
-/* Silhouette cliquable : deux mannequins (face, dos) qui remplissent la hauteur donnée. */
+/*
+ * Silhouette cliquable : une ligne qui dit le muscle visé, puis le mannequin (un côté, ou les
+ * deux côte à côte sur grand écran) qui remplit la hauteur donnée.
+ */
 .map {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: var(--space-2);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
   min-height: 0;
 }
 
-.side {
+.readout {
   display: flex;
-  flex-direction: column;
+  flex: none;
   align-items: center;
+  justify-content: center;
+  min-height: 1.5rem;
+  color: var(--color-text);
+  font-size: var(--font-size-sm);
+  text-align: center;
+}
+
+.readoutText {
+  animation: readout-in var(--duration-medium) var(--ease-out);
+}
+
+.readoutHint {
+  color: var(--color-text-muted);
+}
+
+@keyframes readout-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+.stage {
+  display: flex;
+  flex: 1;
+  justify-content: center;
+  gap: var(--space-2);
   min-height: 0;
-  margin: 0;
+  perspective: 900px;
 }
 
 .svg {
-  flex: 1;
+  flex: 1 1 0;
   width: 100%;
+  min-width: 0;
   min-height: 0;
   max-height: 100%;
   overflow: visible;
+  -webkit-tap-highlight-color: transparent;
 }
 
-.caption {
-  flex: none;
-  color: var(--color-text-muted);
-  font-size: var(--font-size-xs);
+/* Retournement : la nouvelle face arrive par une petite rotation 3D. */
+.flip {
+  animation: flip-in 320ms var(--ease-out);
+  transform-origin: 50% 50%;
+}
+
+@keyframes flip-in {
+  from {
+    opacity: 0;
+    transform: rotateY(-75deg);
+  }
+}
+
+/* Mannequin : volumes doux (contour fin plus foncé, articulations marquées). */
+.ground {
+  fill: var(--map-ground);
 }
 
 .body {
   fill: var(--map-body);
 }
 
+.body .limbs line {
+  stroke: var(--map-body);
+  stroke-linecap: round;
+}
+
+.outline {
+  fill: var(--map-body-edge);
+  stroke: var(--map-body-edge);
+  stroke-width: 3;
+}
+
+.outline .limbs line {
+  stroke: var(--map-body-edge);
+  stroke-linecap: round;
+}
+
+.joints {
+  fill: var(--map-joint);
+}
+
+/* Un muscle : son dessin, son liseré invisible, son étiquette et son trait. */
 .zone {
   cursor: pointer;
   outline: none;
-  fill: var(--map-muscle);
-  stroke: var(--map-line);
-  stroke-width: 0.6;
-  transition: fill var(--duration-fast) var(--ease-out);
-  -webkit-tap-highlight-color: transparent;
 }
 
-.zone:hover {
+.hit {
+  fill: transparent;
+}
+
+.muscleHit {
+  fill: transparent;
+  stroke: transparent;
+  stroke-width: 12;
+  pointer-events: all;
+}
+
+.muscle {
+  fill: var(--map-muscle);
+  stroke: var(--map-muscle-edge);
+  stroke-width: 0.8;
+  transition:
+    fill var(--duration-fast) var(--ease-out),
+    stroke var(--duration-fast) var(--ease-out);
+}
+
+.details {
+  fill: none;
+  stroke: var(--map-muscle-edge);
+  stroke-width: 0.8;
+  pointer-events: none;
+}
+
+.leaderHit {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 16;
+  pointer-events: stroke;
+}
+
+.leader {
+  fill: none;
+  stroke: var(--map-line);
+  stroke-width: 1;
+  transition: stroke var(--duration-fast) var(--ease-out);
+}
+
+.dot {
+  fill: var(--map-line);
+}
+
+.pill {
+  fill: var(--color-surface);
+  stroke: var(--color-border-strong);
+  stroke-width: 1;
+  transition:
+    fill var(--duration-fast) var(--ease-out),
+    stroke var(--duration-fast) var(--ease-out);
+}
+
+.pillText {
+  fill: var(--color-text);
+  font-size: 15px;
+  font-weight: 500;
+  text-anchor: middle;
+  pointer-events: none;
+}
+
+/* Aucun exercice avec ces filtres : grisé, toujours atteignable. */
+.zone[data-empty] .muscle {
+  fill: var(--map-muscle-off);
+  stroke: var(--map-line);
+}
+
+.zone[data-empty] .pillText {
+  fill: var(--color-text-muted);
+}
+
+.zone[data-empty] .pill {
+  stroke: var(--color-border);
+}
+
+/* Survol, focus et toucher : la zone se colore tout de suite. */
+.zone:hover .muscle,
+.zone:focus-visible .muscle,
+.zone:active .muscle {
   fill: var(--map-muscle-hover);
 }
 
-.zone[aria-pressed='true'] {
+.zone:hover .pill,
+.zone:active .pill {
+  fill: var(--color-primary-soft);
+  stroke: var(--color-primary);
+}
+
+.zone:hover .leader,
+.zone:focus-visible .leader {
+  stroke: var(--color-primary);
+}
+
+.zone:focus-visible .pill {
+  stroke: var(--color-focus);
+  stroke-width: 3;
+}
+
+.zone[aria-pressed='true'] .muscle {
   fill: var(--color-primary);
   stroke: var(--color-primary);
 }
 
-.zone:focus-visible {
-  stroke: var(--color-focus);
-  stroke-width: 2.4;
+.zone[aria-pressed='true'] .pill {
+  fill: var(--color-primary);
+  stroke: var(--color-primary);
+}
+
+.zone[aria-pressed='true'] .pillText {
+  fill: var(--color-on-primary);
+}
+
+.zone[aria-pressed='true'] .leader,
+.zone[aria-pressed='true'] .dot {
+  stroke: var(--color-primary);
+  fill: var(--color-primary);
+}
+
+.zone[aria-pressed='true'] .leaderHit {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 16;
+  pointer-events: stroke;
+}
+
+.leader {
+  fill: none;
+}
+
+.zone[aria-pressed='true'] .details {
+  stroke: var(--color-on-primary);
+  opacity: 0.5;
+}
+
+/* Icône d'un groupe : petite silhouette, le muscle en couleur d'accent. */
+.icon {
+  flex: none;
+  width: 1.5rem;
+  height: 2.5rem;
+}
+
+.icon .body,
+.icon .body .limbs line {
+  fill: var(--map-body-edge);
+  stroke: var(--map-body-edge);
+}
+
+.iconMuscle {
+  fill: var(--color-primary);
+}
+
+/*
+ * Téléphone : chaque pixel de hauteur va à la silhouette (cibles d'au moins 44 px). La ligne
+ * du muscle visé flotte au-dessus de la tête, le temps du toucher ou du survol.
+ */
+@media (max-width: 767px), (max-height: 539px) {
+  .readout {
+    position: absolute;
+    z-index: 1;
+    top: 0;
+    left: 50%;
+    min-height: 0;
+    transform: translateX(-50%);
+    pointer-events: none;
+    white-space: nowrap;
+  }
+
+  .readoutText {
+    padding: var(--space-1) var(--space-3);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-pill);
+    background: var(--color-surface);
+    box-shadow: var(--shadow-md);
+  }
+
+  .readoutHint {
+    display: none;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .zone {
+  .muscle,
+  .pill,
+  .leader {
     transition: none;
+  }
+
+  .flip,
+  .readoutText {
+    animation: none;
   }
 }

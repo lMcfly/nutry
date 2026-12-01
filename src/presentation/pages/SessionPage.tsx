@@ -52,6 +52,7 @@ import { TutoSheet } from '../features/training/TutoSheet';
 import { useRestTimer } from '../features/training/useRestTimer';
 import type { TimerEnd } from '../features/training/useRestTimer';
 import { useAsync } from '../hooks/useAsync';
+import { useTutoTransition } from '../transitions/exerciseTransition';
 import { usePageTitle } from '../hooks/usePageTitle';
 import {
   EFFORT_EMOJIS,
@@ -209,7 +210,8 @@ function ActiveSession({ initial, body }: ActiveSessionProps) {
   const [view, setView] = useState<ActiveSessionView>(initial);
   const [busy, setBusy] = useState(false);
   const [announcement, setAnnouncement] = useState('');
-  const [tutoFor, setTutoFor] = useState<Exercise | undefined>();
+  const tuto = useTutoTransition<Exercise>();
+  const figureRef = useRef<HTMLDivElement>(null);
   const [replacing, setReplacing] = useState<PlannedExercise | undefined>();
   const [alternatives, setAlternatives] = useState<readonly Exercise[] | undefined>();
   const [painFor, setPainFor] = useState<PlannedExercise | undefined>();
@@ -444,8 +446,8 @@ function ActiveSession({ initial, body }: ActiveSessionProps) {
 
   const openTuto = () => {
     // Un glissement qui se termine sur le mannequin n'ouvre pas le tuto.
-    if (performance.now() - lastSwipe.current < 450) return;
-    setTutoFor(exercise);
+    if (performance.now() - lastSwipe.current < 450 || !exercise) return;
+    tuto.open(exercise, figureRef.current);
   };
 
   /** Le bouton principal d'après l'effort : passer à la suite, ou terminer. */
@@ -534,13 +536,15 @@ function ActiveSession({ initial, body }: ActiveSessionProps) {
                 aria-label={`Tuto en grand : ${exercise.name}`}
                 onClick={openTuto}
               />
-              <ExerciseFigure
-                {...figureOf(exercise)}
-                body={body}
-                highlight={figureMuscles(exercise)}
-                size="l"
-                className={styles.figure}
-              />
+              <div ref={figureRef} className={styles.figureFrame}>
+                <ExerciseFigure
+                  {...figureOf(exercise)}
+                  body={body}
+                  highlight={figureMuscles(exercise)}
+                  size="l"
+                  className={styles.figure}
+                />
+              </div>
             </>
           )}
           <nav className={styles.stepNav} aria-label="Exercices de la séance">
@@ -597,7 +601,7 @@ function ActiveSession({ initial, body }: ActiveSessionProps) {
               aria-label="Voir le tuto"
               disabled={!exercise}
               onClick={() => {
-                setTutoFor(exercise);
+                if (exercise) tuto.open(exercise, figureRef.current);
               }}
             >
               <BookIcon size={18} />
@@ -652,13 +656,11 @@ function ActiveSession({ initial, body }: ActiveSessionProps) {
               </TimerRing>
               <div className={styles.timerText}>
                 <p className={styles.timerTitle}>Repos</p>
-                <p className={styles.timerHint}>
-                  {exerciseDone(exerciseLog)
-                    ? nextName
-                      ? `Ensuite : ${nextName}`
-                      : 'Ensuite : on termine'
-                    : 'Respire, la prochaine série arrive.'}
-                </p>
+                {exerciseDone(exerciseLog) && (
+                  <p className={styles.timerHint}>
+                    {nextName ? `Ensuite : ${nextName}` : 'Ensuite : on termine'}
+                  </p>
+                )}
               </div>
               <Button className={styles.timerSkip} onClick={rest.skip}>
                 Passer
@@ -711,13 +713,7 @@ function ActiveSession({ initial, body }: ActiveSessionProps) {
         {announcement}
       </p>
 
-      <TutoSheet
-        exercise={tutoFor}
-        body={body}
-        onClose={() => {
-          setTutoFor(undefined);
-        }}
-      />
+      <TutoSheet exercise={tuto.current} body={body} onClose={tuto.close} />
 
       <AlternativesSheet
         open={replacing !== undefined}
