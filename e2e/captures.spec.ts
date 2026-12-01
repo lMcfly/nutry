@@ -533,3 +533,37 @@ test('capture Chez Nutry la nuit : Nutry dort, lumières allumées', async ({ pa
   await expect(page.getByRole('button', { name: 'Nutry dort' })).toBeVisible();
   await page.screenshot({ path: 'docs/captures/chez-nutry-nuit.png' });
 });
+
+/** Courses sur quatre tailles : nombre d'articles entièrement visibles et capture. */
+for (const size of [
+  { name: '360x640', width: 360, height: 640 },
+  { name: '393x852', width: 393, height: 852 },
+  { name: 'tablette', width: 820, height: 1180 },
+  { name: '1440x900', width: 1440, height: 900 },
+]) {
+  test(`capture Courses ${size.name}`, async ({ page }) => {
+    await page.setViewportSize({ width: size.width, height: size.height });
+    await page.goto('./');
+    await completeOnboarding(page);
+    await dismissQuiz(page);
+    await page.getByRole('link', { name: 'Courses' }).click();
+    await expect(page.getByRole('heading', { name: 'Mes courses', level: 1 })).toBeVisible();
+    const list = page.getByTestId('shopping-list');
+    await list.getByRole('checkbox').first().click();
+    await dismissCelebration(page);
+    await list.getByRole('checkbox').nth(1).click();
+    await page.waitForTimeout(800);
+    const visible = await list.evaluate((root) => {
+      const zone = root.querySelector('[role="region"]')?.getBoundingClientRect();
+      if (!zone) return 0;
+      return Array.from(root.querySelectorAll('input[type="checkbox"]')).filter((box) => {
+        const r = (box.closest('li') ?? box).getBoundingClientRect();
+        return r.width > 0 && r.top >= zone.top - 1 && r.bottom <= zone.bottom + 1;
+      }).length;
+    });
+    console.log(`courses ${size.name} : ${visible} articles entièrement visibles`);
+    await page.screenshot({
+      path: `${process.env['CAPTURE_DIR'] ?? 'docs/captures'}/courses-${size.name}.png`,
+    });
+  });
+}

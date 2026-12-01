@@ -3,139 +3,240 @@
   display: flex;
   flex: 1;
   flex-direction: column;
-  gap: var(--space-3);
-  min-height: 0;
-}
-
-.layout {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
   gap: var(--space-2);
   min-height: 0;
 }
 
-.count {
-  color: var(--color-text-muted);
-  font-size: var(--font-size-xs);
-  font-variant-numeric: tabular-nums;
-}
-
-[aria-selected='true'] > .count {
-  color: inherit;
-}
-
-.panel {
+/* Sélecteur Menu | Courses, puis une seule ligne : compteur, fine barre, mode « En magasin ». */
+.head {
   display: flex;
-  flex: 1;
+  flex: none;
   flex-direction: column;
-  min-height: 0;
-}
-
-.card {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  min-height: 0;
-  /* Le bas de la carte est réservé au bouton « + » : il ne recouvre jamais une ligne. */
-  padding: var(--space-2) var(--space-1) 4.5rem var(--space-2);
-  border-radius: var(--radius-xl);
+  gap: var(--space-1);
 }
 
 .progress {
   display: flex;
-  flex: none;
   align-items: center;
   gap: var(--space-3);
-}
-
-.ring {
-  flex: none;
-  width: 2.75rem;
-  height: 2.75rem;
-}
-
-.ringTrack {
-  fill: none;
-  stroke: var(--color-surface-alt);
-  stroke-width: 3.5;
-}
-
-.ringValue {
-  fill: none;
-  stroke: var(--color-primary);
-  stroke-linecap: round;
-  stroke-width: 3.5;
-  transition: stroke-dashoffset var(--duration-medium) var(--ease-out);
-}
-
-.ringIcon {
-  font-size: 12px;
+  min-height: var(--touch-small);
 }
 
 .progressText {
+  flex: none;
   color: var(--color-text-muted);
   font-size: var(--font-size-sm);
+  font-variant-numeric: tabular-nums;
 }
 
 .progressText strong {
   color: var(--color-text);
-  font-size: var(--font-size-lg);
+  font-size: var(--font-size-md);
+}
+
+.bar {
+  flex: 1;
+  min-width: 2rem;
+  height: 0.375rem;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-alt);
+  accent-color: var(--color-primary);
+  appearance: none;
+  overflow: hidden;
+}
+
+.bar::-webkit-progress-bar {
+  background: var(--color-surface-alt);
+}
+
+.bar::-webkit-progress-value {
+  border-radius: var(--radius-pill);
+  background: var(--color-primary);
+  transition: width var(--duration-medium) var(--ease-out);
+}
+
+.bar::-moz-progress-bar {
+  border-radius: var(--radius-pill);
+  background: var(--color-primary);
+}
+
+.storeMode {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: var(--touch-small);
+  padding: 0 var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.storeMode[aria-pressed='true'] {
+  border-color: transparent;
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+}
+
+/* Rangée fine de rayons : un toucher fait défiler jusqu'à la section. */
+.chips {
+  display: flex;
+  flex: none;
+  gap: var(--space-1);
+}
+
+/* Sur un écran bas, la place va aux articles : les sections collantes suffisent. */
+@media (max-height: 759px) {
+  .chips {
+    display: none;
+  }
+}
+
+.chip {
+  display: flex;
+  flex: 1 0 2.75rem;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--touch-small);
+  padding: 0 var(--space-1);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.chip:active {
+  background: var(--color-primary-soft);
+}
+
+.chipEmoji {
+  font-size: 1.125rem;
+  line-height: 1.2;
+}
+
+.chipCount {
+  color: var(--color-text-muted);
+  font-size: 0.75rem;
   font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.panel {
+  --row-h: 2.75rem;
+
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
 }
 
 .scroll {
   flex: 1;
-  padding: var(--space-1) var(--space-2) var(--space-1) var(--space-1);
+  /* Contient les textes « visually-hidden » (absolus) dans la zone qui défile. */
+  position: relative;
+  /* Un peu d'air à droite pour la barre de défilement fine. */
+  padding-right: 2px;
 }
 
-/* 3 colonnes sur téléphone, 4 sur tablette, 5 puis 6 sur grand écran. */
-.grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+.sections {
+  display: flex;
+  flex-direction: column;
   gap: var(--space-2);
+}
+
+.group {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  /* `clip` garde les coins arrondis sans créer de zone de défilement : l'en-tête reste collant. */
+  overflow: clip;
+}
+
+/* En-tête de rayon, fin et collant : emoji, nom, nombre d'articles restants. */
+.groupHead {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 2rem;
+  padding: 0 var(--space-3);
+  background: var(--color-surface-alt);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-bold);
+}
+
+.groupHead:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: -3px;
+}
+
+.groupTitle {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.count {
+  font-variant-numeric: tabular-nums;
+}
+
+.list {
   list-style: none;
 }
 
-.grid[hidden] {
+.list[hidden] {
   display: none;
 }
 
-.tile {
+.row {
   position: relative;
   display: flex;
-  min-width: 0;
+  align-items: stretch;
+  min-height: var(--row-h);
+  max-height: 6rem;
+  overflow: clip;
 }
 
-.tileLabel {
+.row + .row {
+  border-top: 1px solid var(--color-border);
+}
+
+.rowLabel {
   position: relative;
   display: flex;
   flex: 1;
-  flex-direction: column;
   align-items: center;
-  justify-content: center;
-  gap: 2px;
-  min-height: 6.25rem;
-  padding: var(--space-2) var(--space-1);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  background: var(--color-bg);
-  text-align: center;
+  gap: var(--space-3);
+  min-width: 0;
+  padding: var(--space-1) var(--space-3);
   cursor: pointer;
   user-select: none;
   -webkit-tap-highlight-color: transparent;
-  transition:
-    transform var(--duration-fast) var(--ease-out),
-    background-color var(--duration-fast) var(--ease-out),
-    opacity var(--duration-medium) var(--ease-out);
+  transition: background-color var(--duration-fast) var(--ease-out);
 }
 
-.tileLabel:active {
-  transform: scale(0.95);
+.rowLabel:active {
+  background: var(--color-primary-soft);
 }
 
-/* La vraie case recouvre toute la tuile (invisible) : un toucher n'importe où la coche. */
-.tileBox {
+/* La vraie case recouvre toute la ligne (invisible) : un toucher n'importe où la coche. */
+.rowBox {
   position: absolute;
   inset: 0;
   z-index: 1;
@@ -146,80 +247,100 @@
   cursor: pointer;
 }
 
-.tileLabel:has(.tileBox:focus-visible) {
+.rowLabel:has(.rowBox:focus-visible) {
   outline: 3px solid var(--color-focus);
-  outline-offset: 2px;
+  outline-offset: -3px;
+}
+
+/* Petit rond de coche : dit tout de suite que la ligne se touche. */
+.tick {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 1.375rem;
+  height: 1.375rem;
+  border: 2px solid var(--color-border-strong);
+  border-radius: 50%;
+  color: var(--color-on-primary);
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out);
+}
+
+.tick svg {
+  opacity: 0;
+  transition: opacity var(--duration-fast) var(--ease-out);
+}
+
+.checked .tick {
+  border-color: var(--color-primary);
+  background: var(--color-primary);
+}
+
+.checked .tick svg {
+  opacity: 1;
 }
 
 .emoji {
-  font-size: 2.25rem;
-  line-height: 1.1;
+  flex: none;
+  width: 1.5rem;
+  font-size: 1.25rem;
+  line-height: 1;
+  text-align: center;
 }
 
-.tileName {
+.rowName {
   display: -webkit-box;
-  max-width: 100%;
+  flex: 1;
+  min-width: 0;
   overflow: hidden;
-  font-size: var(--font-size-sm);
-  font-weight: var(--font-weight-medium);
-  line-height: 1.2;
+  font-size: var(--font-size-md);
+  line-height: 1.25;
   overflow-wrap: anywhere;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
 }
 
-.tileQty {
+.rowQty {
+  flex: none;
+  max-width: 45%;
   color: var(--color-text-muted);
-  font-size: var(--font-size-xs);
+  font-size: var(--font-size-sm);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
 }
 
-.tick {
-  position: absolute;
-  pointer-events: none;
-  top: var(--space-1);
-  left: var(--space-1);
-  display: none;
-  place-items: center;
-  width: 1.25rem;
-  height: 1.25rem;
-  border-radius: 50%;
-  background: var(--color-primary);
-  color: var(--color-on-primary);
-}
-
-/* Dans le panier : la tuile s'estompe, un rond vert la marque. */
-.checked .tileLabel {
-  border-color: transparent;
-  background: var(--color-primary-soft);
-  opacity: 0.7;
-}
-
-.checked .tick {
-  display: grid;
+/* Dans le panier : nom barré et estompé. */
+.checked .rowName {
+  color: var(--color-text-muted);
+  text-decoration: line-through;
+  text-decoration-thickness: 1.5px;
 }
 
 .checked .emoji {
-  filter: grayscale(0.6);
+  filter: grayscale(0.7);
+  opacity: 0.7;
 }
 
-/* Petit « pop » au moment de cocher, avant de rejoindre le panier. */
-.leaving .tileLabel {
-  animation: into-basket 420ms var(--ease-out) forwards;
+/* Cochée : la ligne se teinte, se barre, puis se replie et rejoint le panier. */
+.leaving {
+  animation: into-basket 460ms var(--ease-out) forwards;
+}
+
+.leaving .rowLabel {
+  background: var(--color-primary-soft);
 }
 
 @keyframes into-basket {
-  0% {
-    transform: scale(1);
-    opacity: 1;
-  }
-
-  30% {
-    transform: scale(1.08);
+  0%,
+  35% {
+    max-height: 6rem;
     opacity: 1;
   }
 
   100% {
-    transform: scale(0.8) translateY(0.5rem);
+    max-height: 0;
+    min-height: 0;
     opacity: 0;
   }
 }
@@ -230,10 +351,78 @@
   text-align: center;
 }
 
+.remove {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--touch-small);
+  border: 0;
+  background: transparent;
+  color: var(--color-text-muted);
+  cursor: pointer;
+}
+
+.remove:hover {
+  color: var(--color-danger);
+}
+
+/* Ajout : un champ discret au bout de la liste, le rayon n'apparaît que si on écrit. */
+.add {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+.addInput,
+.addAisle {
+  min-height: var(--touch-small);
+  padding: 0 var(--space-3);
+  border: 1px dashed var(--color-border-strong);
+  border-radius: var(--radius-lg);
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--font-size-md);
+}
+
+.addInput {
+  flex: 1 1 100%;
+}
+
+.addInput::placeholder {
+  color: var(--color-text-muted);
+  opacity: 1;
+}
+
+.addInput:focus-visible,
+.addAisle:focus-visible {
+  border-style: solid;
+  outline: 3px solid var(--color-focus);
+  outline-offset: 1px;
+}
+
+.addAisle {
+  flex: 1;
+  min-width: 0;
+  background: var(--color-surface);
+}
+
+.addButton {
+  flex: none;
+  min-height: var(--touch-small);
+  padding: 0 var(--space-4);
+  border: 0;
+  border-radius: var(--radius-lg);
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+  font: inherit;
+  font-weight: var(--font-weight-bold);
+  cursor: pointer;
+}
+
 .basket {
-  margin-top: var(--space-4);
-  padding-top: var(--space-2);
-  border-top: 1px solid var(--color-border);
+  margin-top: var(--space-2);
 }
 
 .basketTitle {
@@ -247,14 +436,22 @@
   justify-content: space-between;
   width: 100%;
   min-height: var(--touch-small);
-  margin-bottom: var(--space-1);
-  padding: 0 var(--space-1);
+  padding: 0 var(--space-3);
   border: 0;
+  border-radius: var(--radius-lg);
   background: transparent;
   color: var(--color-text-muted);
   font: inherit;
   font-weight: var(--font-weight-medium);
   cursor: pointer;
+}
+
+.basketToggle + .list,
+.basket .list {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  overflow: clip;
 }
 
 .chevron {
@@ -265,111 +462,77 @@
   transform: rotate(180deg);
 }
 
-.remove {
-  position: absolute;
-  top: -2px;
-  right: -2px;
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  border: 0;
-  border-radius: 50%;
-  background: transparent;
-  color: var(--color-text-muted);
-  cursor: pointer;
+/* En magasin : un cran plus grand, rien d'autre que ce qui reste à prendre. */
+.inStore {
+  --row-h: 3.75rem;
 }
 
-.remove:hover {
-  color: var(--color-danger);
+.inStore .rowName {
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-medium);
 }
 
-.fab {
-  position: absolute;
-  right: var(--space-1);
-  bottom: var(--space-3);
-  z-index: 2;
-  box-shadow: var(--shadow-lg);
-  border-radius: 50%;
+.inStore .rowQty {
+  color: var(--color-text);
+  font-size: var(--font-size-md);
 }
 
-.fab > span {
-  width: 3.25rem;
-  height: 3.25rem;
+.inStore .emoji {
+  width: 2rem;
+  font-size: 1.625rem;
 }
 
-.addForm {
-  display: grid;
-  gap: var(--space-3);
+.inStore .tick {
+  width: 1.625rem;
+  height: 1.625rem;
 }
 
+/* Tablette : le sélecteur et la progression partagent la ligne ; sections sur deux colonnes. */
 @media (min-width: 768px) {
-  .grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: var(--space-3);
+  .head {
+    flex-direction: row;
+    align-items: center;
+    gap: var(--space-5);
   }
 
-  .tileLabel {
-    min-height: 7rem;
-  }
-}
-
-/* Écran large : les rayons à gauche, la liste à droite. */
-@media (min-width: 1000px) and (min-height: 540px) {
-  .grid {
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-  }
-
-  .layout {
-    display: grid;
-    grid-template-columns: minmax(11rem, 14rem) minmax(0, 1fr);
-    grid-template-rows: minmax(0, 1fr);
-    align-items: stretch;
-    gap: var(--space-6);
-  }
-
-  .layout .rayons {
-    flex-direction: column;
-    gap: 2px;
-    overflow: hidden auto;
-    padding: 0;
-  }
-
-  .layout .rayons[data-fade-start],
-  .layout .rayons[data-fade-end] {
-    mask-image: none;
-  }
-
-  .layout .rayons [role='tab'] {
+  .head > nav {
     flex: none;
-    justify-content: flex-start;
-    width: 100%;
-    padding: 0 var(--space-4);
-    border-radius: var(--radius-md);
+    width: 20rem;
   }
 
-  .layout .rayons [role='tab'] .count {
-    margin-left: auto;
+  .progress {
+    flex: 1;
+    max-width: 28rem;
   }
 
-  .fab {
-    right: var(--space-3);
-    bottom: var(--space-3);
+  .chip {
+    flex: 0 0 3.25rem;
+  }
+
+  .sections {
+    display: block;
+    column-count: 2;
+    column-gap: var(--space-3);
+  }
+
+  .group {
+    margin-bottom: var(--space-3);
+    break-inside: avoid;
+  }
+
+  .groupHead {
+    position: static;
   }
 }
 
-@media (min-width: 1280px) {
-  .grid {
-    grid-template-columns: repeat(6, minmax(0, 1fr));
-  }
-
-  .emoji {
-    font-size: 2.75rem;
+@media (min-width: 1100px) {
+  .sections {
+    column-count: 3;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .leaving .tileLabel {
+  .leaving {
     animation: none;
   }
 }
