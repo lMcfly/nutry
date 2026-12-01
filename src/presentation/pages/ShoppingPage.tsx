@@ -6,14 +6,11 @@ import type { Aisle } from '@domain/recipe';
 import type { ShoppingItem } from '@domain/shopping';
 import { formatIngredient, formatIngredientText, ingredientEmoji } from '@domain/shopping';
 import { useDependencies } from '../app/dependencies';
-import { Button } from '../components/Button';
-import { Card } from '../components/Card';
 import {
   BasketIcon,
   CheckIcon,
   ChevronDownIcon,
   MoreIcon,
-  PlusIcon,
   RecycleIcon,
   ShareIcon,
   TrashIcon,
@@ -21,13 +18,10 @@ import {
 import { ListGroup, ListRow } from '../components/ListRow';
 import { useMediaQuery } from '../hooks/useMediaQuery';
 import { EmptyState } from '../components/EmptyState';
-import { Field, SelectField } from '../components/Field';
 import { Notice } from '../components/Notice';
 import { Page } from '../components/Page';
 import { RoundIconButton } from '../components/RoundIconButton';
 import { ScrollArea } from '../components/ScrollArea';
-import { SegmentedTabs } from '../components/SegmentedTabs';
-import { panelId, tabId } from '../components/tabIds';
 import { Sheet } from '../components/Sheet';
 import { useToast } from '../components/Toast';
 import { FoodSwitch } from '../features/food/FoodSwitch';
@@ -54,50 +48,53 @@ function itemParts(item: ShoppingItem): { name: string; amount?: string } {
 
 const capitalize = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
 
-/** Durée de l'animation « dans le panier » avant que la tuile ne rejoigne la section repliable. */
-const LEAVE_MS = 420;
+/** Durée de l'animation « dans le panier » avant que la ligne ne rejoigne la section repliable. */
+const LEAVE_MS = 460;
 
-interface TileProps {
+const sectionDomId = (key: string): string => `rayon-${key}`;
+
+interface RowProps {
   readonly item: ShoppingItem;
   readonly leaving: boolean;
   readonly onToggle: (item: ShoppingItem) => void;
   readonly onRemove: (item: ShoppingItem) => void;
 }
 
-/** Tuile d'un article : gros emoji, nom, quantité. La toucher la coche (vraie case à cocher). */
-function ShoppingTile({ item, leaving, onToggle, onRemove }: TileProps) {
+/** Ligne compacte d'un article : rond, emoji, nom, quantité à droite. Toute la ligne est la case. */
+function ShoppingRow({ item, leaving, onToggle, onRemove }: RowProps) {
   const parts = itemParts(item);
   const name = capitalize(parts.name);
   const accessibleName = parts.amount === undefined ? name : `${name}, ${parts.amount}`;
   const emoji = ingredientEmoji(item.name) ?? SECTION_EMOJIS[item.section];
+  const checked = item.checked;
   return (
     <li
-      className={`${styles.tile} ${item.checked ? styles.checked : ''} ${leaving ? styles.leaving : ''}`}
+      className={`${styles.row} ${checked ? styles.checked : ''} ${leaving ? styles.leaving : ''}`}
     >
-      <label className={styles.tileLabel}>
+      <label className={styles.rowLabel}>
         <input
           type="checkbox"
-          className={styles.tileBox}
-          checked={item.checked}
+          className={styles.rowBox}
+          checked={checked}
           aria-label={accessibleName}
           onChange={() => {
             onToggle(item);
           }}
         />
-        <span className={styles.emoji} aria-hidden="true">
-          {emoji}
-        </span>
-        <span className={styles.tileName} aria-hidden="true">
-          {name}
-        </span>
-        {parts.amount !== undefined && (
-          <span className={styles.tileQty} aria-hidden="true">
-            {parts.amount}
-          </span>
-        )}
         <span className={styles.tick} aria-hidden="true">
           <CheckIcon size={14} />
         </span>
+        <span className={styles.emoji} aria-hidden="true">
+          {emoji}
+        </span>
+        <span className={styles.rowName} aria-hidden="true">
+          {name}
+        </span>
+        {parts.amount !== undefined && (
+          <span className={styles.rowQty} aria-hidden="true">
+            {parts.amount}
+          </span>
+        )}
       </label>
       {item.manual && (
         <button
@@ -112,36 +109,6 @@ function ShoppingTile({ item, leaving, onToggle, onRemove }: TileProps) {
         </button>
       )}
     </li>
-  );
-}
-
-/** Anneau de progression, sans pourcentage : le chiffre « 12 / 57 » est à côté. */
-function ProgressRing({ done, total }: { done: number; total: number }) {
-  const radius = 15;
-  const circumference = 2 * Math.PI * radius;
-  const ratio = total === 0 ? 0 : done / total;
-  return (
-    <svg className={styles.ring} viewBox="0 0 36 36" aria-hidden="true" focusable="false">
-      <circle cx="18" cy="18" r={radius} className={styles.ringTrack} />
-      <circle
-        cx="18"
-        cy="18"
-        r={radius}
-        className={styles.ringValue}
-        strokeDasharray={circumference}
-        strokeDashoffset={circumference * (1 - ratio)}
-        transform="rotate(-90 18 18)"
-      />
-      <text
-        x="18"
-        y="18"
-        textAnchor="middle"
-        dominantBaseline="central"
-        className={styles.ringIcon}
-      >
-        🧺
-      </text>
-    </svg>
   );
 }
 
@@ -160,12 +127,12 @@ export function ShoppingPage() {
   const [label, setLabel] = useState('');
   const [aisle, setAisle] = useState<Aisle | ''>('');
   const [resetSeen, setResetSeen] = useState(false);
-  const [adding, setAdding] = useState(false);
   const [menu, setMenu] = useState(false);
   const [sharing, setSharing] = useState(false);
   const [shareBusy, setShareBusy] = useState(false);
-  const [activeKey, setActiveKey] = useState<string | undefined>();
   const [basketOpen, setBasketOpen] = useState(false);
+  /** Mode « En magasin » : texte plus grand, pas d'ajout ni de panier, seulement ce qui reste. */
+  const [inStore, setInStore] = useState(false);
   /** Articles qui viennent d'être cochés : ils jouent leur animation avant de rejoindre le panier. */
   const [leaving, setLeaving] = useState<ReadonlySet<string>>(new Set());
   const leaveTimers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
@@ -251,13 +218,38 @@ export function ShoppingPage() {
     state.status === 'ready' && state.data.status === 'ready' ? state.data : undefined;
   const sections = view?.list.sections ?? [];
   const items = sections.flatMap((s) => s.items);
+  const inBasketItems = items.filter((i) => i.checked && !leaving.has(i.key));
   const inBasket = items.filter((i) => i.checked).length;
   const anyChecked = inBasket > 0;
-  const active = sections.find((s) => s.key === activeKey) ?? sections[0];
-  const toBuy = active?.items.filter((i) => !i.checked || leaving.has(i.key)) ?? [];
-  const inRayonBasket = active?.items.filter((i) => i.checked && !leaving.has(i.key)) ?? [];
+  /** Une section par rayon, avec les articles encore à acheter (ou qui viennent d'être cochés). */
+  const visible = sections
+    .map((section) => ({
+      section,
+      toBuy: section.items.filter((i) => !i.checked || leaving.has(i.key)),
+      left: section.items.filter((i) => !i.checked).length,
+    }))
+    .filter((entry) => entry.toBuy.length > 0);
   const removeItem = (item: ShoppingItem) => {
     void apply(removeShoppingItem(item.key.replace(/^manuel:/, '')));
+  };
+
+  /** Fait défiler jusqu'au rayon et y place le focus (clavier et lecteur d'écran). */
+  const goToSection = (key: string) => {
+    const heading = document.getElementById(sectionDomId(key));
+    if (!heading) return;
+    heading.scrollIntoView({ block: 'start', behavior: reducedMotion ? 'auto' : 'smooth' });
+    heading.focus({ preventScroll: true });
+  };
+
+  const submitAdd = (event: React.FormEvent) => {
+    event.preventDefault();
+    const text = label.trim();
+    if (!text) return;
+    void apply(addShoppingItem({ label: text, ...(aisle === '' ? {} : { aisle }) })).then(() => {
+      toast.show(`« ${text} » ajouté.`, 'success');
+    });
+    setLabel('');
+    setAisle('');
   };
 
   return (
@@ -286,7 +278,42 @@ export function ShoppingPage() {
       }
     >
       <div className={styles.root}>
-        <FoodSwitch current="courses" remaining={view ? items.length - inBasket : undefined} />
+        <div className={styles.head}>
+          <FoodSwitch current="courses" remaining={view ? items.length - inBasket : undefined} />
+          {view && items.length > 0 && (
+            <div className={styles.progress}>
+              <p className={styles.progressText}>
+                {inBasket === items.length ? (
+                  'Tout est dans le panier, bravo !'
+                ) : (
+                  <>
+                    <strong>
+                      {inBasket} / {items.length}
+                    </strong>
+                    <span className="visually-hidden"> dans le panier</span>
+                  </>
+                )}
+              </p>
+              <progress
+                className={styles.bar}
+                max={items.length}
+                value={inBasket}
+                aria-hidden="true"
+              />
+              <button
+                type="button"
+                className={styles.storeMode}
+                aria-pressed={inStore}
+                onClick={() => {
+                  setInStore((on) => !on);
+                }}
+              >
+                <BasketIcon size={16} />
+                En magasin
+              </button>
+            </div>
+          )}
+        </div>
         {view?.reset && !resetSeen && (
           <Notice
             tone="info"
@@ -307,68 +334,55 @@ export function ShoppingPage() {
           </EmptyState>
         )}
 
-        {view && active && (
+        {view && (
           <>
-            <div className={styles.progress}>
-              <ProgressRing done={inBasket} total={items.length} />
-              <p className={styles.progressText}>
-                {items.length > 0 && inBasket === items.length ? (
-                  'Tout est dans le panier, bravo !'
-                ) : (
-                  <>
-                    <strong>
-                      {inBasket} / {items.length}
-                    </strong>{' '}
-                    <span>dans le panier</span>
-                  </>
-                )}
-              </p>
-            </div>
-            <div className={styles.layout}>
-              <SegmentedTabs
-                idPrefix="rayon"
-                className={styles.rayons}
-                label="Rayons"
-                variant="chips"
-                value={active.key}
-                onChange={setActiveKey}
-                tabs={sections.map((section) => {
-                  const left = section.items.filter((i) => !i.checked).length;
-                  return {
-                    id: section.key,
-                    ariaLabel: `${SECTION_SHORT_LABELS[section.key]}, ${left} à acheter sur ${section.items.length}`,
-                    label: (
-                      <>
-                        <span aria-hidden="true">{SECTION_EMOJIS[section.key]}</span>
-                        {SECTION_SHORT_LABELS[section.key]}
-                        <span className={styles.count} aria-hidden="true">
-                          {left}
-                        </span>
-                      </>
-                    ),
-                  };
-                })}
-              />
-              <div
-                data-testid="shopping-list"
-                aria-busy={pending > 0}
-                className={styles.panel}
-                role="tabpanel"
-                id={panelId('rayon', active.key)}
-                aria-labelledby={tabId('rayon', active.key)}
-              >
-                <Card as="section" className={styles.card} aria-labelledby={`rayon-${active.key}`}>
-                  <h2 id={`rayon-${active.key}`} className="visually-hidden">
-                    {SECTION_TITLES[active.key]}
-                  </h2>
-                  <ScrollArea
-                    label={`Articles : ${SECTION_TITLES[active.key]}`}
-                    className={styles.scroll}
+            {visible.length > 1 && (
+              <ScrollArea axis="x" label="Aller au rayon" className={styles.chips}>
+                {visible.map(({ section, left }) => (
+                  <button
+                    key={section.key}
+                    type="button"
+                    className={styles.chip}
+                    aria-label={`${SECTION_SHORT_LABELS[section.key]}, ${left} à acheter`}
+                    onClick={() => {
+                      goToSection(section.key);
+                    }}
                   >
-                    {toBuy.length > 0 ? (
-                      <ul className={styles.grid}>
+                    <span className={styles.chipEmoji} aria-hidden="true">
+                      {SECTION_EMOJIS[section.key]}
+                    </span>
+                    <span className={styles.chipCount} aria-hidden="true">
+                      {left}
+                    </span>
+                  </button>
+                ))}
+              </ScrollArea>
+            )}
+            <div
+              data-testid="shopping-list"
+              aria-busy={pending > 0}
+              className={`${styles.panel} ${inStore ? styles.inStore : ''}`}
+            >
+              <ScrollArea label="Ma liste de courses" className={styles.scroll}>
+                <div className={styles.sections}>
+                  {visible.map(({ section, toBuy, left }) => (
+                    <section
+                      key={section.key}
+                      className={styles.group}
+                      aria-labelledby={sectionDomId(section.key)}
+                    >
+                      <h2 id={sectionDomId(section.key)} tabIndex={-1} className={styles.groupHead}>
+                        <span aria-hidden="true">{SECTION_EMOJIS[section.key]}</span>
+                        <span className={styles.groupTitle}>{SECTION_TITLES[section.key]}</span>
+                        <span className={styles.count}>
+                          <span className="visually-hidden">, </span>
+                          {left}
+                          <span className="visually-hidden"> à acheter</span>
+                        </span>
+                      </h2>
+                      <ul className={styles.list}>
                         {toBuy.map((item) => (
-                          <ShoppingTile
+                          <ShoppingRow
                             key={item.key}
                             item={item}
                             leaving={leaving.has(item.key)}
@@ -377,57 +391,85 @@ export function ShoppingPage() {
                           />
                         ))}
                       </ul>
-                    ) : (
-                      <p className={styles.allDone}>
-                        <span aria-hidden="true">🎉</span> Tout est dans le panier pour ce rayon.
-                      </p>
-                    )}
-                    {inRayonBasket.length > 0 && (
-                      <section className={styles.basket}>
-                        <h3 className={styles.basketTitle}>
-                          <button
-                            type="button"
-                            className={styles.basketToggle}
-                            aria-expanded={basketOpen}
-                            aria-controls="panier-liste"
-                            onClick={() => {
-                              setBasketOpen((open) => !open);
-                            }}
-                          >
-                            Dans le panier ({inRayonBasket.length})
-                            <ChevronDownIcon size={18} className={styles.chevron} />
-                          </button>
-                        </h3>
-                        <ul id="panier-liste" className={styles.grid} hidden={!basketOpen}>
-                          {inRayonBasket.map((item) => (
-                            <ShoppingTile
-                              key={item.key}
-                              item={item}
-                              leaving={false}
-                              onToggle={toggleItem}
-                              onRemove={removeItem}
-                            />
+                    </section>
+                  ))}
+                </div>
+                {visible.length === 0 && (
+                  <p className={styles.allDone}>
+                    <span aria-hidden="true">🎉</span> Tout est dans le panier.
+                  </p>
+                )}
+                {!inStore && (
+                  <form className={styles.add} onSubmit={submitAdd}>
+                    <input
+                      className={styles.addInput}
+                      type="text"
+                      aria-label="Ajouter un article"
+                      placeholder="+ Ajouter un article"
+                      autoComplete="off"
+                      enterKeyHint="done"
+                      value={label}
+                      maxLength={MANUAL_ITEM_MAX_LENGTH}
+                      onChange={(e) => {
+                        setLabel(e.target.value);
+                      }}
+                    />
+                    {label.trim() !== '' && (
+                      <>
+                        <select
+                          className={styles.addAisle}
+                          aria-label="Rayon"
+                          value={aisle}
+                          onChange={(e) => {
+                            setAisle(e.target.value as Aisle | '');
+                          }}
+                        >
+                          <option value="">Divers</option>
+                          {AISLES.map((a) => (
+                            <option key={a} value={a}>
+                              {AISLE_LABELS[a]}
+                            </option>
                           ))}
-                        </ul>
-                      </section>
+                        </select>
+                        <button type="submit" className={styles.addButton}>
+                          Ajouter
+                        </button>
+                      </>
                     )}
-                  </ScrollArea>
-                </Card>
-              </div>
+                  </form>
+                )}
+                {!inStore && inBasketItems.length > 0 && (
+                  <section className={styles.basket}>
+                    <h2 className={styles.basketTitle}>
+                      <button
+                        type="button"
+                        className={styles.basketToggle}
+                        aria-expanded={basketOpen}
+                        aria-controls="panier-liste"
+                        onClick={() => {
+                          setBasketOpen((open) => !open);
+                        }}
+                      >
+                        Dans le panier ({inBasketItems.length})
+                        <ChevronDownIcon size={18} className={styles.chevron} />
+                      </button>
+                    </h2>
+                    <ul id="panier-liste" className={styles.list} hidden={!basketOpen}>
+                      {inBasketItems.map((item) => (
+                        <ShoppingRow
+                          key={item.key}
+                          item={item}
+                          leaving={false}
+                          onToggle={toggleItem}
+                          onRemove={removeItem}
+                        />
+                      ))}
+                    </ul>
+                  </section>
+                )}
+              </ScrollArea>
             </div>
           </>
-        )}
-
-        {view && (
-          <RoundIconButton
-            className={styles.fab}
-            icon={<PlusIcon />}
-            label="Ajouter un article"
-            tone="primary"
-            onClick={() => {
-              setAdding(true);
-            }}
-          />
         )}
       </div>
 
@@ -462,57 +504,6 @@ export function ShoppingPage() {
           setSharing(false);
         }}
       />
-
-      <Sheet
-        open={adding}
-        title="Ajouter un article"
-        onClose={() => {
-          setAdding(false);
-        }}
-      >
-        <form
-          className={styles.addForm}
-          onSubmit={(event) => {
-            event.preventDefault();
-            const text = label.trim();
-            if (!text) return;
-            void apply(addShoppingItem({ label: text, ...(aisle === '' ? {} : { aisle }) })).then(
-              () => {
-                toast.show(`« ${text} » ajouté.`, 'success');
-              },
-            );
-            setLabel('');
-            setAdding(false);
-          }}
-        >
-          <Field
-            label="Article"
-            placeholder="Ex. café, éponges…"
-            value={label}
-            maxLength={MANUAL_ITEM_MAX_LENGTH}
-            onChange={(e) => {
-              setLabel(e.target.value);
-            }}
-          />
-          <SelectField
-            label="Rayon"
-            value={aisle}
-            onChange={(e) => {
-              setAisle(e.target.value as Aisle | '');
-            }}
-          >
-            <option value="">Divers</option>
-            {AISLES.map((a) => (
-              <option key={a} value={a}>
-                {AISLE_LABELS[a]}
-              </option>
-            ))}
-          </SelectField>
-          <Button type="submit" disabled={label.trim() === ''}>
-            Ajouter
-          </Button>
-        </form>
-      </Sheet>
     </Page>
   );
 }

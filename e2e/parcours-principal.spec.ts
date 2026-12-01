@@ -58,19 +58,19 @@ test('parcours principal : onboarding → menu → remplacement → courses → 
   await expect(first.getByRole('heading')).toHaveText(chosen);
   expect(chosen).not.toBe(before);
 
-  // Courses : un onglet par rayon (dans l'ordre du magasin), la liste du rayon actif en carte.
+  // Courses : une liste groupée par rayon (dans l'ordre du magasin), des raccourcis, lignes compactes.
   await page.getByRole('link', { name: 'Courses' }).click();
   await expect(page.getByRole('heading', { name: 'Mes courses', level: 1 })).toBeVisible();
-  const rayons = page.getByRole('tablist', { name: 'Rayons' }).getByRole('tab');
+  const rayons = page.getByRole('region', { name: 'Aller au rayon' }).getByRole('button');
   await expect(rayons.first()).toHaveAccessibleName(/^Fruits et légumes/);
-  await expect(page.getByRole('heading', { level: 2 })).toContainText('Fruits et légumes');
+  await expect(page.getByRole('heading', { level: 2 }).first()).toContainText('Fruits et légumes');
   const fruits = page.getByTestId('shopping-list');
-  // Tuiles : un gros emoji, le nom et la quantité ; la case porte le nom complet.
+  // Lignes : emoji, nom, quantité à droite ; la case porte le nom complet.
   const itemName = (await fruits.getByRole('checkbox').first().getAttribute('aria-label')) ?? '';
   expect(itemName).toMatch(/\S/);
   await fruits.getByRole('checkbox', { name: itemName }).click();
   await expect(page.getByText(/^1 \/ \d+$/)).toBeVisible();
-  // La tuile cochée rejoint la section repliable « Dans le panier (1) ».
+  // La ligne cochée rejoint la section repliable « Dans le panier (1) ».
   const basket = page.getByRole('button', { name: 'Dans le panier (1)' });
   await expect(basket).toHaveAttribute('aria-expanded', 'false');
   // Premier geste du jour : Nutry gagne sa première feuille.

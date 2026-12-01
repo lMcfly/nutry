@@ -146,9 +146,16 @@ for (const viewport of VIEWPORTS) {
       await page.getByRole('link', { name: 'Courses' }).click();
       await expect(page.getByRole('heading', { name: 'Mes courses', level: 1 })).toBeVisible();
       await expectFits(page, 'Courses');
-      const rayons = page.getByRole('tablist', { name: 'Rayons' }).getByRole('tab');
-      await rayons.nth(1).click();
-      await expectFits(page, 'Courses, 2e rayon');
+      const rayons = page.getByRole('region', { name: 'Aller au rayon' }).getByRole('button');
+      // Écran bas (< 760 px) : les raccourcis de rayons laissent la place aux articles.
+      if ((viewport.size?.height ?? 915) >= 760) {
+        await rayons.nth(1).click();
+        await expectFits(page, 'Courses, 2e rayon');
+      } else {
+        await expect(rayons.first()).toBeHidden();
+      }
+      await page.getByRole('button', { name: 'En magasin' }).click();
+      await expectFits(page, 'Courses, en magasin');
 
       // Moi : Chez Nutry, la pièce et ses objets de progrès, réglages dans le ⚙ (ADR 0016).
       await page.getByRole('link', { name: 'Moi' }).click();
@@ -388,12 +395,11 @@ test.describe('Texte zoomé, clavier ouvert, explication dépliée', () => {
     await completeOnboarding(page);
 
     await page.getByRole('link', { name: 'Courses' }).click();
-    await page.getByRole('button', { name: 'Ajouter un article' }).click();
-    const add = page.getByRole('dialog', { name: 'Ajouter un article' });
-    await add.getByLabel('Article').fill('Pommes');
-    await expectReachable(add.getByLabel('Article'));
-    await expectReachable(add.getByRole('button', { name: 'Ajouter', exact: true }));
-    await page.keyboard.press('Escape');
+    const add = page.getByRole('textbox', { name: 'Ajouter un article' });
+    await add.scrollIntoViewIfNeeded();
+    await add.fill('Pommes');
+    await expectReachable(add);
+    await expectReachable(page.getByRole('button', { name: 'Ajouter', exact: true }));
 
     await page.getByRole('link', { name: 'Moi' }).click();
     await page.getByRole('button', { name: 'Ma mesure de la semaine' }).click();
