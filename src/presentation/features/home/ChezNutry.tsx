@@ -1,33 +1,34 @@
-import { useState } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { CompanionView, HomeView } from '@application/usecases';
 import { ROOM_SLOTS, SLOT_LABELS, findHomeItem } from '@domain/home';
 import type { HomeItemId, RoomId, SlotId } from '@domain/home';
 import { useDependencies } from '../../app/dependencies';
 import { Button } from '../../components/Button';
 import { useToast } from '../../components/Toast';
-import { BasketIcon, PaletteIcon, StarIcon, TargetIcon } from '../../components/icons';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { useCelebrationCheck } from '../companion/Celebration';
 import { CustomizeSheet } from '../companion/CustomizeSheet';
 import { ProgressSheets, useProgressData } from '../progress/ProgressCards';
 import type { ProgressSheetId } from '../progress/ProgressCards';
-import type { FixtureId } from './geometry';
+import { MealCarousel } from '../week/MealCarousel';
+import type { FixtureId, Insets } from './geometry';
+import { Dock, LockedRoom, MissionBubble, RoomDots, StatusPills } from './HomeHud';
+import { roomLabel } from './homeLabels';
+import type { DockAction } from './HomeHud';
 import { HomeRoom } from './HomeRoom';
 import {
-  LevelBar,
   MissionList,
   MissionsSheet,
-  RoomSwitcher,
   SeriesSheet,
   SportCornerSheet,
   TrophiesSheet,
+  TrophyShelf,
   useDeclareMission,
 } from './HomeSheets';
-import { seedsText } from './homeLabels';
 import { ShopSheet } from './ShopSheet';
 import styles from './ChezNutry.module.css';
 
-type HomeSheet = 'boutique' | 'missions' | 'succes' | 'nutry' | 'serie' | 'sport';
+type HomeSheet = DockAction | 'serie' | 'sport';
 
 /** Surfaces : un seul emplacement possible, l'objet se pose directement. */
 const SURFACES: readonly SlotId[] = ['murs', 'sol', 'fenetre'];
@@ -39,9 +40,34 @@ interface ChezNutryProps {
   readonly onCompanion: (companion: CompanionView) => void;
 }
 
+/** Hauteur des bandeaux flottants (haut et bas) : la pièce s'y prolonge sans s'y cacher. */
+function useInsets(): [React.RefObject<HTMLDivElement>, React.RefObject<HTMLDivElement>, Insets] {
+  const top = useRef<HTMLDivElement>(null);
+  const bottom = useRef<HTMLDivElement>(null);
+  const [insets, setInsets] = useState<Insets>({ top: 0, bottom: 0 });
+  useLayoutEffect(() => {
+    const measure = () => {
+      const t = top.current?.offsetHeight ?? 0;
+      const b = bottom.current?.offsetHeight ?? 0;
+      setInsets((i) => (i.top === t && i.bottom === b ? i : { top: t, bottom: b }));
+    };
+    measure();
+    if (typeof ResizeObserver === 'undefined') return undefined;
+    const observer = new ResizeObserver(measure);
+    if (top.current) observer.observe(top.current);
+    if (bottom.current) observer.observe(bottom.current);
+    return () => {
+      observer.disconnect();
+    };
+  }, []);
+  return [top, bottom, insets];
+}
+
 /**
- * L'appartement de Nutry (ADR 0016) : sélecteur de pièces, la pièce vivante, niveau et
- * graines, puis Boutique, Missions, Succès et Nutry. Les objets de progrès ouvrent leurs feuilles.
+ * L'appartement de Nutry (ADR 0016) : la pièce occupe tout l'écran, on glisse d'une pièce à
+ * l'autre ; par-dessus, des pastilles (niveau, graines), la mission du jour dans une petite
+ * bulle, les points des pièces et un dock (Boutique, Missions, Succès, Nutry). Sur ordinateur,
+ * un panneau compact à droite garde les missions du jour et la vitrine des succès.
  */
 export function ChezNutry({ home, companion, onHome, onCompanion }: ChezNutryProps) {
   const { placeHomeItem } = useDependencies();
@@ -54,10 +80,16 @@ export function ChezNutry({ home, companion, onHome, onCompanion }: ChezNutryPro
   const [progressSheet, setProgressSheet] = useState<ProgressSheetId | undefined>();
   const [placing, setPlacing] = useState<{ itemId: HomeItemId; slots: readonly SlotId[] }>();
   const declare = useDeclareMission(onHome);
+  const [hudTop, hudBottom, insets] = useInsets();
 
-  const current = home.rooms.find((r) => r.id === room) ?? home.rooms[0];
+  const current = home.rooms.find((r) => r.id === room);
+  const openRoom: RoomId = current?.unlocked ? room : 'salon';
   const pending = home.daily.filter((m) => !m.done).length;
   const next = home.daily.find((m) => !m.done);
+  const items = useMemo(
+    () => home.rooms.map((r) => ({ id: r.id, label: roomLabel(r) })),
+    [home.rooms],
+  );
 
   const place = async (target: RoomId, slot: SlotId, itemId: HomeItemId) => {
     const result = await placeHomeItem({ room: target, slot, itemId });
@@ -76,7 +108,7 @@ export function ChezNutry({ home, companion, onHome, onCompanion }: ChezNutryPro
     setSheet(undefined);
     if (!item) return;
     // Pièce affichée si elle a un emplacement compatible, sinon le salon.
-    const target = item.slots.some((s) => ROOM_SLOTS[room].includes(s)) ? room : 'salon';
+    const target = item.slots.some((s) => ROOM_SLOTS[openRoom].includes(s)) ? openRoom : 'salon';
     setRoom(target);
     const slots = item.slots.filter((s) => ROOM_SLOTS[target].includes(s));
     const only = slots[0];
@@ -94,178 +126,122 @@ export function ChezNutry({ home, companion, onHome, onCompanion }: ChezNutryPro
   };
 
   const placingItem = placing ? findHomeItem(placing.itemId) : undefined;
+  const close = () => {
+    setSheet(undefined);
+  };
 
   return (
     <section className={styles.home} aria-label="Chez Nutry">
-      <div className={styles.main}>
-        {placing && placingItem ? (
-          <div className={styles.placing} role="status">
-            <span>
-              Où poser <strong>{placingItem.label.toLowerCase()}</strong> ? Touche un emplacement :{' '}
-              {placing.slots.map((s) => SLOT_LABELS[s]).join(', ')}.
-            </span>
-            <Button
-              small
-              variant="ghost"
-              onClick={() => {
-                setPlacing(undefined);
-              }}
-            >
-              Annuler
-            </Button>
-          </div>
-        ) : (
-          <RoomSwitcher home={home} value={room} onChange={setRoom} />
-        )}
-        {current && (
-          <HomeRoom
-            room={current.id}
-            layout={current.layout}
-            period={home.period}
-            season={home.season}
-            fixtures={home.fixtures}
-            companion={companion}
-            onFixture={openFixture}
-            placing={placing}
-            onPlace={(slot) => {
-              if (placing) void place(current.id, slot, placing.itemId);
+      <div className={styles.scene}>
+        <MealCarousel
+          items={items}
+          activeId={room}
+          onActiveChange={(id) => {
+            if (!placing) setRoom(id as RoomId);
+          }}
+          label="L’appartement de Nutry"
+          itemRole="pièce"
+          testId="rooms"
+          className={styles.rooms}
+          renderItem={(id, active) => {
+            const r = home.rooms.find((x) => x.id === id);
+            if (!r) return null;
+            return (
+              <div className={styles.card} data-active={active}>
+                {r.unlocked ? (
+                  <HomeRoom
+                    room={r.id}
+                    layout={r.layout}
+                    period={home.period}
+                    season={home.season}
+                    fixtures={home.fixtures}
+                    companion={companion}
+                    onFixture={openFixture}
+                    active={active}
+                    insets={insets}
+                    placing={active ? placing : undefined}
+                    onPlace={(slot) => {
+                      if (placing) void place(r.id, slot, placing.itemId);
+                    }}
+                  />
+                ) : (
+                  <LockedRoom room={r} />
+                )}
+              </div>
+            );
+          }}
+        />
+
+        <div ref={hudTop} className={styles.hudTop}>
+          <StatusPills home={home} />
+          {placing && placingItem ? (
+            <div className={styles.placing} role="status">
+              <span>
+                Où poser <strong>{placingItem.label.toLowerCase()}</strong> ? Touche un emplacement
+                : {placing.slots.map((s) => SLOT_LABELS[s]).join(', ')}.
+              </span>
+              <Button
+                small
+                variant="secondary"
+                onClick={() => {
+                  setPlacing(undefined);
+                }}
+              >
+                Annuler
+              </Button>
+            </div>
+          ) : (
+            !wide && next && <MissionBubble key={next.id} mission={next} onDeclare={declare} />
+          )}
+        </div>
+
+        <div ref={hudBottom} className={styles.hudBottom}>
+          <RoomDots
+            home={home}
+            value={room}
+            onChange={(id) => {
+              if (!placing) setRoom(id);
             }}
           />
-        )}
+          <Dock pending={pending} onOpen={setSheet} />
+        </div>
       </div>
 
-      <div className={styles.side}>
-        <div className={styles.status}>
-          <span className={styles.level} aria-hidden="true">
-            Niv. {home.level}
-          </span>
-          <LevelBar home={home} />
-          <span
-            className={styles.seeds}
-            role="img"
-            aria-label={`Tu as ${seedsText(home.seeds)}`}
-            data-seeds={home.seeds}
-            data-testid="seeds"
-          >
-            <span aria-hidden="true">🌱</span> {home.seeds}
-          </span>
-        </div>
-
-        {!wide && next && (
-          <div className={styles.next}>
-            <MissionList missions={[next]} onDeclare={declare} />
-          </div>
-        )}
-
-        {wide && (
-          <section className={styles.today} aria-labelledby="today-title">
-            <h2 id="today-title" className={styles.todayTitle}>
+      {wide && (
+        <aside className={styles.panel} aria-label="Missions et succès">
+          <section className={styles.panelCard} aria-labelledby="today-title">
+            <h2 id="today-title" className={styles.panelTitle}>
               Missions du jour
             </h2>
-            <MissionList missions={home.daily} onDeclare={declare} />
+            <MissionList missions={home.daily} onDeclare={declare} compact />
           </section>
-        )}
-
-        <div className={styles.actions}>
-          <button
-            type="button"
-            className={styles.action}
-            onClick={() => {
-              setSheet('boutique');
-            }}
-          >
-            <BasketIcon />
-            Boutique
-          </button>
-          <button
-            type="button"
-            className={styles.action}
-            aria-label={pending > 0 ? `Missions, ${pending} à faire aujourd’hui` : 'Missions'}
-            onClick={() => {
-              setSheet('missions');
-            }}
-          >
-            <span className={styles.iconWrap}>
-              <TargetIcon />
-              {pending > 0 && (
-                <span className={styles.badge} aria-hidden="true">
-                  {pending}
-                </span>
-              )}
-            </span>
-            Missions
-          </button>
-          <button
-            type="button"
-            className={styles.action}
-            onClick={() => {
-              setSheet('succes');
-            }}
-          >
-            <StarIcon />
-            Succès
-          </button>
-          <button
-            type="button"
-            className={styles.action}
-            aria-label="Personnaliser Nutry"
-            onClick={() => {
-              setSheet('nutry');
-            }}
-          >
-            <PaletteIcon />
-            Nutry
-          </button>
-        </div>
-      </div>
+          <section className={styles.panelCard} aria-labelledby="shelf-title">
+            <h2 id="shelf-title" className={styles.panelTitle}>
+              Mes succès
+            </h2>
+            <TrophyShelf home={home} />
+          </section>
+        </aside>
+      )}
 
       <ShopSheet
         open={sheet === 'boutique'}
         home={home}
-        room={room}
+        room={openRoom}
         companion={companion}
-        onClose={() => {
-          setSheet(undefined);
-        }}
+        onClose={close}
         onChange={onHome}
         onCompanion={onCompanion}
         onPlace={startPlacing}
       />
-      <MissionsSheet
-        open={sheet === 'missions'}
-        home={home}
-        onChange={onHome}
-        onClose={() => {
-          setSheet(undefined);
-        }}
-      />
-      <TrophiesSheet
-        open={sheet === 'succes'}
-        home={home}
-        onClose={() => {
-          setSheet(undefined);
-        }}
-      />
-      <SeriesSheet
-        open={sheet === 'serie'}
-        companion={companion}
-        onClose={() => {
-          setSheet(undefined);
-        }}
-      />
-      <SportCornerSheet
-        open={sheet === 'sport'}
-        home={home}
-        onClose={() => {
-          setSheet(undefined);
-        }}
-      />
+      <MissionsSheet open={sheet === 'missions'} home={home} onChange={onHome} onClose={close} />
+      <TrophiesSheet open={sheet === 'succes'} home={home} onClose={close} />
+      <SeriesSheet open={sheet === 'serie'} companion={companion} onClose={close} />
+      <SportCornerSheet open={sheet === 'sport'} home={home} onClose={close} />
       <CustomizeSheet
         open={sheet === 'nutry'}
         companion={companion}
-        onClose={() => {
-          setSheet(undefined);
-        }}
+        onClose={close}
         onSaved={onCompanion}
       />
       {progress.state.status === 'ready' && (

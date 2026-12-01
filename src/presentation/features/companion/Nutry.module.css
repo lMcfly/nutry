@@ -33,6 +33,10 @@
   animation: blink 5.5s ease-in-out infinite;
 }
 
+.gaze {
+  transition: transform 0.5s var(--ease-out);
+}
+
 .hop {
   animation: hop 0.7s var(--ease-out) 1;
   transform-origin: center bottom;
@@ -87,6 +91,10 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .gaze {
+    transition: none;
+  }
+
   .float,
   .eyes,
   .hop,

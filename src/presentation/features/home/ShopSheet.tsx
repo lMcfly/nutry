@@ -16,6 +16,7 @@ import { Nutry } from '../companion/Nutry';
 import { ItemThumb } from './drawings';
 import { unlockText } from './homeLabels';
 import { Room } from './Room';
+import { useSceneView } from './useSceneView';
 import styles from './ShopSheet.module.css';
 
 interface ShopSheetProps {
@@ -68,6 +69,7 @@ export function ShopSheet({
   const [category, setCategory] = useState<ItemCategory>('meubles');
   const [selected, setSelected] = useState<ShopItemId | undefined>();
   const [busy, setBusy] = useState(false);
+  const [previewRef, previewView] = useSceneView<HTMLDivElement>();
 
   useEffect(() => {
     if (open) setSelected(undefined);
@@ -172,7 +174,7 @@ export function ShopSheet({
       footer={action}
     >
       <div className={styles.layout}>
-        <div className={styles.preview} data-testid="shop-preview">
+        <div ref={previewRef} className={styles.preview} data-testid="shop-preview">
           {item?.kind === 'tenue' || category === 'tenues' ? (
             <div className={styles.nutryPreview}>
               <Nutry
@@ -187,6 +189,7 @@ export function ShopSheet({
               layout={previewLayout}
               period={home.period === 'nuit' ? 'soir' : home.period}
               season={home.season}
+              view={previewView}
               className={styles.previewRoom}
             />
           )}

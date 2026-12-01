@@ -1,10 +1,11 @@
 import { render, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { HOME_ITEM_IDS, HOME_TEXTS, ROOM_IDS } from '@domain/home';
+import { HOME_ITEMS, HOME_ITEM_IDS, HOME_TEXTS, ROOM_IDS, ROOM_SLOTS } from '@domain/home';
 import { SEASONS } from '@domain/season';
 import { MePage } from '../../pages/MePage';
 import { TEST_PROFILE, createTestUseCases, renderScreen } from '../../testing/renderApp';
-import { ITEM_DRAWINGS, ItemThumb } from './drawings';
+import { ITEM_DRAWINGS, ItemThumb, placement } from './drawings';
+import { SAFE, slotPlace, viewBoxFor } from './geometry';
 import { Room } from './Room';
 import roomCss from './Room.module.css?raw';
 import homeRoomCss from './HomeRoom.module.css?raw';
@@ -39,6 +40,31 @@ describe('Chez Nutry (onglet Moi)', () => {
     expect(screen.getByRole('button', { name: /Cuisine, s’ouvre au niveau 2/ })).toBeVisible();
     expect(screen.getByRole('img', { name: 'Tu as 0 graine' })).toBeVisible();
     expect(document.body.textContent).not.toMatch(/\d\s?%/);
+    // Dock : quatre boutons ronds nommés ; la pièce affichée est marquée dans les points.
+    const dock = screen.getByRole('group', { name: 'Actions de Chez Nutry' });
+    expect(within(dock).getAllByRole('button')).toHaveLength(4);
+    expect(screen.getByRole('button', { name: 'Salon' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('pièces : glisser ou toucher un point ; une pièce fermée montre sa porte et son niveau', async () => {
+    const { user } = renderScreen(<MePage />);
+    await user.click(await screen.findByRole('button', { name: /Cuisine, s’ouvre au niveau 2/ }));
+    expect(screen.getByRole('button', { name: /Cuisine, s’ouvre au niveau 2/ })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    expect(screen.getByText(/La cuisine s’ouvre au niveau 2/)).toBeInTheDocument();
+  });
+
+  it('la mission du jour tient dans une petite bulle repliable', async () => {
+    const { user } = renderScreen(<MePage />);
+    const fold = await screen.findByRole('button', { name: 'Replier la mission du jour' });
+    expect(fold).toHaveAttribute('aria-expanded', 'true');
+    await user.click(fold);
+    expect(screen.getByRole('button', { name: /^Mission du jour :/ })).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    );
   });
 
   it('toucher Nutry le fait parler ; toucher un objet aussi', async () => {
@@ -208,6 +234,54 @@ describe('dessins de la maison', () => {
     for (const css of [roomCss, homeRoomCss]) {
       expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\)/);
     }
-    expect(homeRoomCss).toMatch(/\.wander,\s*\.wanderSeat,\s*\.hop/);
+    expect(homeRoomCss).toMatch(/\.body,\s*\.walking \.body,\s*\.asleep \.body,\s*\.hop/);
+    expect(homeRoomCss).toMatch(/\.actor \{\s*transition: none;/);
+  });
+
+  it('la lumière suit le moment : soleil le jour, lune la nuit, lampes le soir', () => {
+    const { container, unmount } = render(
+      <Room room="salon" layout={{ plafond: 'suspension-rotin' }} period="jour" season="ete" />,
+    );
+    expect(container.querySelector('[data-testid="sun"]')).not.toBeNull();
+    unmount();
+    const night = render(
+      <Room room="salon" layout={{ plafond: 'suspension-rotin' }} period="nuit" season="hiver" />,
+    );
+    expect(night.container.querySelectorAll('[data-testid="sun"]')).toHaveLength(1);
+    expect(night.container.querySelector('circle[r="130"]')).not.toBeNull();
+  });
+});
+
+describe('géométrie de la scène', () => {
+  it('la partie utile de la pièce reste visible, quel que soit le format', () => {
+    for (const [w, h, top, bottom] of [
+      [393, 620, 100, 120],
+      [360, 430, 100, 120],
+      [800, 900, 60, 120],
+      [860, 760, 50, 120],
+    ] as const) {
+      const view = viewBoxFor(w, h, { top, bottom });
+      expect(view.x, `${w}×${h}`).toBeLessThanOrEqual(SAFE.x0 + 0.01);
+      expect(view.x + view.w).toBeGreaterThanOrEqual(SAFE.x1 - 0.01);
+      expect(view.y).toBeLessThanOrEqual(SAFE.y0 + 0.01);
+      expect(view.y + view.h).toBeGreaterThanOrEqual(SAFE.y1 - 0.01);
+      // Même format que l'écran : la pièce remplit sans bandes vides.
+      expect(view.w / view.h).toBeCloseTo(w / h, 5);
+    }
+  });
+
+  it('les objets restent dans leur encombrement maximal, quelle que soit la combinaison', () => {
+    for (const room of ROOM_IDS) {
+      for (const item of HOME_ITEMS) {
+        for (const slot of item.slots) {
+          if (!ROOM_SLOTS[room].includes(slot) || ['murs', 'sol', 'fenetre'].includes(slot))
+            continue;
+          const where = placement(room, slot, item.id);
+          const place = slotPlace(room, slot);
+          expect(where?.box[2], `${item.id} ${slot}`).toBeLessThanOrEqual(place.maxW + 0.01);
+          if (place.maxH > 0) expect(where?.box[3]).toBeLessThanOrEqual(place.maxH + 0.01);
+        }
+      }
+    }
   });
 });

@@ -69,7 +69,9 @@ async function measure(page: Page): Promise<Fit> {
     let lowest = 0;
     // Seules les feuilles de l'arbre comptent : les conteneurs s'étirent jusqu'en bas.
     main?.querySelectorAll('*').forEach((el) => {
-      if (el.childElementCount > 0) return;
+      // Une illustration compte comme un tout : ses tracés (découpés par le cadre) n'en sortent pas.
+      if (el.parentElement?.closest('svg')) return;
+      if (el.childElementCount > 0 && el.tagName.toLowerCase() !== 'svg') return;
       const r = el.getBoundingClientRect();
       if (r.height > 0 && r.width > 0) lowest = Math.max(lowest, r.bottom);
     });
@@ -162,6 +164,17 @@ for (const viewport of VIEWPORTS) {
       }
       for (const action of ['Boutique', /^Missions/, 'Succès', 'Personnaliser Nutry']) {
         await expectReachable(page.getByRole('button', { name: action }));
+      }
+      // La pièce est la vedette : grande sur téléphone, Nutry vers 20 % de sa hauteur.
+      const stage = await page.getByTestId('home-room').boundingBox();
+      const nutry = await page.getByRole('button', { name: /^Nutry/ }).boundingBox();
+      const screenHeight = page.viewportSize()?.height ?? 0;
+      if (!viewport.rail && stage) {
+        expect(stage.height / screenHeight, 'hauteur de la pièce').toBeGreaterThan(0.6);
+      }
+      if (stage && nutry) {
+        expect(nutry.height / stage.height, 'taille de Nutry').toBeGreaterThan(0.15);
+        expect(nutry.height / stage.height, 'taille de Nutry').toBeLessThan(0.26);
       }
       for (const [action, dialog] of [
         ['Boutique', 'Boutique'],

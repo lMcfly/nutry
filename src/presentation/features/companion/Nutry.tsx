@@ -11,6 +11,8 @@ interface NutryProps {
   readonly look: CompanionLook;
   readonly mood?: CompanionMood;
   readonly size?: NutrySize;
+  /** Regard : un peu à gauche (-1) ou à droite (1) — Nutry jette un œil aux objets. */
+  readonly gaze?: -1 | 0 | 1;
   readonly className?: string | undefined;
 }
 
@@ -142,7 +144,7 @@ function Mouth({ mood }: { mood: CompanionMood }) {
  * (humeur). SVG pur, animé par CSS (flottement, clignement, rebond) ; les animations sont
  * coupées par `prefers-reduced-motion`.
  */
-export function Nutry({ look, mood = 'content', size = 'm', className }: NutryProps) {
+export function Nutry({ look, mood = 'content', size = 'm', gaze = 0, className }: NutryProps) {
   const uid = useId().replace(/[^a-zA-Z0-9]/g, '');
   const bodyId = `nutry-body-${uid}`;
   const shineId = `nutry-shine-${uid}`;
@@ -222,18 +224,20 @@ export function Nutry({ look, mood = 'content', size = 'm', className }: NutryPr
         <ellipse cx="34" cy="78" rx="7" ry="4.5" fill={tint.cheek} opacity=".55" />
         <ellipse cx="86" cy="78" rx="7" ry="4.5" fill={tint.cheek} opacity=".55" />
 
-        <g className={asleep ? undefined : styles.eyes}>
-          {asleep ? (
-            <>
-              <ClosedEye x={46} y={68} />
-              <ClosedEye x={74} y={68} />
-            </>
-          ) : (
-            <>
-              <Eye style={look.eyes} x={46} y={68} side={-1} />
-              <Eye style={look.eyes} x={74} y={68} side={1} />
-            </>
-          )}
+        <g style={{ transform: `translateX(${gaze * 3.5}px)` }} className={styles.gaze}>
+          <g className={asleep ? undefined : styles.eyes}>
+            {asleep ? (
+              <>
+                <ClosedEye x={46} y={68} />
+                <ClosedEye x={74} y={68} />
+              </>
+            ) : (
+              <>
+                <Eye style={look.eyes} x={46} y={68} side={-1} />
+                <Eye style={look.eyes} x={74} y={68} side={1} />
+              </>
+            )}
+          </g>
         </g>
         <Mouth mood={mood} />
 

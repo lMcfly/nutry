@@ -180,6 +180,33 @@ séance, quiz). Rien ne s'affiche quand la gamification est désactivée.
   le domain à la compilation (`Same<…>`). Export, import atomique et « Tout effacer » couvrent la
   table.
 
+### 11. Refonte visuelle « cozy room » (2026-12-01)
+
+- **Une vraie scène** (`geometry.ts`, `Room.tsx`) : perspective à un point de fuite, coin de
+  pièce visible (mur du fond, murs latéraux, plafond, sol), plinthes, corniche, parquet dont
+  les lames fuient vers le point de fuite, ombres d'angle douces et vignettage. Unités du monde
+  en centimètres : les objets ont une échelle commune (plante en pot à hauteur de canapé).
+- **Lumière** : rayon de soleil oblique depuis la fenêtre, tache des carreaux au sol selon le
+  moment et la saison ; le soir, voile orangé et lampes allumées (halos) ; la nuit, ciel étoilé,
+  clair de lune et applique près de la porte.
+- **Emplacements précis** : chaque emplacement a une ancre, une échelle de perspective et un
+  encombrement maximal (un test vérifie qu'aucun objet n'en sort). Décor fixe : porte en
+  perspective, rideaux, prise, interrupteur, paillasson ; galerie à hauteur d'yeux (tableau de
+  liège « Ma semaine » et cadre), étagère avec les livres favoris, calendrier de la série à côté
+  de la porte.
+- **Cadrage** : une « partie sûre » de la scène est toujours visible ; la vue s'élargit ou
+  s'allonge au format de l'écran, et se prolonge sous l'interface flottante sans s'y cacher.
+- **Nutry en vedette** (~20 % de la hauteur au premier plan) : respire, cligne, regarde les
+  objets, va d'un coin à l'autre (devant, tapis, fenêtre, canapé, plante) en sautillant, plus
+  petit au fond (perspective). Tout s'arrête avec `prefers-reduced-motion`.
+- **Interface minimale** : pastilles translucides (niveau, graines), mission du jour dans une
+  bulle repliable, points des pièces, dock de quatre boutons ronds. On glisse d'une pièce à
+  l'autre (carrousel des repas réutilisé) ; une pièce fermée montre une porte close et son
+  niveau. Ordinateur : grande pièce presque carrée et panneau compact (missions du jour,
+  étagère à trophées).
+- **Objets** : les 50 dessins partagent un contour commun, un dégradé de volume et une ombre
+  de contact (`drawings/kit.tsx`).
+
 ## Conséquences
 
 - Captures : `docs/captures/chez-nutry*.png` (téléphone, boutique, missions, succès, cuisine,

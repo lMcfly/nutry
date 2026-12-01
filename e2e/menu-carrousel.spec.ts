@@ -21,8 +21,15 @@ test('le carrousel laisse voir le bord du repas suivant (environ 10 %)', async (
   await openWeek(page);
   const viewport = page.viewportSize();
   const width = viewport?.width ?? 412;
-  const next = await page.getByTestId('meal-peek').first().boundingBox();
   const current = await activeMeal(page).boundingBox();
+  // Le repas suivant : l'aperçu le plus proche à droite (un repas précédent peut dépasser à gauche).
+  const peeks = await Promise.all(
+    (await page.getByTestId('meal-peek').all()).map((peek) => peek.boundingBox()),
+  );
+  const next =
+    peeks
+      .filter((box) => box !== null && box.x > (current?.x ?? 0))
+      .sort((a, b) => (a?.x ?? 0) - (b?.x ?? 0))[0] ?? null;
   expect(next).not.toBeNull();
   // Le début du repas suivant est dans l'écran : on voit environ 8 à 12 % de sa carte.
   const visible = (width - (next?.x ?? width)) / width;

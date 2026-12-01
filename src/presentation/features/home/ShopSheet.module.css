@@ -8,19 +8,20 @@
 }
 
 .preview {
+  position: relative;
   display: grid;
   flex: none;
   place-items: center;
   height: clamp(8rem, 30dvh, 15rem);
   border-radius: var(--radius-xl);
-  background: var(--color-surface-alt);
+  background: radial-gradient(circle at 50% 40%, #fbf3e6, #efe1cd);
+  box-shadow: inset 0 0 0 1px rgb(58 36 22 / 8%);
   overflow: hidden;
 }
 
 .previewRoom {
-  width: auto;
-  height: 100%;
-  aspect-ratio: 400 / 460;
+  position: absolute;
+  inset: 0;
 }
 
 .nutryPreview {
@@ -75,25 +76,36 @@
 }
 
 .card {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 2px;
+  gap: var(--space-1);
   width: 100%;
-  min-height: 8rem;
-  padding: var(--space-2);
-  border: 1.5px solid var(--color-border);
+  min-height: 8.5rem;
+  padding: var(--space-1) var(--space-1) var(--space-2);
+  border: 1.5px solid transparent;
   border-radius: var(--radius-lg);
   background: var(--color-surface);
+  box-shadow:
+    0 4px 14px rgb(58 36 22 / 8%),
+    0 1px 2px rgb(58 36 22 / 6%);
   color: var(--color-text);
   font: inherit;
   text-align: center;
   cursor: pointer;
+  transition: transform var(--duration-fast) var(--ease-out);
+}
+
+.card:active {
+  transform: scale(0.97);
 }
 
 .card[aria-pressed='true'] {
   border-color: var(--color-primary);
-  box-shadow: 0 0 0 2px var(--color-primary-soft);
+  box-shadow:
+    0 0 0 3px var(--color-primary-soft),
+    0 6px 16px rgb(58 36 22 / 10%);
 }
 
 .card[data-status='locked'] .thumb {
@@ -105,7 +117,10 @@
   display: grid;
   place-items: center;
   width: 100%;
-  height: 4rem;
+  height: 4.25rem;
+  padding: var(--space-1);
+  border-radius: calc(var(--radius-lg) - 4px);
+  background: radial-gradient(circle at 50% 75%, #fbf1e2, #f4e9d8 70%);
 }
 
 .thumbSvg {
@@ -128,13 +143,40 @@
   display: inline-flex;
   align-items: center;
   gap: 2px;
-  color: var(--color-text-muted);
+  margin-top: auto;
+  padding: 1px var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--color-warning-soft);
+  color: var(--color-warning);
   font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
 }
 
 .card[data-status='owned'] .price {
+  background: var(--color-success-soft);
   color: var(--color-success);
+}
+
+.card[data-status='locked'] .price {
+  background: var(--color-surface-alt);
+  color: var(--color-text-muted);
   font-weight: var(--font-weight-medium);
+}
+
+@media (prefers-color-scheme: dark) {
+  :global(:root:not([data-theme='light'])) .thumb {
+    background: radial-gradient(circle at 50% 75%, #3a342c, #2c2822 70%);
+  }
+}
+
+:global(:root[data-theme='dark']) .thumb {
+  background: radial-gradient(circle at 50% 75%, #3a342c, #2c2822 70%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card {
+    transition: none;
+  }
 }
 
 .hint {

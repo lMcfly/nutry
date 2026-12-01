@@ -1,0 +1,370 @@
+/*
+ * Interface flottante de Chez Nutry : pastilles translucides, bulle de mission, points des
+ * pièces et dock. Verre dépoli clair (sombre en thème sombre), texte contrasté (AA).
+ */
+.pills,
+.bubble,
+.dots,
+.dock {
+  --hud-bg: rgb(255 252 246 / 82%);
+  --hud-border: rgb(255 255 255 / 70%);
+  --hud-text: #2a2f2b;
+  --hud-muted: #4f5751;
+  --hud-icon-bg: #ffffff;
+  --hud-shadow: 0 6px 22px rgb(58 36 22 / 16%), 0 1px 2px rgb(58 36 22 / 10%);
+}
+
+@media (prefers-color-scheme: dark) {
+  :global(:root:not([data-theme='light'])) :is(.pills, .bubble, .dots, .dock) {
+    --hud-bg: rgb(24 30 26 / 80%);
+    --hud-border: rgb(255 255 255 / 12%);
+    --hud-text: #eef1ea;
+    --hud-muted: #c3cbc3;
+    --hud-icon-bg: #2a332c;
+    --hud-shadow: 0 6px 22px rgb(0 0 0 / 40%);
+  }
+}
+
+:global(:root[data-theme='dark']) :is(.pills, .bubble, .dots, .dock) {
+  --hud-bg: rgb(24 30 26 / 80%);
+  --hud-border: rgb(255 255 255 / 12%);
+  --hud-text: #eef1ea;
+  --hud-muted: #c3cbc3;
+  --hud-icon-bg: #2a332c;
+  --hud-shadow: 0 6px 22px rgb(0 0 0 / 40%);
+}
+
+.glass {
+  border: 1px solid var(--hud-border);
+  background: var(--hud-bg);
+  box-shadow: var(--hud-shadow);
+  color: var(--hud-text);
+  backdrop-filter: blur(12px) saturate(1.3);
+}
+
+/* Pastilles : niveau à gauche, graines à droite. */
+.pills {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  pointer-events: none;
+}
+
+.pill {
+  composes: glass;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: 2.25rem;
+  padding: 0 var(--space-3) 0 0.3rem;
+  border-radius: var(--radius-pill);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-bold);
+  pointer-events: auto;
+}
+
+.seeds {
+  padding: 0 var(--space-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.levelBadge {
+  display: grid;
+  place-items: center;
+  width: 1.65rem;
+  height: 1.65rem;
+  border-radius: 50%;
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+  font-size: var(--font-size-xs);
+}
+
+.levelText {
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-medium);
+}
+
+.level > span[role='img'] {
+  width: 3.5rem;
+  height: 0.375rem;
+}
+
+/* Bulle de la mission du jour. */
+.bubble {
+  composes: glass;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  max-width: min(100%, 24rem);
+  min-height: var(--touch-small);
+  padding: 0 var(--space-1) 0 0;
+  border-radius: var(--radius-pill);
+  pointer-events: auto;
+}
+
+.bubble[data-open='non'] {
+  padding: 0;
+}
+
+.bubbleToggle {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  min-width: var(--touch-small);
+  height: var(--touch-small);
+  padding: 0 var(--space-1) 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--hud-muted);
+  cursor: pointer;
+}
+
+.bubble[data-open='non'] .bubbleToggle {
+  padding: 0;
+}
+
+.bubbleToggle:focus-visible,
+.bubbleAction:focus-visible,
+.dot:focus-visible,
+.dockButton:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.bubbleEmoji {
+  font-size: 1.25rem;
+  line-height: 1;
+}
+
+.bubbleBody {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.bubbleTitle {
+  overflow: hidden;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
+  line-height: 1.25;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bubbleMeta {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--hud-muted);
+  font-size: 0.75rem;
+}
+
+.bubbleReward {
+  flex: none;
+  padding-right: var(--space-2);
+  color: var(--hud-text);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
+}
+
+.bubbleAction {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+  min-height: 2.25rem;
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+  font: inherit;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
+  cursor: pointer;
+}
+
+/* Points des pièces : la pièce affichée porte son nom. */
+.dots {
+  composes: glass;
+  display: inline-flex;
+  align-items: center;
+  height: var(--touch-small);
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-pill);
+  pointer-events: auto;
+}
+
+.dot {
+  display: grid;
+  place-items: center;
+  min-width: 2rem;
+  height: var(--touch-small);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--hud-text);
+  cursor: pointer;
+}
+
+.dotMark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  width: 0.625rem;
+  height: 0.625rem;
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--hud-text) 34%, transparent);
+  color: var(--hud-bg);
+  transition:
+    width var(--duration-medium) var(--ease-out),
+    background var(--duration-medium) ease;
+}
+
+.dot[data-locked='oui'] .dotMark {
+  width: 0.9rem;
+  height: 0.9rem;
+  background: color-mix(in srgb, var(--hud-text) 22%, transparent);
+  color: var(--hud-text);
+}
+
+.dot[aria-pressed='true'] .dotMark {
+  width: auto;
+  height: 1.75rem;
+  padding: 0 var(--space-3);
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
+}
+
+/* Dock : quatre boutons ronds, icône et libellé. */
+.dock {
+  composes: glass;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-1);
+  width: min(100%, 24rem);
+  padding: 0.375rem var(--space-1) 0.3rem;
+  border-radius: 1.75rem;
+  pointer-events: auto;
+}
+
+.dockButton {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-width: var(--touch-small);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-lg);
+  background: transparent;
+  color: var(--hud-text);
+  font: inherit;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.dockIcon {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 50%;
+  background: var(--hud-icon-bg);
+  box-shadow: 0 2px 6px rgb(58 36 22 / 12%);
+  color: var(--color-primary);
+  transition: transform var(--duration-fast) var(--ease-out);
+}
+
+.dockButton:hover .dockIcon {
+  transform: translateY(-1px);
+}
+
+.dockButton:active .dockIcon {
+  transform: scale(0.94);
+}
+
+.dockLabel {
+  font-size: 0.75rem;
+  font-weight: var(--font-weight-bold);
+  line-height: 1.2;
+}
+
+.badge {
+  position: absolute;
+  top: -0.2rem;
+  right: -0.3rem;
+  display: grid;
+  place-items: center;
+  min-width: 1.2rem;
+  height: 1.2rem;
+  padding: 0 3px;
+  border: 2px solid var(--hud-icon-bg);
+  border-radius: var(--radius-pill);
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+  font-size: 0.6875rem;
+  font-weight: var(--font-weight-bold);
+  line-height: 1;
+}
+
+/* Pièce fermée : porte close, pancarte du niveau. */
+.locked {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  padding: var(--space-5) var(--space-4) 7rem;
+  background: linear-gradient(#efe1cd, #e4d1b8 78%, #d3ab80 78%);
+  color: #2a2f2b;
+  text-align: center;
+}
+
+.lockedArt {
+  width: min(70%, 16rem);
+  max-height: 52%;
+  border-radius: var(--radius-lg);
+}
+
+.lockedSign {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-pill);
+  background: #fffdf8;
+  box-shadow: 0 4px 12px rgb(58 36 22 / 14%);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-bold);
+}
+
+.lockedText {
+  max-width: 18rem;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  line-height: 1.4;
+}
+
+.lockedHint {
+  display: block;
+  color: #4f5751;
+  font-weight: 400;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dotMark,
+  .dockIcon {
+    transition: none;
+  }
+}

@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
+import { swipe } from './gestes';
 import { completeOnboarding, dismissQuiz, seriousViolations } from './helpers';
 
 /** Chez Nutry (ADR 0016) : l'onglet Moi devient l'appartement de Nutry. */
@@ -41,6 +42,32 @@ test('l’appartement : objets de progrès, Nutry qui réagit, pièces verrouill
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: /Cuisine, s’ouvre au niveau 2/ }).click();
   await expect(page.getByText(/au niveau 2/).first()).toBeVisible();
+});
+
+test('pièces : on glisse d’une pièce à l’autre ; le dock et les points sont nommés', async ({
+  page,
+}) => {
+  await openHome(page);
+  const dock = page.getByRole('group', { name: 'Actions de Chez Nutry' });
+  for (const name of ['Boutique', /^Missions/, 'Succès', 'Personnaliser Nutry']) {
+    await expect(dock.getByRole('button', { name })).toBeVisible();
+  }
+  const rooms = page.getByRole('group', { name: 'Pièces' });
+  await expect(rooms.getByRole('button', { name: 'Salon' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  // Glissé vers la gauche sur la pièce : la cuisine (encore fermée) arrive, porte close.
+  const box = await page.getByTestId('rooms').boundingBox();
+  if (!box) throw new Error('pièces introuvables');
+  await swipe(page, -box.width * 0.6, { x: box.x + box.width * 0.8, y: box.y + box.height * 0.45 });
+  await expect(rooms.getByRole('button', { name: /^Cuisine/ })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await expect(page.getByText(/La cuisine s’ouvre au niveau 2/)).toBeVisible();
+  await rooms.getByRole('button', { name: 'Salon' }).click();
+  await expect(page.getByTestId('home-room')).toBeVisible();
 });
 
 test('mission déclarée, achat en boutique puis placement en touchant un emplacement', async ({

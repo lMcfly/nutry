@@ -314,11 +314,13 @@ test('créer une séance en trois touchers, la retoucher, la lancer', async ({ p
   if (await keep.isVisible()) await keep.click();
   // La séance est dans « Ma semaine », aujourd'hui.
   await showSportSpace(page, 'Ma semaine');
+  // Un jour de séance « pecs » prévue, l'onglet et la séance du jour la nomment tous deux.
   await expect(
     page
       .getByRole('tab', { name: 'Pecs' })
-      .or(page.getByTestId('sport-session').filter({ hasText: 'Pecs' })),
-  ).toHaveCount(1);
+      .or(page.getByTestId('sport-session').filter({ hasText: 'Pecs' }))
+      .first(),
+  ).toBeVisible();
 });
 
 test('style par groupe musculaire : la semaine alterne pecs, dos, jambes', async ({ page }) => {

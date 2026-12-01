@@ -18,6 +18,9 @@ interface MealCarouselProps {
   readonly label: string;
   readonly renderItem: (id: string, active: boolean) => ReactNode;
   readonly className?: string | undefined;
+  /** Nature d'un élément, lue par les lecteurs d'écran (« repas », « pièce »…). */
+  readonly itemRole?: string;
+  readonly testId?: string;
 }
 
 /** Cartes réellement dessinées de part et d'autre du centre (les autres sont des places vides). */
@@ -44,6 +47,8 @@ export function MealCarousel({
   label,
   renderItem,
   className,
+  itemRole = 'repas',
+  testId = 'meal-carousel',
 }: MealCarouselProps) {
   const track = useRef<HTMLDivElement>(null);
   /** Élément actuellement au centre du défilement (peut précéder l'état React d'un instant). */
@@ -131,7 +136,7 @@ export function MealCarousel({
       tabIndex={0}
       onScroll={onScroll}
       onKeyDown={onKeyDown}
-      data-testid="meal-carousel"
+      data-testid={testId}
     >
       {items.map((item, position) => {
         const active = position === index;
@@ -141,7 +146,7 @@ export function MealCarousel({
             key={item.id}
             className={styles.slide}
             role="group"
-            aria-roledescription="repas"
+            aria-roledescription={itemRole}
             aria-label={item.label}
             data-active={active}
             onClick={

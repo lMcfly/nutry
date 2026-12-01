@@ -494,16 +494,19 @@ test('captures Chez Nutry : appartement, boutique, missions, succès, sombre, ta
   await page.screenshot({ path: 'docs/captures/chez-nutry-succes.png' });
   await page.keyboard.press('Escape');
 
-  await page.getByRole('button', { name: 'Cuisine' }).click();
-  await page.waitForTimeout(400);
+  // Pièces : les points de pagination (on peut aussi glisser d'une pièce à l'autre).
+  const rooms = page.getByRole('group', { name: 'Pièces' });
+  await rooms.getByRole('button', { name: 'Cuisine' }).click();
+  await page.waitForTimeout(700);
   await page.screenshot({ path: 'docs/captures/chez-nutry-cuisine.png' });
-  await page.getByRole('button', { name: 'Balcon' }).click();
-  await page.waitForTimeout(400);
+  await rooms.getByRole('button', { name: 'Balcon' }).click();
+  await page.waitForTimeout(700);
   await page.screenshot({ path: 'docs/captures/chez-nutry-balcon.png' });
-  await page.getByRole('group', { name: 'Pièces' }).getByRole('button', { name: 'Sport' }).click();
-  await page.waitForTimeout(400);
+  await rooms.getByRole('button', { name: 'Sport' }).click();
+  await page.waitForTimeout(700);
   await page.screenshot({ path: 'docs/captures/chez-nutry-salle-de-sport.png' });
-  await page.getByRole('button', { name: 'Salon' }).click();
+  await rooms.getByRole('button', { name: 'Salon' }).click();
+  await page.waitForTimeout(700);
 
   await page.emulateMedia({ colorScheme: 'dark' });
   await page.waitForTimeout(400);

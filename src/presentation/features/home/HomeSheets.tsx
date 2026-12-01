@@ -1,13 +1,13 @@
 import { Link } from 'react-router-dom';
 import type { CompanionView, HomeView, MissionView } from '@application/usecases';
-import { HOME_TEXTS, ROOM_LABELS, ROOM_UNLOCK_TEXT } from '@domain/home';
+import { HOME_TEXTS, ROOM_UNLOCK_TEXT } from '@domain/home';
 import type { SeedSource } from '@domain/home';
 import { useDependencies } from '../../app/dependencies';
 import { Button } from '../../components/Button';
 import { ScrollArea } from '../../components/ScrollArea';
 import { Sheet } from '../../components/Sheet';
 import { useToast } from '../../components/Toast';
-import { CheckIcon, LockIcon } from '../../components/icons';
+import { CheckIcon } from '../../components/icons';
 import { formatDateFull, plural, unlockPhrase } from '../../i18n/labels';
 import { useCelebrationCheck } from '../companion/Celebration';
 import styles from './HomeSheets.module.css';
@@ -120,16 +120,18 @@ export function useDeclareMission(onChange: (home: HomeView) => void) {
   };
 }
 
-/** Liste de missions (feuille Missions, colonne de l'ordinateur). */
+/** Liste de missions (feuille Missions, panneau de l'ordinateur en version compacte). */
 export function MissionList({
   missions,
   onDeclare,
+  compact = false,
 }: {
   readonly missions: readonly MissionView[];
   readonly onDeclare: (mission: MissionView) => void;
+  readonly compact?: boolean;
 }) {
   return (
-    <ul className={styles.missions}>
+    <ul className={compact ? `${styles.missions} ${styles.compact}` : styles.missions}>
       {missions.map((m) => (
         <MissionRow key={m.id} mission={m} onDeclare={onDeclare} />
       ))}
@@ -218,8 +220,8 @@ export function TrophiesSheet({
         <ul className={styles.showcase}>
           {home.achievements.map((a) => (
             <li key={a.id} className={styles.trophy} data-earned={a.on ? 'oui' : 'non'}>
-              <span className={styles.trophyEmoji} aria-hidden="true">
-                {a.emoji}
+              <span className={styles.trophyStand} aria-hidden="true">
+                <span className={styles.trophyEmoji}>{a.emoji}</span>
               </span>
               <span className={styles.trophyTitle}>{a.title}</span>
               <span className={styles.trophyMeta}>
@@ -296,42 +298,24 @@ export function SportCornerSheet({
   );
 }
 
-const shortRoom = (id: HomeView['rooms'][number]['id']): string =>
-  id === 'salle-de-sport' ? 'Sport' : ROOM_LABELS[id];
-
-/** Choix de la pièce affichée (les pièces verrouillées montrent leur niveau). */
-export function RoomSwitcher({
-  home,
-  value,
-  onChange,
-}: {
-  readonly home: HomeView;
-  readonly value: string;
-  readonly onChange: (room: HomeView['rooms'][number]['id']) => void;
-}) {
-  const toast = useToast();
+/** Petite étagère à trophées (panneau de l'ordinateur) : obtenus en couleur, autres en ombre. */
+export function TrophyShelf({ home }: { readonly home: HomeView }) {
+  const earned = home.achievements.filter((a) => a.on !== undefined).length;
   return (
-    <div className={styles.rooms} role="group" aria-label="Pièces">
-      {home.rooms.map((r) => (
-        <button
-          key={r.id}
-          type="button"
-          className={styles.roomChip}
-          aria-pressed={value === r.id}
-          aria-label={r.unlocked ? undefined : `${shortRoom(r.id)}, s’ouvre au niveau ${r.level}`}
-          data-locked={r.unlocked ? 'non' : 'oui'}
-          onClick={() => {
-            if (r.unlocked) onChange(r.id);
-            else
-              toast.show(
-                `${ROOM_LABELS[r.id]} : au niveau ${r.level}. Les missions font monter la maison !`,
-              );
-          }}
-        >
-          {r.unlocked ? '' : <LockIcon size={14} />}
-          {shortRoom(r.id)}
-        </button>
-      ))}
+    <div className={styles.mini}>
+      <p className={styles.miniCount}>
+        {earned} sur {home.achievements.length}
+      </p>
+      <ul className={styles.miniShelf}>
+        {home.achievements.map((a) => (
+          <li key={a.id} className={styles.miniTrophy} data-earned={a.on ? 'oui' : 'non'}>
+            <span aria-hidden="true">{a.emoji}</span>
+            <span className="visually-hidden">
+              {a.title}, {a.on ? 'obtenu' : 'à obtenir'}
+            </span>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

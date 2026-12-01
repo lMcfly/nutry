@@ -80,30 +80,39 @@ for (const wide of WIDE) {
         report[tab] = await seriousViolations(page);
       }
 
-      // Chez Nutry : la pièce, puis les actions (dessous sur tablette, à droite sur ordinateur).
+      // Chez Nutry : une grande pièce, le dock flotte en bas de la pièce ; sur ordinateur, le
+      // panneau des missions et des succès est à droite.
       await page.getByRole('link', { name: 'Moi' }).click();
       const room = await page.getByTestId('home-room').boundingBox();
       const shop = await page.getByRole('button', { name: 'Boutique' }).boundingBox();
-      expect(room?.height ?? 0).toBeGreaterThan(300);
-      const right = (shop?.x ?? 0) >= (room?.x ?? 0) + (room?.width ?? 0) - 1;
-      const below = (shop?.y ?? 0) >= (room?.y ?? 0) + (room?.height ?? 0) - 1;
-      expect(right || below).toBe(true);
+      expect(room?.height ?? 0).toBeGreaterThan(wide.size.height * 0.6);
+      expect(shop?.y ?? 0).toBeGreaterThan((room?.y ?? 0) + (room?.height ?? 0) * 0.7);
+      expect((shop?.y ?? 0) + (shop?.height ?? 0)).toBeLessThanOrEqual(
+        (room?.y ?? 0) + (room?.height ?? 0) + 1,
+      );
+      const aside = page.getByRole('complementary', { name: 'Missions et succès' });
+      if (wide.size.width >= 1000) {
+        const panel = await aside.boundingBox();
+        expect(panel?.x ?? 0).toBeGreaterThanOrEqual((room?.x ?? 0) + (room?.width ?? 0) - 1);
+      } else {
+        await expect(aside).toHaveCount(0);
+      }
       // Les réglages : la feuille devient un panneau à droite.
       await page.getByRole('button', { name: 'Réglages' }).click();
       await page
         .getByRole('dialog', { name: 'Réglages' })
         .getByRole('button', { name: 'Goûts' })
         .click();
-      const panel = page.getByRole('dialog', { name: 'Goûts' });
-      await expect(panel).toBeVisible();
+      const sheet = page.getByRole('dialog', { name: 'Goûts' });
+      await expect(sheet).toBeVisible();
       // Panneau collé à droite, sans couvrir tout l'écran.
       await expect
         .poll(async () => {
-          const box = await panel.boundingBox();
+          const box = await sheet.boundingBox();
           return Math.round((box?.x ?? 0) + (box?.width ?? 0));
         })
         .toBeGreaterThanOrEqual(wide.size.width - 2);
-      expect((await panel.boundingBox())?.x ?? 0).toBeGreaterThan(wide.size.width * 0.2);
+      expect((await sheet.boundingBox())?.x ?? 0).toBeGreaterThan(wide.size.width * 0.2);
       report['moi-panneau'] = await seriousViolations(page);
 
       console.log(`Violations axe (${wide.name}) :`, JSON.stringify(report));

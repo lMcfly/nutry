@@ -1,123 +1,177 @@
 /* eslint-disable react-refresh/only-export-components -- catalogue de dessins : données et composants SVG ensemble */
 import type { HomeItemId } from '@domain/home';
+import { Contact, Glint, Vol, ell, fx, outline, rr } from './kit';
 import { P } from './palette';
-import type { Drawing } from './types';
+import type { Drawing, DrawOptions } from './types';
 
-/** Ombre portée au sol, sous un objet posé. */
-export function Shadow({ w, y = 0 }: { readonly w: number; readonly y?: number }) {
-  return <ellipse cx="0" cy={y} rx={w / 2} ry={Math.max(3, w / 12)} fill={P.shadow} />;
+/**
+ * Meubles, plantes, luminaires, sport et animaux posés au sol. Échelle commune : 1 unité = 1 cm
+ * au mur du fond (un canapé fait 172 de large et 88 de haut, une plante en pot ~150 de haut).
+ * Origine : milieu de la base ; y négatif vers le haut.
+ */
+
+/** Petit pied de meuble en bois, légèrement fuselé. */
+function Leg({ x, h = 9, o }: { x: number; h?: number; o: DrawOptions }) {
+  return (
+    <Vol o={o} fill={P.woodDeep} d={`M${x - 3} ${-h} H${x + 3} L${x + 1.8} 0 H${x - 1.8} Z`} />
+  );
+}
+
+/** Tissage (pouf, panier) : rangées de petites mailles. */
+function Weave({
+  rows,
+  from,
+  to,
+  color,
+}: {
+  rows: number[];
+  from: number;
+  to: number;
+  color: string;
+}) {
+  return (
+    <g stroke={color} strokeWidth="1.3" fill="none" strokeLinecap="round" opacity=".75">
+      {rows.map((y, r) => {
+        let d = `M${from + (r % 2) * 4} ${y}`;
+        for (let x = from + (r % 2) * 4; x < to - 6; x += 8) d += ` q4 3 8 0`;
+        return <path key={y} d={d} />;
+      })}
+    </g>
+  );
 }
 
 const pouf: Drawing = {
   anchor: 'bottom',
-  box: [-36, -52, 72, 56],
-  render: () => (
+  box: [-34, -48, 68, 52],
+  render: (o) => (
     <g>
-      <Shadow w={66} />
-      <path d="M-31 -24 Q-31 -2 0 -2 Q31 -2 31 -24 Z" fill={P.mustard} />
-      <ellipse cx="0" cy="-26" rx="31" ry="13" fill={P.mustardDark} />
-      <ellipse cx="0" cy="-30" rx="29" ry="12" fill="#efc46a" />
-      <path
-        d="M-26 -18 Q-13 -12 0 -18 Q13 -12 26 -18 M-28 -10 Q-14 -4 0 -10 Q14 -4 28 -10"
+      <Contact w={70} o={o} />
+      <Vol o={o} fill={P.mustard} d="M-28 -36 C-30 -16 -27 -3 0 -2 C27 -3 30 -16 28 -36 Z" />
+      <Weave rows={[-29, -21, -13]} from={-26} to={26} color={P.mustardDark} />
+      <Vol o={o} fill="#f1c86e" d={ell(0, -36, 28, 9)} />
+      <ellipse
+        cx="0"
+        cy="-36"
+        rx="19"
+        ry="5.5"
+        fill="none"
         stroke={P.mustardDark}
-        strokeWidth="1.6"
-        fill="none"
-        strokeLinecap="round"
+        strokeOpacity=".55"
+        strokeWidth="1.2"
       />
-      <path
-        d="M-16 -33 Q0 -38 16 -33"
-        stroke="#f6d78f"
-        strokeWidth="2"
-        fill="none"
-        strokeLinecap="round"
-      />
+      <Glint d="M-14 -40 Q-4 -43 8 -42" />
     </g>
   ),
 };
 
 const canape: Drawing = {
   anchor: 'bottom',
-  box: [-72, -86, 144, 90],
-  render: () => (
+  box: [-92, -94, 184, 98],
+  render: (o) => (
     <g>
-      <Shadow w={140} />
-      <rect x="-58" y="-8" width="6" height="8" rx="2" fill={P.woodDark} />
-      <rect x="52" y="-8" width="6" height="8" rx="2" fill={P.woodDark} />
-      <rect x="-58" y="-80" width="116" height="48" rx="16" fill={P.sageDark} />
-      <rect x="-54" y="-76" width="52" height="40" rx="12" fill={P.sage} />
-      <rect x="2" y="-76" width="52" height="40" rx="12" fill={P.sage} />
-      <rect x="-60" y="-40" width="120" height="32" rx="12" fill={P.sageDark} />
-      <rect x="-56" y="-44" width="54" height="18" rx="8" fill={P.sageLight} />
-      <rect x="2" y="-44" width="54" height="18" rx="8" fill={P.sageLight} />
-      <rect x="-70" y="-56" width="20" height="48" rx="10" fill={P.sage} />
-      <rect x="50" y="-56" width="20" height="48" rx="10" fill={P.sage} />
-      <rect
-        x="-40"
-        y="-66"
-        width="22"
-        height="22"
-        rx="6"
-        fill={P.peach}
-        transform="rotate(-8 -29 -55)"
+      <Contact w={186} o={o} depth={0.12} />
+      <Leg x={-70} o={o} />
+      <Leg x={70} o={o} />
+      {/* dossier */}
+      <Vol o={o} fill={P.sageDark} d={rr(-76, -88, 152, 56, 18)} />
+      <Vol o={o} fill="#a9c8af" d={rr(-70, -82, 68, 44, 13)} />
+      <Vol o={o} fill="#a9c8af" d={rr(2, -82, 68, 44, 13)} />
+      {/* assise */}
+      <Vol o={o} fill={P.sageDark} d={rr(-80, -42, 160, 34, 11)} />
+      <Vol o={o} fill="#bcd6c0" d={rr(-72, -50, 70, 20, 8)} />
+      <Vol o={o} fill="#bcd6c0" d={rr(2, -50, 70, 20, 8)} />
+      {/* accoudoirs */}
+      <Vol o={o} fill={P.sage} d={rr(-90, -64, 24, 56, 12)} />
+      <Vol o={o} fill={P.sage} d={rr(66, -64, 24, 56, 12)} />
+      {/* coussins */}
+      <g transform="rotate(-9 -40 -60)">
+        <Vol o={o} fill={P.peach} d={rr(-52, -72, 26, 24, 8)} />
+        <path d="M-46 -60 h14" stroke={P.coral} strokeOpacity=".5" strokeWidth="1.2" />
+      </g>
+      <g transform="rotate(8 40 -60)">
+        <Vol o={o} fill={P.mustard} d={rr(26, -71, 24, 23, 8)} />
+        <circle cx="38" cy="-59.5" r="2" fill={P.mustardDark} />
+      </g>
+      {/* plaid sur l'accoudoir */}
+      <Vol
+        o={o}
+        fill={P.coral}
+        d="M64 -66 Q78 -70 90 -64 L92 -30 Q86 -26 82 -30 L80 -44 Q72 -40 66 -46 Z"
       />
-      <rect
-        x="22"
-        y="-64"
-        width="20"
-        height="20"
-        rx="6"
-        fill={P.mustard}
-        transform="rotate(7 32 -54)"
+      <path
+        d="M84 -58 V-34 M88 -58 V-32"
+        stroke={P.coralDark}
+        strokeOpacity=".5"
+        strokeWidth="1.2"
       />
+      <Glint d="M-62 -78 Q-40 -82 -16 -80" />
     </g>
   ),
 };
 
 const fauteuil: Drawing = {
   anchor: 'bottom',
-  box: [-46, -92, 92, 96],
-  render: () => (
+  box: [-48, -102, 96, 106],
+  render: (o) => (
     <g>
-      <Shadow w={84} />
-      <path
-        d="M-30 -6 L-34 0 M30 -6 L34 0"
-        stroke={P.woodDeep}
-        strokeWidth="4"
-        strokeLinecap="round"
-      />
-      <path d="M-32 -86 Q0 -98 32 -86 L34 -34 H-34 Z" fill={P.mustardDark} />
-      <path d="M-26 -80 Q0 -90 26 -80 L27 -38 H-27 Z" fill={P.mustard} />
-      <rect x="-38" y="-38" width="76" height="32" rx="12" fill={P.mustardDark} />
-      <rect x="-30" y="-44" width="60" height="16" rx="8" fill="#f0c66c" />
-      <rect x="-44" y="-54" width="16" height="44" rx="8" fill={P.mustard} />
-      <rect x="28" y="-54" width="16" height="44" rx="8" fill={P.mustard} />
-      <circle cx="0" cy="-66" r="2" fill={P.mustardDark} />
-      <circle cx="-12" cy="-62" r="2" fill={P.mustardDark} />
-      <circle cx="12" cy="-62" r="2" fill={P.mustardDark} />
+      <Contact w={92} o={o} />
+      <Leg x={-32} h={10} o={o} />
+      <Leg x={32} h={10} o={o} />
+      <Vol o={o} fill={P.mustardDark} d="M-34 -92 Q0 -104 34 -92 L36 -36 H-36 Z" />
+      <Vol o={o} fill={P.mustard} d="M-27 -86 Q0 -96 27 -86 L28 -40 H-28 Z" />
+      {[-14, 0, 14].map((x) => (
+        <circle key={x} cx={x} cy={x === 0 ? -72 : -68} r="1.8" fill={P.mustardDark} />
+      ))}
+      <Vol o={o} fill={P.mustardDark} d={rr(-40, -40, 80, 31, 11)} />
+      <Vol o={o} fill="#f1c86e" d={rr(-31, -48, 62, 17, 8)} />
+      <Vol o={o} fill={P.mustard} d={rr(-46, -60, 17, 50, 8.5)} />
+      <Vol o={o} fill={P.mustard} d={rr(29, -60, 17, 50, 8.5)} />
+      <Glint d="M-20 -88 Q0 -94 18 -89" />
     </g>
   ),
 };
 
-const BOOK_COLORS = [P.coral, P.sageDark, P.mustard, P.blue, P.lavender, P.terracotta, P.peach];
-function Books({ x, y, w, seed }: { x: number; y: number; w: number; seed: number }) {
+const BOOK_COLORS = [P.coral, P.sageDark, P.mustard, P.blueDark, P.lavender, P.terracotta, P.peach];
+
+/** Rangée de livres posée sur une planche (y = dessus de la planche). */
+export function Books({
+  x,
+  y,
+  w,
+  seed,
+  o,
+  max = 22,
+}: {
+  x: number;
+  y: number;
+  w: number;
+  seed: number;
+  o: DrawOptions;
+  max?: number;
+}) {
   const books = [];
   let cx = x;
   let i = seed;
-  while (cx < x + w - 6) {
-    const bw = 5 + (i % 3) * 2;
-    const bh = 18 + ((i * 7) % 6);
+  while (cx < x + w - 5) {
+    const bw = 5 + (i % 3) * 1.6;
+    const bh = max - 6 + ((i * 7) % 6);
+    const tilt = i % 5 === 4;
     books.push(
-      <rect
-        key={cx}
-        x={cx}
-        y={y - bh}
-        width={bw}
-        height={bh}
-        rx="1.5"
-        fill={BOOK_COLORS[i % BOOK_COLORS.length]}
-      />,
+      <g key={cx} transform={tilt ? `rotate(-12 ${cx + bw} ${y})` : undefined}>
+        <Vol
+          o={o}
+          fill={BOOK_COLORS[i % BOOK_COLORS.length] ?? P.coral}
+          d={rr(cx, y - bh, bw, bh, 1.2)}
+        />
+        <path
+          d={`M${cx + 1.2} ${y - bh + 4} h${bw - 2.4}`}
+          stroke="#fff"
+          strokeOpacity=".55"
+          strokeWidth="1"
+        />
+      </g>,
     );
-    cx += bw + 1;
+    cx += bw + 0.8 + (tilt ? 3 : 0);
     i += 1;
   }
   return <g>{books}</g>;
@@ -125,372 +179,449 @@ function Books({ x, y, w, seed }: { x: number; y: number; w: number; seed: numbe
 
 const bibliotheque: Drawing = {
   anchor: 'bottom',
-  box: [-44, -158, 88, 162],
-  render: () => (
+  box: [-46, -180, 92, 184],
+  render: (o) => (
     <g>
-      <Shadow w={84} />
-      <rect x="-40" y="-154" width="80" height="154" rx="6" fill={P.woodDark} />
-      <rect x="-34" y="-148" width="68" height="142" rx="3" fill={P.woodDeep} />
-      {[-110, -74, -38].map((y) => (
-        <rect key={y} x="-36" y={y} width="72" height="5" fill={P.wood} />
+      <Contact w={96} o={o} />
+      <Vol o={o} fill={P.woodDark} d={rr(-44, -176, 88, 172, 5)} />
+      <path d={rr(-37, -169, 74, 158, 2)} fill={P.woodDeep} />
+      <path d={rr(-37, -169, 74, 158, 2)} fill={fx(o, 'vol')} opacity=".6" />
+      {[-130, -90, -50].map((y) => (
+        <path key={y} d={rr(-39, y, 78, 5, 1)} fill={P.wood} />
       ))}
-      <Books x={-32} y={-110} w={64} seed={0} />
-      <Books x={-32} y={-74} w={40} seed={3} />
-      <circle cx="22" cy="-84" r="7" fill={P.leaf} />
-      <rect x="16" y="-80" width="12" height="6" rx="2" fill={P.terracotta} />
-      <Books x={-32} y={-38} w={64} seed={5} />
-      <Books x={-32} y={-144} w={30} seed={2} />
-      <path d="M8 -146 l12 0 l-2 12 l-8 0 Z" fill={P.cream} />
-      <rect x="-40" y="-6" width="80" height="6" rx="2" fill={P.woodDark} />
+      <Books x={-34} y={-130} w={44} seed={2} o={o} max={30} />
+      <g>
+        <Vol o={o} fill={P.terracotta} d="M18 -130 L20 -141 H32 L34 -130 Z" />
+        <Vol o={o} fill={P.leaf} round d={ell(26, -149, 10, 9)} />
+      </g>
+      <Books x={-34} y={-90} w={68} seed={0} o={o} max={30} />
+      <Books x={-34} y={-50} w={34} seed={4} o={o} max={30} />
+      <Vol o={o} fill={P.blueLight} round d={ell(18, -60, 9, 9)} />
+      <path d="M12 -50 h12" stroke={P.woodDeep} strokeWidth="2" />
+      <Books x={-34} y={-11} w={68} seed={5} o={o} max={30} />
+      <Vol o={o} fill={P.woodDark} d={rr(-46, -180, 92, 8, 3)} />
+      <Vol o={o} fill={P.woodDark} d={rr(-46, -10, 92, 10, 2)} />
     </g>
   ),
 };
 
 const commode: Drawing = {
   anchor: 'bottom',
-  box: [-50, -100, 100, 104],
-  render: () => (
+  box: [-52, -116, 104, 120],
+  render: (o) => (
     <g>
-      <Shadow w={96} />
-      <path
-        d="M-38 -6 L-40 0 M38 -6 L40 0"
-        stroke={P.woodDeep}
-        strokeWidth="4"
-        strokeLinecap="round"
-      />
-      <rect x="-46" y="-70" width="92" height="64" rx="6" fill={P.wood} />
-      <rect x="-48" y="-74" width="96" height="8" rx="3" fill={P.woodDark} />
-      {[-62, -42, -22].map((y) => (
+      <Contact w={104} o={o} />
+      <Leg x={-40} o={o} />
+      <Leg x={40} o={o} />
+      <Vol o={o} fill={P.wood} d={rr(-48, -78, 96, 70, 6)} />
+      {[-70, -48, -26].map((y) => (
         <g key={y}>
-          <rect x="-40" y={y} width="80" height="16" rx="3" fill={P.woodLight} />
-          <circle cx="0" cy={y + 8} r="2.4" fill={P.woodDeep} />
+          <Vol o={o} fill={P.woodLight} d={rr(-41, y, 82, 18, 3)} />
+          <Vol o={o} fill={P.mustardDark} round d={ell(0, y + 9, 3, 2.4)} />
         </g>
       ))}
-      <path d="M-30 -74 Q-34 -86 -26 -94 Q-18 -86 -22 -74 Z" fill={P.blue} />
+      <Vol o={o} fill={P.woodDark} d={rr(-51, -84, 102, 8, 3)} />
+      {/* un vase et deux livres posés dessus */}
+      <Vol
+        o={o}
+        fill={P.blue}
+        d="M-34 -84 Q-40 -96 -32 -104 L-30 -110 H-24 L-22 -104 Q-14 -96 -20 -84 Z"
+      />
       <path
-        d="M-26 -94 Q-30 -104 -22 -102 M-26 -94 Q-22 -106 -16 -100"
+        d="M-27 -110 Q-32 -118 -36 -116 M-27 -110 Q-24 -120 -18 -118"
         stroke={P.leafDark}
         strokeWidth="2"
         fill="none"
       />
-      <rect x="10" y="-82" width="26" height="8" rx="2" fill={P.coral} />
-      <rect x="12" y="-88" width="22" height="6" rx="2" fill={P.sageDark} />
+      <circle cx="-36" cy="-116" r="3" fill={P.pink} />
+      <circle cx="-18" cy="-118" r="3" fill={P.yellow} />
+      <Vol o={o} fill={P.coral} d={rr(10, -92, 30, 8, 2)} />
+      <Vol o={o} fill={P.sageDark} d={rr(13, -99, 25, 7, 2)} />
     </g>
   ),
 };
 
 const panierDodo: Drawing = {
   anchor: 'bottom',
-  box: [-52, -46, 104, 50],
-  render: () => (
+  box: [-52, -52, 104, 56],
+  render: (o) => (
     <g>
-      <Shadow w={100} />
-      <path d="M-48 -30 Q-48 0 0 0 Q48 0 48 -30 Z" fill={P.woodLight} />
-      <path
-        d="M-44 -22 Q0 -8 44 -22 M-40 -12 Q0 2 40 -12"
-        stroke={P.woodDark}
-        strokeWidth="1.6"
-        fill="none"
-      />
-      <ellipse cx="0" cy="-30" rx="48" ry="12" fill={P.woodDark} />
-      <ellipse cx="0" cy="-31" rx="40" ry="9" fill={P.peachLight} />
-      <path d="M-6 -38 Q20 -42 38 -30 Q20 -24 -4 -26 Z" fill={P.sage} />
-      <path d="M2 -36 L30 -30 M0 -31 L26 -27" stroke={P.sageLight} strokeWidth="1.4" />
-      <ellipse cx="-24" cy="-34" rx="12" ry="6" fill={P.white} />
+      <Contact w={104} o={o} />
+      <Vol o={o} fill={P.woodLight} d="M-48 -34 C-48 -6 -30 -1 0 -1 C30 -1 48 -6 48 -34 Z" />
+      <Weave rows={[-26, -18, -10]} from={-44} to={44} color={P.woodDark} />
+      <Vol o={o} fill={P.woodDark} d={ell(0, -34, 48, 12)} />
+      <Vol o={o} fill={P.peachLight} d={ell(0, -36, 40, 9)} />
+      <Vol o={o} fill={P.sage} d="M-8 -44 Q20 -49 40 -36 Q22 -29 -6 -31 Z" />
+      <path d="M2 -42 L32 -36 M0 -36 L28 -32" stroke={P.sageLight} strokeWidth="1.3" />
+      <Vol o={o} fill={P.white} d={rr(-38, -46, 26, 12, 6)} />
     </g>
   ),
 };
 
-function Leaf({ d, fill }: { d: string; fill: string }) {
-  return <path d={d} fill={fill} />;
+/** Pot de plante (sol) : tronc de cône avec rebord. */
+function FloorPot({
+  w,
+  h,
+  fill,
+  rim,
+  o,
+}: {
+  w: number;
+  h: number;
+  fill: string;
+  rim: string;
+  o: DrawOptions;
+}) {
+  return (
+    <g>
+      <Vol
+        o={o}
+        fill={fill}
+        d={`M${-w / 2} ${-h} L${-w / 2 + 5} -1 Q0 1 ${w / 2 - 5} -1 L${w / 2} ${-h} Z`}
+      />
+      <Vol o={o} fill={rim} d={rr(-w / 2 - 3, -h - 7, w + 6, 9, 3)} />
+      <ellipse cx="0" cy={-h - 6.5} rx={w / 2 - 1} ry="2" fill="#6d4a33" opacity=".55" />
+    </g>
+  );
+}
+
+/** Feuille de monstera (découpée) au bout d'une tige. */
+function MonsteraLeaf({
+  x,
+  y,
+  r,
+  angle,
+  fill,
+  o,
+}: {
+  x: number;
+  y: number;
+  r: number;
+  angle: number;
+  fill: string;
+  o: DrawOptions;
+}) {
+  return (
+    <g transform={`translate(${x} ${y}) rotate(${angle}) scale(${r / 20})`}>
+      <Vol o={o} fill={fill} d="M0 2 C-22 0 -26 -26 -6 -36 C0 -38 4 -38 8 -35 C26 -24 22 0 0 2 Z" />
+      <path d="M0 0 Q1 -18 2 -34" stroke={P.leafLight} strokeWidth="1.4" fill="none" />
+      <path
+        d="M-18 -12 L-6 -14 M-20 -24 L-6 -24 M18 -12 L6 -15 M18 -24 L6 -25"
+        stroke="#3f7448"
+        strokeWidth="2.2"
+        strokeLinecap="round"
+        opacity=".55"
+      />
+    </g>
+  );
 }
 
 const monstera: Drawing = {
   anchor: 'bottom',
-  box: [-56, -150, 112, 154],
-  render: () => (
-    <g>
-      <Shadow w={56} />
-      <path d="M-22 -40 L-18 0 H18 L22 -40 Z" fill={P.terracotta} />
-      <rect x="-25" y="-46" width="50" height="10" rx="3" fill={P.terracottaDark} />
+  box: [-48, -130, 96, 134],
+  render: (o) => (
+    <g transform="scale(.86)">
+      <Contact w={62} o={o} />
       <path
-        d="M0 -44 Q-4 -80 -18 -100 M0 -44 Q6 -86 22 -112 M0 -44 Q-2 -70 -30 -70 M0 -44 Q10 -64 34 -70"
+        d="M0 -50 Q-6 -84 -26 -104 M0 -50 Q6 -96 18 -124 M0 -50 Q-4 -70 -36 -72 M0 -50 Q12 -70 36 -78 M0 -50 Q2 -90 -4 -132"
         stroke={P.leafDark}
         strokeWidth="2.6"
         fill="none"
-      />
-      <Leaf d="M-18 -100 C-52 -96 -56 -136 -26 -146 C-6 -132 -4 -112 -18 -100 Z" fill={P.leaf} />
-      <Leaf d="M22 -112 C10 -142 36 -158 52 -138 C56 -118 40 -108 22 -112 Z" fill={P.leafDark} />
-      <Leaf d="M-30 -70 C-58 -64 -60 -92 -40 -98 C-26 -92 -22 -78 -30 -70 Z" fill={P.leafDark} />
-      <Leaf d="M34 -70 C58 -60 62 -90 44 -96 C30 -94 26 -80 34 -70 Z" fill={P.leaf} />
-      <path
-        d="M-40 -128 l10 4 M-44 -116 l12 2 M34 -138 l-6 8 M44 -126 l-8 6 M-48 -84 l8 2 M48 -84 l-8 2"
-        stroke={P.leafLight}
-        strokeWidth="2.4"
         strokeLinecap="round"
       />
+      <MonsteraLeaf x={-36} y={-72} r={18} angle={-70} fill={P.leafDark} o={o} />
+      <MonsteraLeaf x={36} y={-78} r={18} angle={70} fill={P.leaf} o={o} />
+      <MonsteraLeaf x={-26} y={-104} r={21} angle={-38} fill={P.leaf} o={o} />
+      <MonsteraLeaf x={18} y={-124} r={21} angle={28} fill={P.leafDark} o={o} />
+      <MonsteraLeaf x={-4} y={-132} r={17} angle={-6} fill="#8cc28d" o={o} />
+      <FloorPot w={42} h={40} fill={P.terracotta} rim={P.terracottaDark} o={o} />
+      <path d="M-14 -26 H14" stroke={P.terracottaDark} strokeOpacity=".5" strokeWidth="1.4" />
     </g>
   ),
 };
 
 const olivier: Drawing = {
   anchor: 'bottom',
-  box: [-46, -158, 92, 162],
-  render: () => (
-    <g>
-      <Shadow w={52} />
-      <path d="M-20 -36 L-16 0 H16 L20 -36 Z" fill={P.cream} />
-      <rect x="-22" y="-40" width="44" height="8" rx="3" fill={P.creamDark} />
+  box: [-40, -142, 80, 146],
+  render: (o) => (
+    <g transform="scale(.86)">
+      <Contact w={58} o={o} />
       <path
-        d="M0 -38 Q-6 -70 2 -92 Q8 -110 0 -120"
+        d="M0 -40 Q-7 -70 2 -92 Q9 -110 0 -124 M1 -88 Q16 -98 22 -114 M-1 -76 Q-14 -84 -20 -100"
         stroke={P.woodDeep}
-        strokeWidth="5"
+        strokeWidth="4.4"
         fill="none"
         strokeLinecap="round"
       />
-      <path
-        d="M1 -86 Q16 -96 22 -112"
-        stroke={P.woodDeep}
-        strokeWidth="3"
-        fill="none"
-        strokeLinecap="round"
-      />
-      <circle cx="-14" cy="-122" r="22" fill="#a9bf9a" />
-      <circle cx="16" cy="-128" r="24" fill="#9db48f" />
-      <circle cx="2" cy="-146" r="18" fill="#b6caa7" />
-      <circle cx="-22" cy="-104" r="14" fill="#9db48f" />
-      <circle cx="24" cy="-106" r="13" fill="#a9bf9a" />
+      {[
+        [-16, -124, 22, '#a9bf9a'],
+        [16, -130, 23, '#97ae89'],
+        [0, -148, 18, '#b9cdab'],
+        [-24, -104, 14, '#97ae89'],
+        [26, -108, 13, '#a9bf9a'],
+      ].map(([x, y, r, c]) => (
+        <Vol
+          key={`${x}${y}`}
+          o={o}
+          fill={String(c)}
+          round
+          d={ell(Number(x), Number(y), Number(r), Number(r) * 0.86)}
+        />
+      ))}
+      <g stroke="#7f9873" strokeWidth="1.3" strokeLinecap="round" opacity=".8">
+        <path d="M-24 -126 l6 -3 M-10 -118 l5 -4 M10 -134 l6 -2 M22 -124 l5 -4 M-4 -152 l5 -3 M-28 -104 l5 -2 M24 -110 l5 -3" />
+      </g>
       {[
         [-18, -118],
-        [12, -132],
-        [24, -112],
-        [0, -150],
-        [-8, -106],
+        [12, -136],
+        [24, -114],
+        [2, -152],
+        [-8, -108],
+        [-26, -100],
       ].map(([x, y]) => (
-        <ellipse key={`${x}${y}`} cx={x} cy={y} rx="2.4" ry="3.2" fill="#5c5a7a" />
+        <ellipse key={`${x}${y}`} cx={x} cy={y} rx="2.2" ry="3" fill="#5c5a7a" />
       ))}
+      <FloorPot w={40} h={36} fill={P.cream} rim={P.creamDark} o={o} />
+      <path
+        d="M-15 -20 Q0 -14 15 -20"
+        stroke={P.terracotta}
+        strokeOpacity=".6"
+        strokeWidth="1.6"
+        fill="none"
+      />
     </g>
   ),
 };
 
 const lampadaire: Drawing = {
   anchor: 'bottom',
-  box: [-70, -166, 100, 170],
-  render: ({ lit }) => (
+  box: [-74, -172, 104, 176],
+  render: (o) => (
     <g>
-      <Shadow w={44} />
-      {lit && <ellipse cx="-44" cy="-60" rx="40" ry="70" fill={P.glow} opacity=".35" />}
-      <ellipse cx="0" cy="-3" rx="16" ry="4" fill={P.ink} />
+      <Contact w={50} o={o} />
+      {o.lit && <ellipse cx="-46" cy="-60" rx="44" ry="70" fill={fx(o, 'glow')} />}
+      <Vol o={o} fill="#e8e1d6" d="M-16 0 Q-16 -9 0 -9 Q16 -9 16 0 Z" />
       <path
-        d="M0 -4 V-110 Q0 -150 -36 -150 Q-44 -150 -46 -140"
-        stroke={P.ink}
-        strokeWidth="3"
+        d="M0 -8 V-112 Q0 -156 -36 -156 Q-46 -156 -48 -146"
+        stroke={P.mustardDark}
+        strokeWidth="3.4"
         fill="none"
+        strokeLinecap="round"
       />
-      <path d="M-62 -116 Q-46 -146 -30 -116 Z" fill={lit ? P.yellow : P.mustard} />
-      <ellipse cx="-46" cy="-116" rx="16" ry="4" fill={lit ? P.glow : P.mustardDark} />
+      <path
+        d="M0 -8 V-112 Q0 -156 -36 -156"
+        stroke="#fff"
+        strokeOpacity=".35"
+        strokeWidth="1"
+        fill="none"
+        transform="translate(-1 0)"
+      />
+      <Vol
+        o={o}
+        fill={o.lit ? P.yellow : P.sage}
+        d="M-68 -120 Q-66 -148 -48 -148 Q-30 -148 -28 -120 Z"
+      />
+      <ellipse cx="-48" cy="-120" rx="20" ry="4.6" fill={o.lit ? P.glow : P.sageDark} />
+      {o.lit && <ellipse cx="-48" cy="-119" rx="10" ry="2.6" fill="#fff" />}
     </g>
   ),
 };
 
 const frigoRetro: Drawing = {
   anchor: 'bottom',
-  box: [-38, -136, 76, 140],
-  render: () => (
+  box: [-40, -156, 80, 160],
+  render: (o) => (
     <g>
-      <Shadow w={72} />
-      <rect x="-32" y="-132" width="64" height="128" rx="16" fill="#a9d4c6" />
-      <rect x="-32" y="-132" width="64" height="44" rx="16" fill="#b8ddd0" />
-      <path d="M-32 -86 H32" stroke="#83b6a5" strokeWidth="2.4" />
-      <rect x="20" y="-122" width="5" height="22" rx="2.5" fill={P.white} />
-      <rect x="20" y="-76" width="5" height="30" rx="2.5" fill={P.white} />
-      <rect
-        x="-24"
-        y="-60"
-        width="20"
-        height="16"
-        rx="2"
-        fill={P.white}
-        transform="rotate(-6 -14 -52)"
+      <Contact w={80} o={o} />
+      <rect x="-28" y="-7" width="8" height="7" rx="2" fill={P.steelDark} />
+      <rect x="20" y="-7" width="8" height="7" rx="2" fill={P.steelDark} />
+      <Vol o={o} fill="#a9d4c6" d={rr(-35, -150, 70, 144, 18)} />
+      <path d="M-35 -100 H35" stroke="#7fb3a2" strokeWidth="2.4" />
+      <path
+        d="M-29 -140 Q-29 -146 -22 -146"
+        stroke="#fff"
+        strokeOpacity=".6"
+        strokeWidth="2.4"
+        fill="none"
+        strokeLinecap="round"
       />
-      <circle cx="-8" cy="-114" r="5" fill={P.coral} />
-      <circle cx="-18" cy="-104" r="4" fill={P.mustard} />
-      <rect x="-28" y="-6" width="8" height="6" fill={P.ink} />
-      <rect x="20" y="-6" width="8" height="6" fill={P.ink} />
+      <Vol o={o} fill="#e6ebe9" d={rr(21, -134, 6, 24, 3)} />
+      <Vol o={o} fill="#e6ebe9" d={rr(21, -90, 6, 32, 3)} />
+      <g transform="rotate(-6 -14 -64)">
+        <Vol o={o} fill={P.white} d={rr(-25, -72, 21, 17, 2)} />
+        <path d="M-21 -66 h13 M-21 -61 h9" stroke={P.inkSoft} strokeWidth="1" />
+      </g>
+      <Vol o={o} fill={P.coral} round d={ell(-10, -126, 5, 5)} />
+      <Vol o={o} fill={P.mustard} round d={ell(-20, -116, 4, 4)} />
+      <Vol o={o} fill={P.lavender} round d={ell(-4, -112, 3.6, 3.6)} />
+      <path d="M-22 -14 H22" stroke="#7fb3a2" strokeWidth="1.6" />
     </g>
   ),
 };
 
-function Dumbbell({ x, y, color }: { x: number; y: number; color: string }) {
+function Dumbbell({ y, color, o }: { y: number; color: string; o: DrawOptions }) {
   return (
     <g>
-      <rect x={x - 14} y={y - 2} width="28" height="4" rx="2" fill={P.steel} />
-      <rect x={x - 16} y={y - 8} width="7" height="16" rx="2.5" fill={color} />
-      <rect x={x + 9} y={y - 8} width="7" height="16" rx="2.5" fill={color} />
+      <Vol o={o} fill={P.steel} d={rr(-16, y - 2, 32, 4, 2)} />
+      <Vol o={o} fill={color} d={rr(-19, y - 8, 8, 16, 3)} />
+      <Vol o={o} fill={color} d={rr(11, y - 8, 8, 16, 3)} />
     </g>
   );
 }
 
 const halteres: Drawing = {
   anchor: 'bottom',
-  box: [-40, -64, 80, 68],
-  render: () => (
+  box: [-38, -76, 76, 80],
+  render: (o) => (
     <g>
-      <Shadow w={72} />
+      <Contact w={76} o={o} />
       <path
-        d="M-28 0 L-22 -56 M28 0 L22 -56"
+        d="M-28 0 L-20 -66 M28 0 L20 -66"
+        stroke={P.steelDark}
+        strokeWidth="4.4"
+        strokeLinecap="round"
+      />
+      <path
+        d="M-26 -20 H26 M-24 -44 H24"
         stroke={P.steelDark}
         strokeWidth="4"
         strokeLinecap="round"
       />
-      <path
-        d="M-26 -18 H26 M-24 -38 H24"
-        stroke={P.steelDark}
-        strokeWidth="4"
-        strokeLinecap="round"
-      />
-      <Dumbbell x={0} y={-26} color={P.coral} />
-      <Dumbbell x={0} y={-46} color={P.sageDark} />
-      <Dumbbell x={0} y={-8} color={P.blueDark} />
+      <Dumbbell y={-8} color={P.blueDark} o={o} />
+      <Dumbbell y={-30} color={P.coral} o={o} />
+      <Dumbbell y={-54} color={P.sageDark} o={o} />
     </g>
   ),
 };
 
 const ballon: Drawing = {
   anchor: 'bottom',
-  box: [-34, -64, 68, 68],
-  render: () => (
+  box: [-34, -68, 68, 72],
+  render: (o) => (
     <g>
-      <Shadow w={56} />
-      <circle cx="0" cy="-29" r="29" fill={P.lavender} />
-      <path d="M-27 -38 Q0 -22 27 -38" stroke={P.lavenderDark} strokeWidth="2" fill="none" />
+      <Contact w={62} o={o} />
+      <Vol o={o} fill={P.lavender} round d={ell(0, -31, 31, 31)} />
       <path
-        d="M-20 -50 Q0 -40 20 -50"
+        d="M-29 -40 Q0 -24 29 -40"
         stroke={P.lavenderDark}
         strokeWidth="1.6"
         fill="none"
-        opacity=".6"
+        opacity=".8"
       />
-      <ellipse
-        cx="-10"
-        cy="-44"
-        rx="8"
-        ry="5"
-        fill={P.white}
-        opacity=".45"
-        transform="rotate(-30 -10 -44)"
+      <path
+        d="M-22 -54 Q0 -44 22 -54"
+        stroke={P.lavenderDark}
+        strokeWidth="1.4"
+        fill="none"
+        opacity=".5"
       />
+      <Glint d="M-18 -48 Q-12 -56 -2 -58" width={3} />
     </g>
   ),
 };
 
-/** Animaux (origine : base, au milieu). */
+/* Animaux : petits, sur un support à leur taille (tabouret, perchoir). */
+
 const poisson: Drawing = {
   anchor: 'bottom',
-  box: [-32, -66, 64, 70],
-  render: () => (
+  box: [-28, -66, 56, 70],
+  render: (o) => (
     <g>
-      <Shadow w={44} />
-      <path d="M-16 0 L-12 -14 H12 L16 0 Z" fill={P.woodDark} />
-      <circle cx="0" cy="-38" r="26" fill={P.blueLight} opacity=".9" />
-      <path d="M-24 -30 Q0 -18 24 -30 A26 26 0 0 1 -24 -30 Z" fill={P.blue} opacity=".6" />
-      <ellipse
-        cx="0"
-        cy="-62"
-        rx="14"
-        ry="3"
-        fill={P.white}
-        stroke={P.blueDark}
-        strokeWidth="1.2"
-      />
-      <g className="home-fish">
-        <ellipse cx="0" cy="-38" rx="9" ry="6" fill="#f39a4f" />
-        <path d="M8 -38 L16 -44 L16 -32 Z" fill="#f39a4f" />
-        <circle cx="-4" cy="-40" r="1.4" fill={P.ink} />
-      </g>
-      <circle cx="-10" cy="-52" r="2" fill={P.white} opacity=".8" />
-      <circle cx="-7" cy="-58" r="1.4" fill={P.white} opacity=".8" />
+      <Contact w={46} o={o} />
+      <Vol o={o} fill={P.woodDark} d="M-16 0 L-12 -15 H12 L16 0 Z" />
+      <Vol o={o} fill={P.wood} d={rr(-17, -18, 34, 5, 2)} />
+      <circle cx="0" cy="-40" r="24" fill={P.blueLight} opacity=".85" />
+      <path d="M-22 -32 Q0 -22 22 -32 A24 24 0 0 1 -22 -32 Z" fill={P.blue} opacity=".55" />
       <path
-        d="M12 -18 Q14 -28 10 -34 M16 -18 Q20 -26 18 -32"
+        d="M-6 -20 Q-4 -28 -8 -32 M6 -20 Q10 -28 6 -36"
         stroke={P.leafDark}
         strokeWidth="2"
         fill="none"
+        strokeLinecap="round"
       />
+      <g className="home-fish">
+        <Vol o={o} fill="#f39a4f" round d={ell(0, -42, 8, 5.4)} />
+        <path d="M7 -42 L14 -47 L14 -37 Z" fill="#f39a4f" {...outline} />
+        <circle cx="-3.6" cy="-43.4" r="1.3" fill={P.ink} />
+      </g>
+      <circle cx="0" cy="-40" r="24" fill={fx(o, 'glass')} />
+      <circle cx="0" cy="-40" r="24" fill="none" {...outline} />
+      <Vol o={o} fill={P.white} d={ell(0, -63, 13, 3)} />
+      <circle cx="-9" cy="-54" r="1.8" fill={P.white} opacity=".85" />
+      <circle cx="-6" cy="-58" r="1.2" fill={P.white} opacity=".85" />
     </g>
   ),
 };
 
 const chatPlante: Drawing = {
   anchor: 'bottom',
-  box: [-30, -74, 60, 78],
-  render: () => (
+  box: [-28, -66, 56, 70],
+  render: (o) => (
     <g>
-      <Shadow w={42} />
-      <path d="M-18 -26 L-14 0 H14 L18 -26 Z" fill={P.peach} />
-      <rect x="-20" y="-30" width="40" height="7" rx="3" fill={P.coral} />
-      <path d="M-18 -30 Q-22 -64 0 -64 Q22 -64 18 -30 Z" fill={P.leaf} />
-      <path d="M-16 -56 L-20 -74 L-6 -62 Z M16 -56 L20 -74 L6 -62 Z" fill={P.leaf} />
-      <path d="M-15 -58 L-17 -68 L-9 -61 Z M15 -58 L17 -68 L9 -61 Z" fill={P.pink} />
+      <Contact w={40} o={o} />
+      <Vol o={o} fill={P.leafDark} d="M17 -26 Q30 -32 27 -46 Q25 -52 22 -48 Q24 -38 15 -32 Z" />
+      <Vol o={o} fill={P.leaf} d="M-17 -26 Q-21 -60 0 -60 Q21 -60 17 -26 Z" />
+      <Vol o={o} fill={P.leaf} d="M-16 -52 L-19 -66 L-6 -58 Z" />
+      <Vol o={o} fill={P.leaf} d="M16 -52 L19 -66 L6 -58 Z" />
+      <path d="M-14.5 -55 L-16 -62 L-9 -57.6 Z M14.5 -55 L16 -62 L9 -57.6 Z" fill={P.pink} />
       <path
-        d="M-10 -46 Q-7 -49 -4 -46 M4 -46 Q7 -49 10 -46"
+        d="M-10 -43 Q-7 -46 -4 -43 M4 -43 Q7 -46 10 -43"
         stroke={P.ink}
         strokeWidth="2"
         fill="none"
         strokeLinecap="round"
       />
       <path
-        d="M-2 -41 L0 -39 L2 -41"
+        d="M-2 -38.5 L0 -36.6 L2 -38.5"
         stroke={P.ink}
-        strokeWidth="1.6"
+        strokeWidth="1.5"
         fill="none"
         strokeLinecap="round"
       />
+      <ellipse cx="-11" cy="-37" rx="3" ry="1.8" fill={P.pink} opacity=".6" />
+      <ellipse cx="11" cy="-37" rx="3" ry="1.8" fill={P.pink} opacity=".6" />
       <path
-        d="M-20 -40 H-30 M-20 -37 L-29 -33 M20 -40 H30 M20 -37 L29 -33"
+        d="M-18 -38 H-27 M-18 -35 L-26 -31 M18 -38 H27 M18 -35 L26 -31"
         stroke={P.leafDark}
-        strokeWidth="1.2"
+        strokeWidth="1.1"
         strokeLinecap="round"
       />
-      <path
-        d="M18 -32 Q30 -36 28 -50"
-        stroke={P.leafDark}
-        strokeWidth="3"
-        fill="none"
-        strokeLinecap="round"
-      />
+      <Vol o={o} fill={P.peach} d="M-17 -24 L-13 -1 Q0 1 13 -1 L17 -24 Z" />
+      <Vol o={o} fill={P.coral} d={rr(-19, -28, 38, 7, 3)} />
     </g>
   ),
 };
 
 const escargot: Drawing = {
   anchor: 'bottom',
-  box: [-30, -40, 60, 44],
-  render: () => (
+  box: [-28, -44, 56, 48],
+  render: (o) => (
     <g>
-      <Shadow w={50} />
-      <path
-        d="M-26 -2 Q-26 -10 -14 -10 H18 Q24 -10 24 -16 V-26 Q24 -32 18 -30 L14 -6 Q14 0 8 0 H-22 Z"
+      <Contact w={52} o={o} />
+      <Vol
+        o={o}
         fill="#f2cf9a"
+        d="M-26 -1 Q-26 -9 -14 -10 H16 Q22 -10 22 -16 V-26 Q22 -33 16 -31 L12 -6 Q12 0 6 0 H-22 Z"
       />
-      <circle cx="-2" cy="-20" r="17" fill={P.coral} />
+      <Vol o={o} fill={P.coral} round d={ell(-3, -21, 17, 17)} />
       <path
-        d="M-2 -20 m0 -10 a10 10 0 1 1 -8 16 a6 6 0 1 1 6 -10 a3 3 0 1 1 3 4"
+        d="M-3 -21 m0 -10 a10 10 0 1 1 -8 16 a6 6 0 1 1 6 -10 a3 3 0 1 1 3 4"
         stroke={P.coralDark}
-        strokeWidth="2"
+        strokeWidth="1.8"
         fill="none"
       />
       <path
-        d="M18 -30 L14 -40 M22 -30 L24 -40"
-        stroke="#d7a96a"
-        strokeWidth="2"
+        d="M16 -30 L12 -40 M20 -30 L22 -40"
+        stroke="#c99a5e"
+        strokeWidth="1.8"
         strokeLinecap="round"
       />
-      <circle cx="14" cy="-40" r="2.2" fill={P.ink} />
-      <circle cx="24" cy="-40" r="2.2" fill={P.ink} />
+      <circle cx="12" cy="-40" r="2.2" fill={P.ink} />
+      <circle cx="22" cy="-40" r="2.2" fill={P.ink} />
       <path
-        d="M17 -20 Q19 -18 21 -20"
+        d="M15 -19 Q17 -17 19 -19"
         stroke={P.ink}
-        strokeWidth="1.4"
+        strokeWidth="1.3"
         fill="none"
         strokeLinecap="round"
       />
@@ -500,23 +631,23 @@ const escargot: Drawing = {
 
 const oiseau: Drawing = {
   anchor: 'bottom',
-  box: [-26, -76, 52, 80],
-  render: () => (
+  box: [-24, -76, 48, 80],
+  render: (o) => (
     <g>
-      <Shadow w={34} />
-      <path d="M0 0 V-34" stroke={P.woodDark} strokeWidth="3" />
-      <ellipse cx="0" cy="-1" rx="12" ry="3" fill={P.woodDark} />
-      <path d="M-18 -34 H18" stroke={P.woodDeep} strokeWidth="3" strokeLinecap="round" />
+      <Contact w={34} o={o} />
+      <Vol o={o} fill={P.woodDark} d={ell(0, -2, 12, 3)} />
+      <path d="M0 -2 V-36" stroke={P.woodDeep} strokeWidth="3" />
+      <path d="M-18 -36 H18" stroke={P.woodDeep} strokeWidth="3.4" strokeLinecap="round" />
       <g className="home-bird">
-        <path d="M-14 -50 L-22 -40 L-10 -44 Z" fill={P.blueDark} />
-        <ellipse cx="0" cy="-50" rx="14" ry="12" fill={P.blue} />
-        <circle cx="6" cy="-60" r="9" fill={P.blue} />
-        <path d="M-6 -50 Q2 -46 8 -52 Q2 -42 -6 -46 Z" fill={P.blueDark} />
-        <ellipse cx="2" cy="-46" rx="7" ry="5" fill={P.blueLight} />
-        <path d="M14 -60 L20 -58 L14 -56 Z" fill={P.mustard} />
-        <circle cx="8" cy="-62" r="1.8" fill={P.ink} />
-        <circle cx="6" cy="-56" r="2" fill={P.pink} opacity=".7" />
-        <path d="M-2 -38 V-34 M4 -38 V-34" stroke={P.mustardDark} strokeWidth="1.6" />
+        <Vol o={o} fill={P.blueDark} d="M-12 -52 L-21 -42 L-8 -46 Z" />
+        <Vol o={o} fill={P.blue} round d={ell(0, -51, 13, 11)} />
+        <Vol o={o} fill={P.blue} round d={ell(6, -61, 8.4, 8.4)} />
+        <path d="M-6 -51 Q2 -47 8 -53 Q2 -43 -6 -47 Z" fill={P.blueDark} />
+        <ellipse cx="2" cy="-47" rx="6.5" ry="4.6" fill={P.blueLight} />
+        <path d="M13.6 -62 L20 -60 L13.6 -58 Z" fill={P.mustard} {...outline} />
+        <circle cx="8" cy="-63" r="1.7" fill={P.ink} />
+        <circle cx="5.6" cy="-57.4" r="2" fill={P.pink} opacity=".7" />
+        <path d="M-2 -40 V-36 M4 -40 V-36" stroke={P.mustardDark} strokeWidth="1.5" />
       </g>
     </g>
   ),

@@ -45,4 +45,12 @@ export const P = {
   steel: '#8d9a95',
   steelDark: '#66726d',
   glow: '#ffe7a6',
+  /** Contour commun de tous les objets (épaisseur 1,6, coins arrondis). */
+  line: '#6b4f3e',
+  linen: '#efe3cf',
+  linenDark: '#dccab0',
+  rose: '#e7a3a0',
+  berry: '#b86b7d',
+  cork: '#d9b07e',
+  corkDark: '#c49563',
 } as const;

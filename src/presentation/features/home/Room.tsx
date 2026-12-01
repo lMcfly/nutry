@@ -10,11 +10,29 @@ import {
   P,
   WALLPAPERS,
   WINDOWS,
+  WallpaperPattern,
   WindowView,
+  checker,
+  placement,
+  planks,
 } from './drawings';
-import { Shadow } from './drawings/floor';
+import type { FloorCtx, FloorRender, WindowDrawing } from './drawings';
+import { Books } from './drawings/floor';
+import { Contact, SceneDefs, Vol, WallShadow, ell, fx, outline, rr } from './drawings/kit';
 import { BalconyLandscape } from './drawings/landscape';
-import { BACK, ROOM_H, ROOM_W, slotAnchor } from './geometry';
+import {
+  BACK,
+  CEILING,
+  CORE_VIEW,
+  DEPTH,
+  FIXTURES,
+  SHELF,
+  WALL,
+  WINDOW,
+  project,
+  pts,
+} from './geometry';
+import type { Point, ViewBox } from './geometry';
 import styles from './Room.module.css';
 
 interface RoomProps {
@@ -26,265 +44,591 @@ interface RoomProps {
   readonly fixtures?: HomeFixtures | undefined;
   /** Objet qui frétille (on vient de le toucher ; `n` relance l'animation). */
   readonly wiggle?: { readonly slot: SlotId; readonly n: number } | undefined;
+  /** Portion visible de la scène (le cœur élargi au format de l'écran). */
+  readonly view?: ViewBox | undefined;
   readonly className?: string | undefined;
 }
 
-const FLOOR_POINTS = `${BACK.left},${BACK.floor} ${BACK.right},${BACK.floor} ${ROOM_W},362 ${ROOM_W},${ROOM_H} 0,${ROOM_H} 0,362`;
-
 /** Couleurs natives de chaque pièce (emplacement « murs » ou « sol » vide). */
 const NATIVE: Readonly<
-  Record<RoomId, { wall: string; side: string; floor: string; plank: string }>
+  Record<RoomId, { wall: string; side: string; ceiling: string; floor: FloorRender }>
 > = {
-  salon: { wall: P.wall, side: P.wallShade, floor: '#dcb48a', plank: '#cfa57a' },
-  cuisine: { wall: '#eef2e6', side: '#dfe6d6', floor: '#efe6d6', plank: '#e2d6c2' },
-  balcon: { wall: '#bfe0f0', side: '#bfe0f0', floor: '#c99a6d', plank: '#b5875c' },
-  'salle-de-sport': { wall: '#e3eef0', side: '#d3e2e5', floor: '#b8c7bd', plank: '#a9b9ae' },
+  salon: {
+    wall: '#f4e6d4',
+    side: '#ead8c2',
+    ceiling: '#f7eee2',
+    floor: planks('#d9ad80', '#d1a273', '#b98a5e'),
+  },
+  cuisine: {
+    wall: '#eef1e4',
+    side: '#e0e6d4',
+    ceiling: '#f6f6ee',
+    floor: checker('#f2ece1', '#e2d6c2', 26, '#e8dfcf'),
+  },
+  balcon: {
+    wall: '#bfe0f0',
+    side: '#e8dccb',
+    ceiling: '#f6efe2',
+    floor: planks('#c99a6d', '#bf8f62', '#a87a50'),
+  },
+  'salle-de-sport': {
+    wall: '#e4eef0',
+    side: '#d5e2e5',
+    ceiling: '#f1f5f5',
+    floor: planks('#c7cfc5', '#bcc5ba', '#a8b2a6'),
+  },
 };
 
-/** Place un dessin d'objet à l'ancre de son emplacement. */
-function Placed({
-  room,
-  slot,
-  id,
-  lit,
-  uid,
-  wiggle,
-}: {
-  room: RoomId;
-  slot: SlotId;
-  id: HomeItemId | undefined;
-  lit: boolean;
-  uid: string;
-  wiggle: number | undefined;
-}) {
-  const anchor = slotAnchor(room, slot);
-  if (!id || !anchor) return null;
-  const drawing = ITEM_DRAWINGS[id];
-  return (
-    <g transform={`translate(${anchor.x} ${anchor.y})`}>
-      <g key={wiggle ?? 0} className={wiggle ? styles.wiggle : undefined} data-item={id}>
-        {drawing.render({ lit, uid: `${uid}-${slot}` })}
-      </g>
-    </g>
-  );
+const FAR = 0.04;
+const LEFT_FLOOR = [project(WALL.left, 0, 1), project(WALL.left, 0, FAR)] as const;
+const RIGHT_FLOOR = [project(WALL.right, 0, 1), project(WALL.right, 0, FAR)] as const;
+const FLOOR_POLY = pts([LEFT_FLOOR[0], RIGHT_FLOOR[0], RIGHT_FLOOR[1], LEFT_FLOOR[1]]);
+const LEFT_WALL = pts([
+  project(WALL.left, CEILING, 1),
+  project(WALL.left, 0, 1),
+  project(WALL.left, 0, FAR),
+  project(WALL.left, CEILING, FAR),
+]);
+const RIGHT_WALL = pts([
+  project(WALL.right, CEILING, 1),
+  project(WALL.right, 0, 1),
+  project(WALL.right, 0, FAR),
+  project(WALL.right, CEILING, FAR),
+]);
+const CEILING_POLY = pts([
+  project(WALL.left, CEILING, 1),
+  project(WALL.right, CEILING, 1),
+  project(WALL.right, CEILING, FAR),
+  project(WALL.left, CEILING, FAR),
+]);
+
+/** Bande le long d'un mur latéral (plinthe, corniche) entre deux hauteurs. */
+const sideBand = (X: number, h0: number, h1: number, z0 = 1, z1 = FAR) =>
+  pts([project(X, h1, z0), project(X, h0, z0), project(X, h0, z1), project(X, h1, z1)]);
+
+/** Polygone sur le mur de droite (porte) : profondeurs z0 → z1, hauteurs h0 → h1. */
+const rightQuad = (z0: number, z1: number, h0: number, h1: number) =>
+  pts([
+    project(WALL.right, h0, z0),
+    project(WALL.right, h0, z1),
+    project(WALL.right, h1, z1),
+    project(WALL.right, h1, z0),
+  ]);
+
+const FLOOR_CTX: FloorCtx = {
+  proj: (X, z) => project(X, 0, z),
+  X0: WALL.left,
+  X1: WALL.right,
+  zNear: 0.18,
+  depth: DEPTH,
+};
+
+/** Soleil (ou lune) selon le moment et la saison : hauteur et orientation des rayons. */
+function sunAngles(period: DayPeriod, season: Season) {
+  const base =
+    period === 'matin'
+      ? { elev: 40, azim: -26 }
+      : period === 'jour'
+        ? { elev: 50, azim: 8 }
+        : period === 'soir'
+          ? { elev: 26, azim: 34 }
+          : { elev: 42, azim: -14 };
+  const shift = season === 'hiver' ? -8 : season === 'ete' ? 8 : season === 'automne' ? -3 : 2;
+  return { elev: base.elev + shift, azim: base.azim };
 }
 
-function Planks({ color, room }: { color: string; room: RoomId }) {
-  if (room === 'cuisine') {
-    return (
-      <g stroke={color} strokeWidth="1.4">
-        {[340, 362, 388, 418, 452].map((y) => (
-          <path key={y} d={`M0 ${y} H${ROOM_W}`} />
-        ))}
-        {[-160, -100, -40, 20, 80, 140, 200].map((dx) => (
-          <path key={dx} d={`M${200 + dx * 0.55} ${BACK.floor} L${200 + dx * 1.3} ${ROOM_H}`} />
-        ))}
-      </g>
-    );
+/** Un point de la fenêtre (repère de la fenêtre) projeté au sol par les rayons. */
+function toFloor(u: number, v: number, period: DayPeriod, season: Season): Point {
+  const { elev, azim } = sunAngles(period, season);
+  const X = WINDOW.X + u;
+  const H = WINDOW.H - v;
+  const t = H / Math.tan((elev * Math.PI) / 180);
+  const X2 = X + t * Math.sin((azim * Math.PI) / 180);
+  const z = Math.max(0.16, (DEPTH - t * Math.cos((azim * Math.PI) / 180)) / DEPTH);
+  return project(X2, 0, z);
+}
+
+/** Enveloppe convexe (faisceau de lumière entre la fenêtre et la tache au sol). */
+function hull(points: Point[]): Point[] {
+  const sorted = [...points].sort((a, b) => a.x - b.x || a.y - b.y);
+  const cross = (o: Point, a: Point, b: Point) =>
+    (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x);
+  const lower: Point[] = [];
+  for (const p of sorted) {
+    while (
+      lower.length >= 2 &&
+      cross(lower[lower.length - 2] as Point, lower[lower.length - 1] as Point, p) <= 0
+    )
+      lower.pop();
+    lower.push(p);
   }
+  const upper: Point[] = [];
+  for (const p of [...sorted].reverse()) {
+    while (
+      upper.length >= 2 &&
+      cross(upper[upper.length - 2] as Point, upper[upper.length - 1] as Point, p) <= 0
+    )
+      upper.pop();
+    upper.push(p);
+  }
+  return [...lower.slice(0, -1), ...upper.slice(0, -1)];
+}
+
+/**
+ * Rayon de soleil oblique : un faisceau très doux depuis la fenêtre et la forme des carreaux
+ * posée au sol (elle bouge avec le moment et la saison). La nuit, un clair de lune bleuté.
+ */
+function SunLight({
+  window: win,
+  period,
+  season,
+  uid,
+  clip,
+}: {
+  window: WindowDrawing;
+  period: DayPeriod;
+  season: Season;
+  uid: string;
+  clip: string;
+}) {
+  const night = period === 'nuit';
+  const evening = period === 'soir';
+  const color = night ? '#b9c8ff' : evening ? '#ffc27a' : '#fff1c9';
+  const panes = win.panes.map((pane) => pane.map(([u, v]) => toFloor(u, v, period, season)));
+  const glass = win.panes.flatMap((pane) =>
+    pane.map(([u, v]) => ({ x: WINDOW.X + u, y: BACK.floor - WINDOW.H + v })),
+  );
+  const beam = hull([...glass, ...panes.flat()]);
+  const id = `beam-${uid}`;
   return (
-    <g stroke={color} strokeWidth="1.4">
-      {[-180, -135, -90, -45, 0, 45, 90, 135, 180].map((dx) => (
-        <path key={dx} d={`M${200 + dx * 0.95} ${BACK.floor} L${200 + dx * 1.45} ${ROOM_H}`} />
-      ))}
-      {[346, 378, 418].map((y, i) => (
-        <path
-          key={y}
-          d={`M${60 + i * 50} ${y} h26 M${230 + i * 30} ${y + 8} h30`}
-          stroke={color}
-          strokeWidth="1.2"
-        />
-      ))}
+    <g className={styles.sun} data-testid="sun">
+      <defs>
+        <linearGradient
+          id={id}
+          gradientUnits="userSpaceOnUse"
+          x1="0"
+          y1={BACK.floor - WINDOW.H - 60}
+          x2="0"
+          y2={BACK.floor + 120}
+        >
+          <stop offset="0" stopColor={color} stopOpacity={night ? 0.14 : 0.5} />
+          <stop offset=".6" stopColor={color} stopOpacity={night ? 0.06 : 0.2} />
+          <stop offset="1" stopColor={color} stopOpacity="0" />
+        </linearGradient>
+      </defs>
+      <polygon points={pts(beam)} fill={`url(#${id})`} className={styles.beam} />
+      <g clipPath={`url(#${clip})`} opacity={night ? 0.3 : evening ? 0.6 : 0.75}>
+        {panes.map((pane, i) => (
+          <polygon key={i} points={pts(pane)} fill={color} />
+        ))}
+      </g>
     </g>
   );
 }
 
-/** Mur, plafond et sol d'une pièce intérieure. */
+/** Fenêtre du mur du fond, ses rideaux et sa vue. */
+function Window({
+  drawing,
+  season,
+  period,
+  uid,
+  scene,
+}: {
+  drawing: WindowDrawing;
+  season: Season;
+  period: DayPeriod;
+  uid: string;
+  scene: string;
+}) {
+  const clip = `room-window-${uid}`;
+  const y = BACK.floor - WINDOW.H;
+  const o = { lit: false, uid: `${uid}-fen`, scene };
+  return (
+    <g>
+      <g transform={`translate(${WINDOW.X} ${y})`}>
+        <clipPath id={clip}>{drawing.glass}</clipPath>
+        <g clipPath={`url(#${clip})`}>
+          <WindowView season={season} period={period} w={120} h={130} uid={`${uid}-v`} />
+        </g>
+        {drawing.frame(o)}
+      </g>
+      <Curtains y={y} o={o} />
+    </g>
+  );
+}
+
+/** Rideaux de lin, tringle et embrasses (décor fixe). */
+function Curtains({ y, o }: { y: number; o: { lit: boolean; uid: string; scene: string } }) {
+  const top = y - 70;
+  const left = WINDOW.X - 70;
+  const right = WINDOW.X + 70;
+  const panel = (x: number, dir: 1 | -1) => (
+    <g>
+      <WallShadow
+        d={`M${x} ${top} h${dir * 22} Q${x + dir * 12} ${y + 10} ${x + dir * 6} ${y + 64} h${-dir * 10} Z`}
+        o={o}
+        dx={dir * 2}
+      />
+      <Vol
+        o={o}
+        fill={P.linen}
+        d={`M${x} ${top} h${dir * 24} Q${x + dir * 13} ${y + 8} ${x + dir * 7} ${y + 66} h${-dir * 11} Q${x + dir * 2} ${y + 10} ${x} ${top} Z`}
+      />
+      <path
+        d={`M${x + dir * 6} ${top + 4} Q${x + dir * 8} ${y} ${x + dir * 3} ${y + 62} M${x + dir * 14} ${top + 4} Q${x + dir * 12} ${y - 10} ${x + dir * 9} ${y + 40}`}
+        stroke={P.linenDark}
+        strokeWidth="1.3"
+        fill="none"
+      />
+      <path
+        d={`M${x + dir * 1} ${y + 18} q${dir * 10} 4 ${dir * 18} -2`}
+        stroke={P.terracotta}
+        strokeWidth="2.4"
+        fill="none"
+        strokeLinecap="round"
+      />
+    </g>
+  );
+  return (
+    <g>
+      {panel(left, 1)}
+      {panel(right, -1)}
+      <path
+        d={`M${left - 8} ${top} H${right + 8}`}
+        stroke={P.woodDeep}
+        strokeWidth="2.6"
+        strokeLinecap="round"
+      />
+      <circle cx={left - 9} cy={top} r="3.2" fill={P.woodDark} {...outline} />
+      <circle cx={right + 9} cy={top} r="3.2" fill={P.woodDark} {...outline} />
+    </g>
+  );
+}
+
+/** Porte sur le mur de droite (en perspective), paillasson et applique. */
+function Door({ o, lit }: { o: { lit: boolean; uid: string; scene: string }; lit: boolean }) {
+  const knob = project(WALL.right, 98, 0.85);
+  return (
+    <g>
+      <polygon points={rightQuad(0.99, 0.8, 0, 214)} fill={P.white} {...outline} />
+      <polygon points={rightQuad(0.975, 0.815, 0, 204)} fill="#b9d1bf" />
+      <polygon points={rightQuad(0.975, 0.815, 0, 204)} fill={fx(o, 'vol')} />
+      <polygon
+        points={rightQuad(0.955, 0.835, 116, 186)}
+        fill="none"
+        stroke="#9dbba6"
+        strokeWidth="1.6"
+      />
+      <polygon
+        points={rightQuad(0.955, 0.835, 22, 100)}
+        fill="none"
+        stroke="#9dbba6"
+        strokeWidth="1.6"
+      />
+      <circle cx={knob.x} cy={knob.y} r="2.6" fill={P.mustard} {...outline} strokeWidth="1" />
+      {/* paillasson */}
+      <polygon
+        points={pts([
+          project(WALL.right - 2, 0, 0.97),
+          project(WALL.right - 34, 0, 0.97),
+          project(WALL.right - 34, 0, 0.83),
+          project(WALL.right - 2, 0, 0.83),
+        ])}
+        fill={P.cork}
+        {...outline}
+        strokeWidth="1"
+      />
+      {/* applique au-dessus du calendrier */}
+      <g transform="translate(371 116)">
+        {lit && <circle cx="0" cy="6" r="34" fill={fx(o, 'glow')} />}
+        <Vol o={o} fill={P.woodDark} d={rr(-2, -6, 4, 8, 1.5)} />
+        <Vol o={o} fill={lit ? '#fff1c2' : P.linen} d="M-9 10 L-6 0 H6 L9 10 Z" />
+      </g>
+      {/* interrupteur */}
+      <g transform="translate(371 229)">
+        <Vol o={o} fill={P.white} d={rr(-5.5, -7, 11, 14, 2.5)} />
+        <rect x="-2" y="-3.6" width="4" height="7" rx="1.4" fill={P.creamDark} />
+      </g>
+    </g>
+  );
+}
+
+/** Prise de courant (décor fixe, au ras de la plinthe). */
+function Outlet({ x }: { x: number }) {
+  return (
+    <g transform={`translate(${x} ${BACK.floor - 24})`}>
+      <rect
+        x="-6"
+        y="-6"
+        width="12"
+        height="12"
+        rx="2.5"
+        fill={P.white}
+        {...outline}
+        strokeWidth="1"
+      />
+      <circle cx="-2" cy="0" r="1" fill={P.inkSoft} />
+      <circle cx="2" cy="0" r="1" fill={P.inkSoft} />
+    </g>
+  );
+}
+
+/** Mur, plafond, sol, plinthes, corniche et ombres d'angle d'une pièce intérieure. */
 function Shell({ room, layout, uid }: { room: RoomId; layout: RoomLayout; uid: string }) {
   const native = NATIVE[room];
-  const wallpaper = layout.murs ? WALLPAPERS[layout.murs] : undefined;
-  const floor = layout.sol ? FLOORS[layout.sol] : undefined;
-  const wallArea = { x: 0, y: 0, w: ROOM_W, h: BACK.floor + 40 };
+  const paper = layout.murs ? WALLPAPERS[layout.murs] : undefined;
+  const floor = (layout.sol ? FLOORS[layout.sol] : undefined) ?? native.floor;
+  const wall = paper ? `url(#paper-${uid})` : native.wall;
+  const side = paper ? `url(#paper-side-${uid})` : native.side;
+  const floorClip = `floor-${uid}`;
   return (
     <g>
-      <rect x="0" y="0" width={ROOM_W} height={ROOM_H} fill={native.wall} />
-      {wallpaper ? wallpaper(wallArea, `${uid}-murs`) : null}
-      {room === 'cuisine' && !wallpaper && (
-        <g>
-          <rect
-            x={BACK.left}
-            y="200"
-            width={BACK.right - BACK.left}
-            height={BACK.floor - 200}
-            fill="#fbfaf5"
-          />
-          <g stroke="#e3e6da" strokeWidth="1.2">
-            {[214, 228, 242, 256, 270, 284, 298, 312].map((y) => (
-              <path key={y} d={`M${BACK.left} ${y} H${BACK.right}`} />
-            ))}
-          </g>
-        </g>
-      )}
-      {/* Murs latéraux et plafond, un ton plus sombre : la profondeur. */}
-      <polygon
-        points={`0,0 ${BACK.left},${BACK.top} ${BACK.left},${BACK.floor} 0,362`}
-        fill={P.shadowSoft}
-      />
-      <polygon
-        points={`${ROOM_W},0 ${BACK.right},${BACK.top} ${BACK.right},${BACK.floor} ${ROOM_W},362`}
-        fill={P.shadowSoft}
-      />
-      <polygon
-        points={`0,0 ${ROOM_W},0 ${BACK.right},${BACK.top} ${BACK.left},${BACK.top}`}
-        fill={P.ceiling}
-      />
-      <path
-        d={`M${BACK.left} ${BACK.top} V${BACK.floor} M${BACK.right} ${BACK.top} V${BACK.floor}`}
-        stroke={P.shadowSoft}
-        strokeWidth="1.5"
-      />
-      {/* Sol */}
-      {floor ? (
-        floor(FLOOR_POINTS, `${uid}-sol`)
-      ) : (
-        <g>
-          <polygon points={FLOOR_POINTS} fill={native.floor} />
-          <Planks color={native.plank} room={room} />
-        </g>
-      )}
-      <polygon points={FLOOR_POINTS} fill={`url(#floor-fade-${uid})`} />
+      <defs>
+        {paper && (
+          <>
+            <WallpaperPattern id={`paper-${uid}`} paper={paper} />
+            <WallpaperPattern id={`paper-side-${uid}`} paper={paper} side />
+          </>
+        )}
+        <clipPath id={floorClip}>
+          <polygon points={FLOOR_POLY} />
+        </clipPath>
+        <linearGradient
+          id={`ao-floor-${uid}`}
+          gradientUnits="userSpaceOnUse"
+          x1="0"
+          y1={BACK.floor}
+          x2="0"
+          y2={BACK.floor + 70}
+        >
+          <stop offset="0" stopColor="#3a2416" stopOpacity=".2" />
+          <stop offset="1" stopColor="#3a2416" stopOpacity="0" />
+        </linearGradient>
+        <linearGradient
+          id={`ao-base-${uid}`}
+          gradientUnits="userSpaceOnUse"
+          x1="0"
+          y1={BACK.floor - 46}
+          x2="0"
+          y2={BACK.floor}
+        >
+          <stop offset="0" stopColor="#3a2416" stopOpacity="0" />
+          <stop offset="1" stopColor="#3a2416" stopOpacity=".12" />
+        </linearGradient>
+        <linearGradient
+          id={`ao-top-${uid}`}
+          gradientUnits="userSpaceOnUse"
+          x1="0"
+          y1={BACK.top}
+          x2="0"
+          y2={BACK.top + 40}
+        >
+          <stop offset="0" stopColor="#3a2416" stopOpacity=".14" />
+          <stop offset="1" stopColor="#3a2416" stopOpacity="0" />
+        </linearGradient>
+        <linearGradient
+          id={`ao-left-${uid}`}
+          gradientUnits="userSpaceOnUse"
+          x1={BACK.left}
+          y1="0"
+          x2={BACK.left + 34}
+          y2="0"
+        >
+          <stop offset="0" stopColor="#3a2416" stopOpacity=".13" />
+          <stop offset="1" stopColor="#3a2416" stopOpacity="0" />
+        </linearGradient>
+        <linearGradient
+          id={`ao-right-${uid}`}
+          gradientUnits="userSpaceOnUse"
+          x1={BACK.right}
+          y1="0"
+          x2={BACK.right - 34}
+          y2="0"
+        >
+          <stop offset="0" stopColor="#3a2416" stopOpacity=".13" />
+          <stop offset="1" stopColor="#3a2416" stopOpacity="0" />
+        </linearGradient>
+        <linearGradient
+          id={`ceil-${uid}`}
+          gradientUnits="userSpaceOnUse"
+          x1="0"
+          y1={BACK.top}
+          x2="0"
+          y2={BACK.top - 260}
+        >
+          <stop offset="0" stopColor="#3a2416" stopOpacity=".1" />
+          <stop offset="1" stopColor="#3a2416" stopOpacity="0" />
+        </linearGradient>
+        <linearGradient
+          id={`side-l-${uid}`}
+          gradientUnits="userSpaceOnUse"
+          x1={BACK.left}
+          y1="0"
+          x2={BACK.left - 300}
+          y2="0"
+        >
+          <stop offset="0" stopColor="#3a2416" stopOpacity=".12" />
+          <stop offset="1" stopColor="#3a2416" stopOpacity=".02" />
+        </linearGradient>
+        <linearGradient
+          id={`side-r-${uid}`}
+          gradientUnits="userSpaceOnUse"
+          x1={BACK.right}
+          y1="0"
+          x2={BACK.right + 300}
+          y2="0"
+        >
+          <stop offset="0" stopColor="#3a2416" stopOpacity=".1" />
+          <stop offset="1" stopColor="#3a2416" stopOpacity=".02" />
+        </linearGradient>
+      </defs>
+      {/* plafond */}
+      <polygon points={CEILING_POLY} fill={native.ceiling} />
+      <polygon points={CEILING_POLY} fill={`url(#ceil-${uid})`} />
+      {/* murs */}
       <rect
         x={BACK.left}
-        y={BACK.floor - 8}
+        y={BACK.top}
         width={BACK.right - BACK.left}
-        height="8"
-        fill={P.white}
-        opacity=".9"
+        height={BACK.floor - BACK.top}
+        fill={wall}
+      />
+      <polygon points={LEFT_WALL} fill={side} />
+      <polygon points={LEFT_WALL} fill={`url(#side-l-${uid})`} />
+      <polygon points={RIGHT_WALL} fill={side} />
+      <polygon points={RIGHT_WALL} fill={`url(#side-r-${uid})`} />
+      {/* sol, en perspective */}
+      <g clipPath={`url(#${floorClip})`}>
+        {floor(FLOOR_CTX, `${uid}-sol`)}
+        <polygon points={FLOOR_POLY} fill={`url(#ao-floor-${uid})`} />
+      </g>
+      {/* ombres d'angle (occlusion douce) */}
+      <rect
+        x={BACK.left}
+        y={BACK.floor - 46}
+        width={BACK.right - BACK.left}
+        height="46"
+        fill={`url(#ao-base-${uid})`}
+      />
+      <rect
+        x={BACK.left}
+        y={BACK.top}
+        width={BACK.right - BACK.left}
+        height="40"
+        fill={`url(#ao-top-${uid})`}
+      />
+      <rect
+        x={BACK.left}
+        y={BACK.top}
+        width="34"
+        height={BACK.floor - BACK.top}
+        fill={`url(#ao-left-${uid})`}
+      />
+      <rect
+        x={BACK.right - 34}
+        y={BACK.top}
+        width="34"
+        height={BACK.floor - BACK.top}
+        fill={`url(#ao-right-${uid})`}
+      />
+      {/* plinthes et corniche */}
+      <rect
+        x={BACK.left}
+        y={BACK.floor - 10}
+        width={BACK.right - BACK.left}
+        height="10"
+        fill="#fbf6ec"
       />
       <path
-        d={`M${BACK.left} ${BACK.floor} L0 362 M${BACK.right} ${BACK.floor} L${ROOM_W} 362`}
-        stroke={P.white}
-        strokeWidth="5"
-        opacity=".9"
+        d={`M${BACK.left} ${BACK.floor - 10} H${BACK.right}`}
+        stroke="#3a2416"
+        strokeOpacity=".12"
+        strokeWidth="1.2"
+      />
+      <polygon points={sideBand(WALL.left, 0, 10)} fill="#f3ebdd" />
+      <polygon points={sideBand(WALL.right, 0, 10)} fill="#f3ebdd" />
+      <rect x={BACK.left} y={BACK.top} width={BACK.right - BACK.left} height="6" fill="#fffaf1" />
+      <path
+        d={`M${BACK.left} ${BACK.top + 6} H${BACK.right}`}
+        stroke="#3a2416"
+        strokeOpacity=".08"
+        strokeWidth="1"
+      />
+      <polygon points={sideBand(WALL.left, CEILING - 6, CEILING)} fill="#f8f1e4" />
+      <polygon points={sideBand(WALL.right, CEILING - 6, CEILING)} fill="#f8f1e4" />
+      {/* arêtes */}
+      <path
+        d={`M${BACK.left} ${BACK.top} V${BACK.floor} M${BACK.right} ${BACK.top} V${BACK.floor}`}
+        stroke="#3a2416"
+        strokeOpacity=".1"
+        strokeWidth="1.4"
       />
     </g>
   );
 }
 
-function Window({
-  id,
-  season,
-  period,
-  uid,
+/** Tableau de liège « Ma semaine » : quatre rangées de pastilles épinglées (aucun chiffre). */
+function CorkBoard({
+  fixtures,
+  o,
 }: {
-  id: HomeItemId | undefined;
-  season: Season;
-  period: DayPeriod;
-  uid: string;
+  fixtures: HomeFixtures;
+  o: { lit: boolean; uid: string; scene: string };
 }) {
-  const drawing = (id ? WINDOWS[id] : undefined) ?? DEFAULT_WINDOW;
-  const clip = `room-window-${uid}`;
+  const [x, y, w, h] = FIXTURES.semaine.box;
+  const colors = ['#5f9f6f', '#d08a4c', '#c9a23a', '#5b93c2'];
+  const rows = fixtures.balance;
   return (
-    <g transform="translate(100 134)">
-      <clipPath id={clip}>{drawing.glass}</clipPath>
-      <g clipPath={`url(#${clip})`}>
-        <WindowView season={season} period={period} w={120} h={132} />
-      </g>
-      {drawing.frame}
-    </g>
-  );
-}
-
-/** Balcon : ciel, collines, garde-corps, terrasse en bois. */
-function Balcony({
-  season,
-  period,
-  layout,
-  uid,
-}: {
-  season: Season;
-  period: DayPeriod;
-  layout: RoomLayout;
-  uid: string;
-}) {
-  const floor = layout.sol ? FLOORS[layout.sol] : undefined;
-  const deck = `0,300 ${ROOM_W},300 ${ROOM_W},${ROOM_H} 0,${ROOM_H}`;
-  return (
-    <g>
-      <BalconyLandscape season={season} period={period} />
-      <path
-        d="M0 0 H400 V36 Q380 52 360 36 Q340 52 320 36 Q300 52 280 36 Q260 52 240 36 Q220 52 200 36 Q180 52 160 36 Q140 52 120 36 Q100 52 80 36 Q60 52 40 36 Q20 52 0 36 Z"
-        fill={P.coral}
-      />
-      <path
-        d="M20 0 V40 M60 0 V44 M100 0 V40 M140 0 V44 M180 0 V40 M220 0 V44 M260 0 V40 M300 0 V44 M340 0 V40 M380 0 V44"
-        stroke={P.white}
-        strokeWidth="10"
-        opacity=".55"
-      />
-      {floor ? (
-        floor(deck, `${uid}-sol`)
-      ) : (
-        <g>
-          <polygon points={deck} fill={NATIVE.balcon.floor} />
-          <g stroke={NATIVE.balcon.plank} strokeWidth="1.6">
-            {[318, 340, 366, 396, 430].map((y) => (
-              <path key={y} d={`M0 ${y} H${ROOM_W}`} />
-            ))}
-          </g>
-        </g>
-      )}
-      {/* Garde-corps */}
-      <rect x="0" y="244" width={ROOM_W} height="8" rx="3" fill={P.white} />
-      <g stroke={P.white} strokeWidth="5">
-        {Array.from({ length: 17 }, (_, i) => (
-          <path key={i} d={`M${12 + i * 24} 250 V302`} />
-        ))}
-      </g>
-      <rect x="0" y="298" width={ROOM_W} height="6" fill={P.shadow} />
-      {/* Jardinières fixes aux deux bouts du garde-corps. */}
-      {[44, 356].map((x) => (
-        <g key={x} transform={`translate(${x} 244)`}>
-          {[-18, -6, 6, 18].map((dx, i) => (
-            <g key={dx}>
-              <path d={`M${dx} -6 V-18`} stroke={P.leafDark} strokeWidth="2" />
-              <circle cx={dx} cy={-20} r="5" fill={[P.coral, P.yellow, P.pink, P.lavender][i]} />
-              <circle cx={dx} cy={-20} r="1.8" fill={P.white} />
-            </g>
-          ))}
-          <path d="M-28 -8 H28 L24 6 H-24 Z" fill={P.terracotta} />
-        </g>
+    <g transform={`translate(${x} ${y})`}>
+      <WallShadow d={rr(0, 0, w, h, 3)} o={o} />
+      <Vol o={o} fill={P.woodDark} d={rr(0, 0, w, h, 3)} />
+      <rect x="4" y="4" width={w - 8} height={h - 8} rx="1.5" fill={P.cork} />
+      <rect x="4" y="4" width={w - 8} height={h - 8} rx="1.5" fill={fx(o, 'vol')} opacity=".6" />
+      {[
+        [12, 9],
+        [30, 44],
+        [52, 12],
+        [58, 40],
+        [20, 30],
+      ].map(([a, b]) => (
+        <circle key={`${a}-${b}`} cx={a} cy={b} r=".9" fill={P.corkDark} />
       ))}
-    </g>
-  );
-}
-
-/** Tableau « Ma semaine » : quatre rangées de pastilles (aucun chiffre). */
-function WeekBoard({ fixtures }: { fixtures: HomeFixtures }) {
-  const colors = ['#5f9f6f', '#c99a3a', '#5b93c2', '#b58a4a'];
-  const rows = fixtures.balance.length > 0 ? fixtures.balance : [];
-  return (
-    <g transform="translate(262 58)">
-      <rect x="2" y="3" width="92" height="74" rx="4" fill={P.shadowSoft} />
-      <rect x="0" y="0" width="92" height="74" rx="4" fill={P.woodDark} />
-      <rect x="4" y="4" width="84" height="66" rx="2" fill="#e8cfae" />
-      <circle cx="46" cy="9" r="2.4" fill={P.coral} />
-      {(rows.length > 0 ? rows : [0, 1, 2, 3].map(() => undefined)).map((gauge, row) => {
+      {/* petite note épinglée */}
+      <g transform={`rotate(6 ${w - 14} 12)`}>
+        <rect
+          x={w - 21}
+          y="6"
+          width="13"
+          height="12"
+          fill={P.yellow}
+          {...outline}
+          strokeWidth=".9"
+        />
+        <path d={`M${w - 18} 11 h7 M${w - 18} 14 h5`} stroke={P.inkSoft} strokeWidth=".8" />
+      </g>
+      {[0, 1, 2, 3].map((row) => {
+        const gauge = rows[row];
         const total = 5;
-        const filled = gauge ? Math.round(Math.min(1, gauge.count / gauge.target) * total) : 0;
+        const filled = gauge
+          ? Math.round(Math.min(1, gauge.count / Math.max(1, gauge.target)) * total)
+          : 0;
+        const color = colors[row] ?? P.sage;
         return (
           <g key={row}>
-            <circle cx="14" cy={20 + row * 13} r="4" fill={colors[row] ?? P.sage} />
             {Array.from({ length: total }, (_, i) => (
-              <circle
-                key={i}
-                cx={28 + i * 11}
-                cy={20 + row * 13}
-                r="3.6"
-                fill={i < filled ? (colors[row] ?? P.sage) : P.white}
-                stroke={colors[row] ?? P.sage}
-                strokeWidth="1.2"
-              />
+              <g key={i}>
+                <circle
+                  cx={10 + i * 9}
+                  cy={13 + row * 10}
+                  r="3.4"
+                  fill={i < filled ? color : P.white}
+                  stroke={color}
+                  strokeWidth="1.3"
+                />
+                {i < filled && (
+                  <circle cx={9 + i * 9} cy={12 + row * 10} r="1" fill="#fff" opacity=".7" />
+                )}
+              </g>
             ))}
           </g>
         );
@@ -293,81 +637,127 @@ function WeekBoard({ fixtures }: { fixtures: HomeFixtures }) {
   );
 }
 
-/** Étagère : un livre par recette favorite (6 au plus). */
-function FavoriteShelf({ favorites }: { favorites: number }) {
-  const colors = [P.coral, P.sageDark, P.mustard, P.blue, P.lavender, P.terracotta];
-  const shown = Math.min(6, favorites);
+/** Étagère murale : planche, équerres, un livre par recette favorite (6 au plus). */
+function Shelf({
+  favorites,
+  o,
+}: {
+  favorites: number | undefined;
+  o: { lit: boolean; uid: string; scene: string };
+}) {
+  const y = BACK.floor - SHELF.H;
+  const shown = Math.min(6, favorites ?? 0);
   return (
     <g>
-      <rect x="252" y="172" width="112" height="7" rx="2" fill={P.woodDark} />
-      <path
-        d="M262 179 l6 10 M354 179 l-6 10"
-        stroke={P.woodDeep}
-        strokeWidth="3"
-        strokeLinecap="round"
-      />
-      <rect x="252" y="178" width="112" height="3" fill={P.shadow} />
-      {Array.from({ length: shown }, (_, i) => (
-        <rect
-          key={i}
-          x={258 + i * 7.5}
-          y={150 - (i % 2) * 3}
-          width="6.5"
-          height={22 + (i % 2) * 3}
-          rx="1.4"
-          fill={colors[i]}
+      <WallShadow d={rr(SHELF.left, y - 3, SHELF.right - SHELF.left, 6, 1)} o={o} dy={5} />
+      {[SHELF.left + 14, SHELF.right - 14].map((x) => (
+        <path
+          key={x}
+          d={`M${x} ${y + 3} V${y + 16} L${x + (x < 140 ? 10 : -10)} ${y + 3}`}
+          stroke={P.woodDeep}
+          strokeWidth="2.6"
+          fill="none"
+          strokeLinejoin="round"
         />
       ))}
-      {shown === 0 && <path d="M262 172 l4 -14 l3 14 Z" fill={P.creamDark} />}
-      {favorites > 6 && <rect x="258" y="164" width="40" height="8" rx="2" fill={P.peach} />}
+      {favorites !== undefined && shown > 0 && (
+        <Books
+          x={SHELF.left + 6}
+          y={y - 3}
+          w={shown * 7.6 + 2}
+          seed={0}
+          o={{ ...o, uid: `${o.uid}-b` }}
+          max={24}
+        />
+      )}
+      {favorites !== undefined && shown === 0 && (
+        <g transform={`translate(${SHELF.left + 20} ${y - 3})`}>
+          <Vol o={o} fill={P.creamDark} d="M-6 0 L-2 -14 L4 -14 L6 0 Z" />
+        </g>
+      )}
+      {favorites !== undefined && favorites > 6 && (
+        <g>
+          <Vol o={o} fill={P.peach} d={rr(SHELF.left + 54, y - 9, 30, 6, 1.5)} />
+          <Vol o={o} fill={P.sage} d={rr(SHELF.left + 56, y - 14, 26, 5, 1.5)} />
+        </g>
+      )}
+      <Vol o={o} fill={P.wood} d={rr(SHELF.left, y - 3, SHELF.right - SHELF.left, 7, 1.5)} />
     </g>
   );
 }
 
-/** Calendrier de la série : le nombre de jours en grand. */
-function Calendar({ streak }: { streak: number }) {
+/** Calendrier mural de la série, accroché à côté de la porte. */
+function Calendar({
+  streak,
+  o,
+}: {
+  streak: number;
+  o: { lit: boolean; uid: string; scene: string };
+}) {
+  const [x, y, w, h] = FIXTURES.calendrier.box;
   return (
-    <g transform="translate(184 206)">
-      <rect x="2" y="3" width="48" height="52" rx="5" fill={P.shadowSoft} />
-      <rect x="0" y="0" width="48" height="52" rx="5" fill={P.white} />
-      <rect x="0" y="0" width="48" height="14" rx="5" fill={P.coral} />
-      <rect x="0" y="9" width="48" height="5" fill={P.coral} />
-      <circle cx="12" cy="3" r="2.4" fill={P.ink} />
-      <circle cx="36" cy="3" r="2.4" fill={P.ink} />
+    <g transform={`translate(${x} ${y})`}>
+      <WallShadow d={rr(0, 2, w, h - 2, 2)} o={o} />
+      <path
+        d={`M${w / 2} -6 L4 3 M${w / 2} -6 L${w - 4} 3`}
+        stroke={P.inkSoft}
+        strokeWidth=".9"
+        fill="none"
+      />
+      <circle cx={w / 2} cy="-6" r="1.4" fill={P.inkSoft} />
+      <Vol o={o} fill={P.white} d={rr(0, 2, w, h - 2, 2)} />
+      <path d={`M0 ${h - 4} h${w}`} stroke={P.creamDark} strokeWidth="2" />
+      <Vol o={o} fill={P.coral} d={rr(0, 2, w, 10, 2)} />
+      {[7, w - 7].map((cx) => (
+        <circle key={cx} cx={cx} cy="3" r="1.6" fill={P.ink} />
+      ))}
       <text
-        x="24"
-        y="42"
+        x={w / 2}
+        y={h - 9}
         textAnchor="middle"
-        fontSize="22"
+        fontSize={streak > 99 ? 12 : 16}
         fontWeight="700"
         fill={P.ink}
         fontFamily="system-ui, sans-serif"
       >
         {streak}
       </text>
-      <path d="M38 22 q4 4 0 8 q-4 -4 0 -8 Z" fill={P.coral} opacity={streak > 0 ? 1 : 0.3} />
+      <path
+        d={`M${w - 6} 15 q3 3 0 6 q-3 -3 0 -6 Z`}
+        fill={P.coral}
+        opacity={streak > 0 ? 1 : 0.35}
+      />
     </g>
   );
 }
 
-/** Coin sport : tapis roulé, haltère et une étoile par séance de la semaine. */
-function SportCorner({ fixtures }: { fixtures: HomeFixtures }) {
+/** Coin sport : tapis roulé, haltères et une étoile par séance de la semaine (5 au plus). */
+function SportCorner({
+  fixtures,
+  o,
+}: {
+  fixtures: HomeFixtures;
+  o: { lit: boolean; uid: string; scene: string };
+}) {
+  const [x, y, w, h] = FIXTURES.sport.box;
   const stars = Math.min(5, fixtures.sessionsThisWeek);
   return (
-    <g transform="translate(348 448)">
-      <Shadow w={88} y={2} />
-      <rect x="-44" y="-18" width="34" height="18" rx="9" fill={P.lavender} />
-      <circle cx="-10" cy="-9" r="9" fill={P.lavenderDark} />
-      <circle cx="-10" cy="-9" r="4" fill={P.lavender} />
-      <rect x="4" y="-8" width="30" height="5" rx="2.5" fill={P.steel} />
-      <rect x="2" y="-16" width="8" height="20" rx="3" fill={P.coral} />
-      <rect x="28" y="-16" width="8" height="20" rx="3" fill={P.coral} />
+    <g transform={`translate(${x + w / 2} ${y + h}) scale(1.25)`}>
+      <Contact w={70} o={o} />
+      <Vol o={o} fill={P.lavender} d={rr(-34, -15, 30, 15, 7.5)} />
+      <Vol o={o} fill={P.lavenderDark} round d={ell(-4, -7.5, 7.5, 7.5)} />
+      <circle cx="-4" cy="-7.5" r="3.4" fill={P.lavender} />
+      <Vol o={o} fill={P.steel} d={rr(6, -7, 24, 4, 2)} />
+      <Vol o={o} fill={P.coral} d={rr(3, -13, 7, 16, 2.5)} />
+      <Vol o={o} fill={P.coral} d={rr(26, -13, 7, 16, 2.5)} />
       {Array.from({ length: stars }, (_, i) => (
         <path
           key={i}
-          transform={`translate(${-36 + i * 14} -30)`}
+          transform={`translate(${-28 + i * 11} -24) scale(.85)`}
           d="M0 -6 l1.8 3.8 4.2 .6 -3 2.9 .7 4.1 -3.7 -2 -3.7 2 .7 -4.1 -3 -2.9 4.2 -.6 Z"
           fill={P.mustard}
+          {...outline}
+          strokeWidth="1"
         />
       ))}
     </g>
@@ -375,71 +765,307 @@ function SportCorner({ fixtures }: { fixtures: HomeFixtures }) {
 }
 
 /** Balance discrète (suivi du poids activé seulement) : jamais de nombre affiché. */
-function Scale() {
+function Scale({ o }: { o: { lit: boolean; uid: string; scene: string } }) {
+  const [x, y, w, h] = FIXTURES.balance.box;
   return (
-    <g transform="translate(40 448)">
-      <Shadow w={44} y={2} />
-      <rect x="-20" y="-10" width="40" height="12" rx="5" fill={P.white} stroke={P.creamDark} />
-      <rect x="-8" y="-7" width="16" height="5" rx="2" fill={P.blueLight} />
+    <g transform={`translate(${x + w / 2} ${y + h})`}>
+      <Contact w={w} o={o} />
+      <Vol o={o} fill="#e9e4dc" d={rr(-22, -9, 44, 9, 4)} />
+      <Vol o={o} fill={P.white} d="M-19 -9 L-15 -20 H15 L19 -9 Z" />
+      <rect
+        x="-6"
+        y="-17.5"
+        width="12"
+        height="4.5"
+        rx="1.6"
+        fill={P.blueLight}
+        {...outline}
+        strokeWidth=".8"
+      />
+      <path
+        d="M-12 -11.5 l3 -5 M12 -11.5 l-3 -5"
+        stroke={P.creamDark}
+        strokeWidth="1.6"
+        strokeLinecap="round"
+      />
     </g>
   );
 }
 
-function KitchenCounter() {
+/** Cuisine : plan de travail, crédence, plaque et casserole fumante (décor fixe). */
+function KitchenCounter({ o }: { o: { lit: boolean; uid: string; scene: string } }) {
+  const top = BACK.floor - 90;
   return (
     <g>
-      <rect x="132" y="252" width="136" height="70" rx="4" fill={P.sageDark} />
-      <rect x="128" y="246" width="144" height="9" rx="3" fill={P.woodLight} />
-      <rect x="140" y="262" width="56" height="52" rx="3" fill={P.sage} />
-      <rect x="204" y="262" width="56" height="52" rx="3" fill={P.sage} />
-      <circle cx="190" cy="288" r="2.6" fill={P.white} />
-      <circle cx="210" cy="288" r="2.6" fill={P.white} />
-      <rect x="150" y="236" width="40" height="10" rx="3" fill={P.ink} />
-      <path d="M156 236 Q158 222 170 222 Q182 222 184 236 Z" fill={P.coral} />
+      <rect
+        x={SHELF.left - 6}
+        y={top - 42}
+        width={SHELF.right - SHELF.left + 12}
+        height="42"
+        fill="#fbfaf5"
+      />
+      <g stroke="#e3e6da" strokeWidth="1.1">
+        {[top - 32, top - 21, top - 10].map((yy) => (
+          <path key={yy} d={`M${SHELF.left - 6} ${yy} H${SHELF.right + 6}`} />
+        ))}
+        {Array.from({ length: 10 }, (_, i) => (
+          <path key={i} d={`M${SHELF.left + 8 + i * 15} ${top - 42} V${top}`} />
+        ))}
+      </g>
+      <Contact w={160} o={o} y={BACK.floor + 2} />
+      <Vol
+        o={o}
+        fill={P.sageDark}
+        d={rr(SHELF.left - 4, top + 4, SHELF.right - SHELF.left + 8, 86, 3)}
+      />
+      {[0, 1, 2].map((i) => (
+        <g key={i}>
+          <Vol o={o} fill={P.sage} d={rr(SHELF.left + 2 + i * 48, top + 12, 42, 66, 3)} />
+          <rect
+            x={SHELF.left + 19 + i * 48}
+            y={top + 20}
+            width="8"
+            height="3"
+            rx="1.5"
+            fill={P.white}
+          />
+        </g>
+      ))}
+      <Vol
+        o={o}
+        fill={P.woodLight}
+        d={rr(SHELF.left - 8, top - 3, SHELF.right - SHELF.left + 16, 8, 2.5)}
+      />
+      <Vol o={o} fill={P.ink} d={rr(SHELF.left + 10, top - 6, 44, 4, 1.5)} />
+      <Vol o={o} fill={P.coral} d={rr(SHELF.left + 17, top - 22, 30, 16, 4)} />
+      <Vol o={o} fill={P.coralDark} d={rr(SHELF.left + 15, top - 25, 34, 5, 2.5)} />
+      <Vol o={o} fill={P.ink} round d={ell(SHELF.left + 32, top - 27, 3, 2.4)} />
       <path
-        d="M166 214 q2 -6 -1 -10 M174 214 q2 -6 -1 -10"
+        d={`M${SHELF.left + 13} ${top - 16} h4 M${SHELF.left + 47} ${top - 16} h4`}
+        stroke={P.coralDark}
+        strokeWidth="2.6"
+        strokeLinecap="round"
+      />
+      <path
+        d={`M${SHELF.left + 28} ${top - 30} q2 -6 -1 -10 M${SHELF.left + 36} ${top - 30} q2 -6 -1 -10`}
         stroke={P.white}
         strokeWidth="2"
         fill="none"
-        opacity=".7"
+        opacity=".75"
         className={styles.steam}
       />
-      <rect x="220" y="232" width="34" height="14" rx="3" fill={P.woodDark} />
-      <circle cx="230" cy="232" r="5" fill="#e85a4f" />
-      <circle cx="242" cy="231" r="5" fill={P.leaf} />
+      <Vol o={o} fill={P.woodDark} d={rr(SHELF.left + 82, top - 13, 40, 10, 2)} />
+      <Vol o={o} fill="#e85a4f" round d={ell(SHELF.left + 92, top - 16, 5, 5)} />
+      <Vol o={o} fill={P.leaf} round d={ell(SHELF.left + 104, top - 16, 5, 5)} />
+      <Vol o={o} fill={P.mustard} round d={ell(SHELF.left + 114, top - 15, 4, 4)} />
     </g>
   );
 }
 
-function GymWall() {
+/** Salle de sport : grand miroir, tapis de sol, kettlebells et gourde (décor fixe). */
+function GymDecor({ o }: { o: { lit: boolean; uid: string; scene: string } }) {
+  const mat = pts([
+    project(150, 0, 0.82),
+    project(290, 0, 0.82),
+    project(290, 0, 0.62),
+    project(150, 0, 0.62),
+  ]);
   return (
     <g>
-      <rect x="164" y="198" width="88" height="118" rx="6" fill={P.white} />
-      <rect x="168" y="202" width="80" height="110" rx="4" fill="#d6e9ef" />
+      <WallShadow d={rr(70, 104, 136, 92, 4)} o={o} />
+      <Vol o={o} fill={P.white} d={rr(70, 104, 136, 92, 4)} />
+      <rect x="75" y="109" width="126" height="82" rx="2" fill="#d6e9ef" />
       <path
-        d="M180 220 L200 206 M184 240 L222 212"
+        d="M90 130 L114 112 M94 156 L140 118 M150 184 L194 150"
         stroke={P.white}
         strokeWidth="4"
         strokeLinecap="round"
         opacity=".8"
       />
-      <rect x="40" y="246" width="120" height="5" rx="2.5" fill={P.woodDark} />
-      <path d="M48 251 V272 M152 251 V272" stroke={P.woodDeep} strokeWidth="3" />
-      {/* Tapis de sol et kettlebells, toujours là. */}
-      <path d="M150 352 H262 L276 384 H136 Z" fill="#a9c7d6" />
-      <path d="M156 358 H256 L266 378 H146 Z" fill="none" stroke="#8db2c4" strokeWidth="1.5" />
+      <polygon points={mat} fill="#a9c7d6" {...outline} />
       {[
-        [300, 368, P.coral],
-        [326, 372, P.sageDark],
-      ].map(([x, y, c]) => (
-        <g key={String(x)} transform={`translate(${String(x)} ${String(y)})`}>
-          <path d="M-7 -12 Q0 -22 7 -12" stroke={P.ink} strokeWidth="3" fill="none" />
-          <circle cx="0" cy="0" r="11" fill={String(c)} />
-          <ellipse cx="0" cy="11" rx="11" ry="3" fill={P.shadow} />
+        [300, 0.66, P.coral],
+        [326, 0.7, P.sageDark],
+      ].map(([X, z, c]) => {
+        const p = project(Number(X), 0, Number(z));
+        return (
+          <g key={String(X)} transform={`translate(${p.x} ${p.y}) scale(${1 / Number(z)})`}>
+            <Contact w={22} o={o} />
+            <path d="M-6 -16 Q0 -25 6 -16" stroke={P.ink} strokeWidth="2.6" fill="none" />
+            <Vol o={o} fill={String(c)} round d={ell(0, -8, 9, 8.6)} />
+          </g>
+        );
+      })}
+      {(() => {
+        const p = project(110, 0, 0.7);
+        return (
+          <g transform={`translate(${p.x} ${p.y}) scale(1.4)`}>
+            <Contact w={12} o={o} />
+            <Vol o={o} fill={P.blue} d={rr(-5, -22, 10, 22, 4)} />
+            <Vol o={o} fill={P.white} d={rr(-3.4, -27, 6.8, 6, 2)} />
+          </g>
+        );
+      })()}
+    </g>
+  );
+}
+
+/** Planche murale nue (cuisine, sport) pour l'emplacement « étagère ». */
+function PlainShelf({ o }: { o: { lit: boolean; uid: string; scene: string } }) {
+  const y = BACK.floor - SHELF.H;
+  return (
+    <g>
+      <WallShadow d={rr(140, y - 3, 66, 6, 1)} o={o} dy={5} />
+      <path
+        d={`M150 ${y + 3} V${y + 14} L160 ${y + 3} M196 ${y + 3} V${y + 14} L186 ${y + 3}`}
+        stroke={P.woodDeep}
+        strokeWidth="2.4"
+        fill="none"
+      />
+      <Vol o={o} fill={P.wood} d={rr(140, y - 3, 66, 7, 1.5)} />
+    </g>
+  );
+}
+
+/** Balcon : paysage, mur de l'immeuble avec porte-fenêtre, terrasse et garde-corps. */
+function Balcony({
+  season,
+  period,
+  layout,
+  uid,
+  scene,
+}: {
+  season: Season;
+  period: DayPeriod;
+  layout: RoomLayout;
+  uid: string;
+  scene: string;
+}) {
+  const floor = (layout.sol ? FLOORS[layout.sol] : undefined) ?? NATIVE.balcon.floor;
+  const o = { lit: false, uid, scene };
+  const deck = pts([
+    project(WALL.left, 0, 1),
+    project(1400, 0, 1),
+    project(1400, 0, FAR),
+    project(WALL.left, 0, FAR),
+  ]);
+  const rail = BACK.floor - 100;
+  const clip = `deck-${uid}`;
+  return (
+    <g>
+      <BalconyLandscape season={season} period={period} />
+      <defs>
+        <clipPath id={clip}>
+          <polygon points={deck} />
+        </clipPath>
+      </defs>
+      <g clipPath={`url(#${clip})`}>{floor({ ...FLOOR_CTX, X1: 1400 }, `${uid}-sol`)}</g>
+      {/* mur de l'immeuble, porte-fenêtre */}
+      <polygon points={LEFT_WALL} fill="#efe2cf" />
+      <polygon points={LEFT_WALL} fill={`url(#side-l-${uid})`} />
+      <defs>
+        <linearGradient
+          id={`side-l-${uid}`}
+          gradientUnits="userSpaceOnUse"
+          x1={BACK.left}
+          y1="0"
+          x2={BACK.left - 300}
+          y2="0"
+        >
+          <stop offset="0" stopColor="#3a2416" stopOpacity=".06" />
+          <stop offset="1" stopColor="#3a2416" stopOpacity=".16" />
+        </linearGradient>
+      </defs>
+      <polygon
+        points={pts([
+          project(WALL.left, 0, 0.94),
+          project(WALL.left, 0, 0.74),
+          project(WALL.left, 216, 0.74),
+          project(WALL.left, 216, 0.94),
+        ])}
+        fill={P.white}
+        {...outline}
+      />
+      <polygon
+        points={pts([
+          project(WALL.left, 6, 0.925),
+          project(WALL.left, 6, 0.755),
+          project(WALL.left, 206, 0.755),
+          project(WALL.left, 206, 0.925),
+        ])}
+        fill="#c7dfe9"
+      />
+      <polygon
+        points={pts([
+          project(WALL.left, 6, 0.84),
+          project(WALL.left, 6, 0.835),
+          project(WALL.left, 206, 0.835),
+          project(WALL.left, 206, 0.84),
+        ])}
+        fill={P.white}
+      />
+      {/* garde-corps du fond et de droite */}
+      <rect x="-2000" y={rail - 4} width="4000" height="7" rx="3" fill={P.white} {...outline} />
+      <g stroke={P.white} strokeWidth="4">
+        {Array.from({ length: 40 }, (_, i) => (
+          <path key={i} d={`M${-300 + i * 24} ${rail + 2} V${BACK.floor}`} />
+        ))}
+      </g>
+      <rect x="-2000" y={BACK.floor - 2} width="4000" height="5" fill="#3a2416" opacity=".12" />
+      {/* arrosoir posé sur la terrasse */}
+      {(() => {
+        const p = project(122, 0, 0.66);
+        return (
+          <g transform={`translate(${p.x} ${p.y}) scale(1.45)`}>
+            <Contact w={30} o={o} />
+            <path d="M9 -14 L22 -24" stroke={P.sageDark} strokeWidth="3" strokeLinecap="round" />
+            <Vol o={o} fill={P.sage} d={rr(-11, -20, 22, 20, 4)} />
+            <path d="M-6 -20 Q0 -30 6 -20" stroke={P.sageDark} strokeWidth="2.4" fill="none" />
+            <Vol o={o} fill={P.sageDark} round d={ell(23, -25, 3, 2.4)} />
+          </g>
+        );
+      })()}
+      {/* bacs à fleurs fixes */}
+      {[86, 300].map((X) => (
+        <g key={X} transform={`translate(${X} ${rail - 3})`}>
+          {[-18, -6, 6, 18].map((dx, i) => (
+            <g key={dx}>
+              <path d={`M${dx} -4 V-16`} stroke={P.leafDark} strokeWidth="2" />
+              <circle
+                cx={dx}
+                cy={-18}
+                r="4.6"
+                fill={[P.coral, P.yellow, P.pink, P.lavender][i]}
+                {...outline}
+                strokeWidth="1"
+              />
+              <circle cx={dx} cy={-18} r="1.6" fill={P.white} />
+            </g>
+          ))}
+          <Vol o={o} fill={P.terracotta} d="M-28 -6 H28 L24 6 H-24 Z" />
         </g>
       ))}
-      <rect x="92" y="352" width="12" height="26" rx="5" fill={P.blue} />
-      <rect x="94" y="346" width="8" height="7" rx="2" fill={P.white} />
+    </g>
+  );
+}
+
+/** Auvent rayé du balcon (au-dessus, au premier plan). */
+function Awning({ view }: { view: ViewBox }) {
+  const y = view.y + 34;
+  const x0 = view.x - 10;
+  const n = Math.ceil((view.w + 40) / 40);
+  let scallop = `M${x0} ${view.y - 10} H${x0 + n * 40} V${y}`;
+  for (let i = n; i > 0; i -= 1)
+    scallop += ` Q${x0 + i * 40 - 20} ${y + 16} ${x0 + (i - 1) * 40} ${y}`;
+  return (
+    <g>
+      <path d={`${scallop} Z`} fill="#3a2416" opacity=".12" transform="translate(0 6)" />
+      <path d={`${scallop} Z`} fill={P.coral} {...outline} />
+      <g stroke={P.white} strokeWidth="18" opacity=".55">
+        {Array.from({ length: n }, (_, i) => (
+          <path key={i} d={`M${x0 + i * 40 + 20} ${view.y - 10} V${y + 6}`} />
+        ))}
+      </g>
     </g>
   );
 }
@@ -448,24 +1074,28 @@ function GymWall() {
 function LightPools({ room, layout, uid }: { room: RoomId; layout: RoomLayout; uid: string }) {
   const pools: { x: number; y: number; r: number }[] = [];
   const ceiling = layout.plafond;
-  if (ceiling === 'suspension-rotin') pools.push({ x: 200, y: 90, r: 120 });
-  if (ceiling === 'guirlande') pools.push({ x: 200, y: 50, r: 150 });
+  if (ceiling === 'suspension-rotin' || ceiling === 'guirlande') {
+    const p = placement(room, 'plafond', ceiling);
+    if (p) pools.push({ x: p.x, y: p.y + 64 * p.scale, r: ceiling === 'guirlande' ? 170 : 130 });
+  }
   if (layout.etagere === 'lampe-champignon') {
-    const a = slotAnchor(room, 'etagere');
-    if (a) pools.push({ x: a.x, y: a.y - 22, r: 60 });
+    const p = placement(room, 'etagere', 'lampe-champignon');
+    if (p) pools.push({ x: p.x, y: p.y - 18, r: 70 });
   }
   for (const slot of ['sol-gauche', 'sol-droit'] as const) {
-    const a = slotAnchor(room, slot);
-    if (layout[slot] === 'lampadaire' && a) pools.push({ x: a.x - 46, y: a.y - 110, r: 110 });
+    const p = layout[slot] === 'lampadaire' ? placement(room, slot, 'lampadaire') : undefined;
+    if (p) pools.push({ x: p.x - 48 * p.scale, y: p.y - 118 * p.scale, r: 130 });
   }
+  if (room !== 'balcon') pools.push({ x: 371, y: 124, r: 70 });
   if (pools.length === 0) return null;
   const id = `light-${uid}`;
   return (
     <g className={styles.lights}>
       <defs>
         <radialGradient id={id}>
-          <stop offset="0" stopColor="#ffe6a8" stopOpacity=".85" />
-          <stop offset="1" stopColor="#ffe6a8" stopOpacity="0" />
+          <stop offset="0" stopColor="#ffe2a0" stopOpacity=".9" />
+          <stop offset=".5" stopColor="#ffd690" stopOpacity=".35" />
+          <stop offset="1" stopColor="#ffd690" stopOpacity="0" />
         </radialGradient>
       </defs>
       {pools.map((p) => (
@@ -475,13 +1105,56 @@ function LightPools({ room, layout, uid }: { room: RoomId; layout: RoomLayout; u
   );
 }
 
+/** Place le dessin d'un objet dans son emplacement (perspective, encombrement borné). */
+function Placed({
+  room,
+  slot,
+  id,
+  lit,
+  uid,
+  scene,
+  wiggle,
+}: {
+  room: RoomId;
+  slot: SlotId;
+  id: HomeItemId | undefined;
+  lit: boolean;
+  uid: string;
+  scene: string;
+  wiggle: number | undefined;
+}) {
+  if (!id) return null;
+  const p = placement(room, slot, id);
+  if (!p) return null;
+  const drawing = ITEM_DRAWINGS[id];
+  return (
+    <g transform={`translate(${p.x.toFixed(1)} ${p.y.toFixed(1)}) scale(${p.scale.toFixed(3)})`}>
+      <g key={wiggle ?? 0} className={wiggle ? styles.wiggle : undefined} data-item={id}>
+        {drawing.render({ lit, uid: `${uid}-${slot}`, scene })}
+      </g>
+    </g>
+  );
+}
+
 /**
  * La pièce de Nutry en SVG (décorative : les objets touchables sont des boutons posés
- * par-dessus, voir `HomeRoom`). Thème sombre et nuit : voile tamisé (`Room.module.css`).
+ * par-dessus, voir `HomeRoom`). Lumière : rayon de soleil selon l'heure et la saison, voile du
+ * soir et de la nuit, halos des lampes ; thème sombre : pièce tamisée (`Room.module.css`).
  */
-export function Room({ room, layout, period, season, fixtures, wiggle, className }: RoomProps) {
+export function Room({
+  room,
+  layout,
+  period,
+  season,
+  fixtures,
+  wiggle,
+  view = CORE_VIEW,
+  className,
+}: RoomProps) {
   const uid = useId().replace(/[^a-zA-Z0-9]/g, '');
+  const scene = `s${uid}`;
   const lit = period === 'soir' || period === 'nuit';
+  const o = { lit, uid, scene };
   const place = (slot: SlotId): ReactNode => (
     <Placed
       room={room}
@@ -489,77 +1162,82 @@ export function Room({ room, layout, period, season, fixtures, wiggle, className
       id={layout[slot]}
       lit={lit}
       uid={uid}
+      scene={scene}
       wiggle={wiggle?.slot === slot ? wiggle.n : undefined}
     />
   );
+  const indoor = room !== 'balcon';
+  const windowDrawing = (layout.fenetre ? WINDOWS[layout.fenetre] : undefined) ?? DEFAULT_WINDOW;
+  const vignette = `vignette-${uid}`;
   return (
     <svg
-      viewBox={`0 0 ${ROOM_W} ${ROOM_H}`}
+      viewBox={`${view.x.toFixed(1)} ${view.y.toFixed(1)} ${view.w.toFixed(1)} ${view.h.toFixed(1)}`}
       className={[styles.room, className ?? ''].join(' ')}
       aria-hidden="true"
       focusable="false"
       data-room={room}
       data-period={period}
     >
+      <SceneDefs id={scene} />
       <defs>
-        <clipPath id={`room-clip-${uid}`}>
-          <rect x="0" y="0" width={ROOM_W} height={ROOM_H} rx="28" />
+        <radialGradient
+          id={vignette}
+          gradientUnits="userSpaceOnUse"
+          cx={view.x + view.w / 2}
+          cy={view.y + view.h * 0.55}
+          r={Math.max(view.w, view.h) * 0.75}
+        >
+          <stop offset=".55" stopColor="#3a2416" stopOpacity="0" />
+          <stop offset="1" stopColor="#3a2416" stopOpacity=".22" />
+        </radialGradient>
+        <clipPath id={`sunfloor-${uid}`}>
+          <polygon points={FLOOR_POLY} />
         </clipPath>
-        <linearGradient id={`floor-fade-${uid}`} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#000" stopOpacity=".1" />
-          <stop offset=".35" stopColor="#000" stopOpacity="0" />
-        </linearGradient>
       </defs>
-      <g clipPath={`url(#room-clip-${uid})`}>
-        {room === 'balcon' ? (
-          <Balcony season={season} period={period} layout={layout} uid={uid} />
-        ) : (
-          <Shell room={room} layout={layout} uid={uid} />
-        )}
-        {room !== 'balcon' && (
-          <Window id={layout.fenetre} season={season} period={period} uid={uid} />
-        )}
-        {room === 'cuisine' && <KitchenCounter />}
-        {room === 'salle-de-sport' && <GymWall />}
-        {room === 'salon' && fixtures && (
-          <>
-            <WeekBoard fixtures={fixtures} />
-            <FavoriteShelf favorites={fixtures.favorites} />
-            <Calendar streak={fixtures.streak} />
-          </>
-        )}
-        {room !== 'balcon' && room !== 'salon' && (
-          <g>
-            <rect x="300" y="172" width="64" height="7" rx="2" fill={P.woodDark} />
-            <path
-              d="M308 179 l6 10 M356 179 l-6 10"
-              stroke={P.woodDeep}
-              strokeWidth="3"
-              strokeLinecap="round"
-            />
-          </g>
-        )}
-        {room === 'salon' && !fixtures && (
-          <rect x="252" y="172" width="112" height="7" rx="2" fill={P.woodDark} />
-        )}
-        {place('mur')}
-        {place('etagere')}
-        {place('plafond')}
-        {place('tapis')}
-        {place('sol-gauche')}
-        {place('sol-droit')}
-        {room === 'salon' && fixtures && <SportCorner fixtures={fixtures} />}
-        {room === 'salon' && fixtures?.weightTracking && <Scale />}
-        {place('animal')}
-        <rect x="0" y="0" width={ROOM_W} height={ROOM_H} className={styles.dim} />
-        {period === 'nuit' && (
-          <rect x="0" y="0" width={ROOM_W} height={ROOM_H} className={styles.night} />
-        )}
-        {period === 'soir' && (
-          <rect x="0" y="0" width={ROOM_W} height={ROOM_H} className={styles.evening} />
-        )}
-        {lit && <LightPools room={room} layout={layout} uid={uid} />}
-      </g>
+      {indoor ? (
+        <Shell room={room} layout={layout} uid={uid} />
+      ) : (
+        <Balcony season={season} period={period} layout={layout} uid={uid} scene={scene} />
+      )}
+      {indoor && (
+        <Window drawing={windowDrawing} season={season} period={period} uid={uid} scene={scene} />
+      )}
+      {indoor && <Door o={o} lit={lit} />}
+      {indoor && <Outlet x={226} />}
+      {room === 'salon' && fixtures && <CorkBoard fixtures={fixtures} o={o} />}
+      {room === 'salon' && <Shelf favorites={fixtures?.favorites} o={o} />}
+      {room === 'salon' && fixtures && <Calendar streak={fixtures.streak} o={o} />}
+      {room === 'cuisine' && <KitchenCounter o={o} />}
+      {room === 'salle-de-sport' && <GymDecor o={o} />}
+      {(room === 'cuisine' || room === 'salle-de-sport') && <PlainShelf o={o} />}
+      {place('mur')}
+      {place('etagere')}
+      {place('tapis')}
+      {indoor && (
+        <SunLight
+          window={windowDrawing}
+          period={period}
+          season={season}
+          uid={uid}
+          clip={`sunfloor-${uid}`}
+        />
+      )}
+      {place('sol-gauche')}
+      {place('sol-droit')}
+      {room === 'salon' && fixtures && <SportCorner fixtures={fixtures} o={o} />}
+      {room === 'salon' && fixtures?.weightTracking && <Scale o={o} />}
+      {place('animal')}
+      {place('plafond')}
+      {!indoor && <Awning view={view} />}
+      <rect x={view.x} y={view.y} width={view.w} height={view.h} fill={`url(#${vignette})`} />
+      <rect x={view.x} y={view.y} width={view.w} height={view.h} className={styles.dim} />
+      {period === 'nuit' && (
+        <rect x={view.x} y={view.y} width={view.w} height={view.h} className={styles.night} />
+      )}
+      {period === 'soir' && (
+        <rect x={view.x} y={view.y} width={view.w} height={view.h} className={styles.evening} />
+      )}
+      {lit && <LightPools room={room} layout={layout} uid={uid} />}
     </svg>
   );
 }

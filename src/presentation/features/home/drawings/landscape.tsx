@@ -8,24 +8,24 @@ function tones(season: Season, period: DayPeriod) {
   const evening = period === 'soir';
   return {
     night,
-    sky: night ? '#2f3a5e' : evening ? '#f6c39f' : season === 'hiver' ? '#dcebf3' : '#c4e3f2',
-    skyLow: night ? '#46507a' : evening ? '#f9dcc0' : season === 'hiver' ? '#eef5f8' : '#e3f2f6',
+    sky: night ? '#1f2a4d' : evening ? '#e98f74' : season === 'hiver' ? '#cfe2ee' : '#a6d3ee',
+    skyLow: night ? '#46507a' : evening ? '#f9d6b0' : season === 'hiver' ? '#eef5f8' : '#e6f3f6',
     far: night
-      ? '#3d4868'
+      ? '#3a4566'
       : season === 'hiver'
         ? '#d9e3ea'
         : season === 'automne'
           ? '#d8bf8c'
           : '#b7d6a7',
     near: night
-      ? '#33405a'
+      ? '#2f3b57'
       : season === 'hiver'
         ? '#eef3f6'
         : season === 'automne'
           ? '#c4a86c'
           : '#93c27b',
     canopy: night
-      ? '#2c3a50'
+      ? ['#2c3a50']
       : season === 'automne'
         ? ['#e59a4a', '#d9773a', '#f0b45a']
         : season === 'hiver'
@@ -38,9 +38,12 @@ function tones(season: Season, period: DayPeriod) {
   };
 }
 
+/** Ligne d'horizon (hauteur des yeux) : le paysage s'y pose. */
+const HORIZON = 214;
+
 /**
- * Paysage du balcon (400 × 300) : ciel, soleil ou lune, collines, petites maisons et arbres
- * aux couleurs de la saison.
+ * Paysage du balcon, très large (la vue s'élargit sur ordinateur) : ciel en dégradé, soleil ou
+ * lune et étoiles, collines à l'horizon, petites maisons et arbres aux couleurs de la saison.
  */
 export function BalconyLandscape({
   season,
@@ -50,57 +53,70 @@ export function BalconyLandscape({
   readonly period: DayPeriod;
 }) {
   const t = tones(season, period);
-  const canopy = (i: number) =>
-    Array.isArray(t.canopy) ? (t.canopy[i % t.canopy.length] ?? P.leaf) : t.canopy;
-  const trees = [
-    { x: 40, y: 228, r: 26 },
-    { x: 92, y: 236, r: 18 },
-    { x: 300, y: 232, r: 22 },
-    { x: 352, y: 224, r: 28 },
-  ];
-  const houses = [
-    { x: 150, w: 34, h: 26 },
-    { x: 196, w: 26, h: 20 },
-    { x: 232, w: 32, h: 30 },
-  ];
+  const canopy = (i: number) => t.canopy[i % t.canopy.length] ?? P.leaf;
+  const trees = [-260, -120, 30, 96, 300, 356, 520, 640].map((x, i) => ({
+    x,
+    y: HORIZON + 6 - (i % 3) * 4,
+    r: 16 + (i % 3) * 7,
+  }));
+  const houses = [-200, 150, 196, 232, 470].map((x, i) => ({
+    x,
+    w: 26 + (i % 3) * 6,
+    h: 18 + (i % 2) * 8,
+  }));
+  const id = `sky-${season}-${period}`;
   return (
     <g>
       <defs>
-        <linearGradient id={`sky-${season}-${period}`} x1="0" y1="0" x2="0" y2="1">
+        <linearGradient
+          id={id}
+          x1="0"
+          x2="0"
+          gradientUnits="userSpaceOnUse"
+          y1={-300}
+          y2={HORIZON + 20}
+        >
           <stop offset="0" stopColor={t.sky} />
           <stop offset="1" stopColor={t.skyLow} />
         </linearGradient>
       </defs>
-      <rect x="0" y="0" width="400" height="310" fill={`url(#sky-${season}-${period})`} />
+      <rect x="-2000" y="-2000" width="4400" height="2400" fill={`url(#${id})`} />
       {t.night ? (
         <g>
-          <circle cx="300" cy="96" r="20" fill="#f7eec8" />
-          <circle cx="309" cy="90" r="18" fill={t.sky} />
-          {[
-            [60, 70],
-            [120, 110],
-            [180, 60],
-            [230, 120],
-            [350, 140],
-            [90, 150],
-          ].map(([x, y]) => (
-            <circle key={`${x}-${y}`} cx={x} cy={y} r="1.8" fill="#fff" />
+          <circle cx="320" cy="96" r="40" fill="#f7eec8" opacity=".12" />
+          <circle cx="320" cy="96" r="18" fill="#f7eec8" />
+          <circle cx="328" cy="90" r="16" fill={t.sky} />
+          {Array.from({ length: 34 }, (_, i) => (
+            <circle
+              key={i}
+              cx={-500 + ((i * 197) % 1440)}
+              cy={-80 + ((i * 113) % 260)}
+              r={i % 4 === 0 ? 1.8 : 1.1}
+              fill="#fff"
+              className="home-star"
+            />
           ))}
         </g>
       ) : (
         <g>
-          <circle cx="310" cy="100" r="24" fill={period === 'soir' ? '#f58a5b' : '#ffe08a'} />
           <circle
-            cx="310"
-            cy="100"
-            r="34"
+            cx="320"
+            cy={period === 'soir' ? 170 : 90}
+            r="40"
             fill={period === 'soir' ? '#f58a5b' : '#ffe08a'}
-            opacity=".25"
+            opacity=".28"
+          />
+          <circle
+            cx="320"
+            cy={period === 'soir' ? 170 : 90}
+            r="22"
+            fill={period === 'soir' ? '#f58a5b' : '#ffe08a'}
           />
           {[
-            [90, 90, 1],
-            [200, 70, 0.8],
-            [140, 130, 0.6],
+            [70, 80, 1],
+            [190, 50, 0.8],
+            [-120, 100, 0.9],
+            [520, 70, 1],
           ].map(([x, y, k]) => (
             <g key={`${x}`} fill="#fff" opacity=".9">
               <ellipse cx={x} cy={y} rx={26 * (k ?? 1)} ry={9 * (k ?? 1)} />
@@ -114,32 +130,38 @@ export function BalconyLandscape({
           ))}
         </g>
       )}
-      <path d="M0 214 Q80 176 170 200 T340 188 T400 196 V310 H0 Z" fill={t.far} />
+      <path
+        d={`M-1400 ${HORIZON} Q-900 ${HORIZON - 40} -500 ${HORIZON - 14} T0 ${HORIZON - 22} T420 ${HORIZON - 12} T900 ${HORIZON - 30} T1500 ${HORIZON} V600 H-1400 Z`}
+        fill={t.far}
+      />
       {houses.map((h) => (
         <g key={h.x}>
-          <rect x={h.x} y={232 - h.h} width={h.w} height={h.h} fill={t.house} />
+          <rect x={h.x} y={HORIZON + 6 - h.h} width={h.w} height={h.h} fill={t.house} />
           <path
-            d={`M${h.x - 4} ${232 - h.h} L${h.x + h.w / 2} ${232 - h.h - 14} L${h.x + h.w + 4} ${232 - h.h} Z`}
+            d={`M${h.x - 4} ${HORIZON + 6 - h.h} L${h.x + h.w / 2} ${HORIZON - 6 - h.h} L${h.x + h.w + 4} ${HORIZON + 6 - h.h} Z`}
             fill={t.roof}
           />
           <rect
-            x={h.x + h.w / 2 - 4}
-            y={232 - h.h / 2}
-            width="8"
+            x={h.x + h.w / 2 - 3}
+            y={HORIZON + 6 - h.h / 2}
+            width="6"
             height={h.h / 2}
             fill={t.night ? '#ffd98a' : P.woodDark}
           />
         </g>
       ))}
-      <path d="M0 246 Q120 222 220 238 T400 232 V310 H0 Z" fill={t.near} />
+      <path
+        d={`M-1400 ${HORIZON + 16} Q-600 ${HORIZON - 6} 0 ${HORIZON + 10} T700 ${HORIZON + 6} T1500 ${HORIZON + 12} V600 H-1400 Z`}
+        fill={t.near}
+      />
       {trees.map((tree, i) => (
         <g key={tree.x}>
           <rect
             x={tree.x - 2.5}
             y={tree.y}
             width="5"
-            height={tree.r * 1.1}
-            fill={t.night ? '#2a2f3a' : P.woodDeep}
+            height={tree.r}
+            fill={t.night ? '#20263a' : P.woodDeep}
           />
           <circle cx={tree.x} cy={tree.y} r={tree.r} fill={canopy(i)} />
           <circle
@@ -153,26 +175,8 @@ export function BalconyLandscape({
       ))}
       {season === 'hiver' && (
         <g fill="#fff" className="home-snow">
-          {Array.from({ length: 18 }, (_, i) => (
-            <circle key={i} cx={(i * 53) % 400} cy={(i * 37) % 200} r="2" />
-          ))}
-        </g>
-      )}
-      {season === 'printemps' && !t.night && (
-        <g fill="#f7b6c8">
-          {[
-            [70, 160],
-            [250, 140],
-            [330, 170],
-          ].map(([x, y]) => (
-            <ellipse
-              key={`${x}`}
-              cx={x}
-              cy={y}
-              rx="3"
-              ry="1.8"
-              transform={`rotate(30 ${x} ${y})`}
-            />
+          {Array.from({ length: 30 }, (_, i) => (
+            <circle key={i} cx={-400 + ((i * 53) % 1240)} cy={-60 + ((i * 37) % 260)} r="2" />
           ))}
         </g>
       )}
