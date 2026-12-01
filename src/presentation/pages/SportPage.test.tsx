@@ -39,8 +39,19 @@ describe('<SportPage />', () => {
     const card = await screen.findByTestId('sport-session');
     expect(within(card).getByText('Aujourd’hui')).toBeVisible();
     expect(within(card).getByText(/environ \d+ min · \d+ exercices/)).toBeVisible();
-    expect(within(card).getByRole('list', { name: 'Muscles travaillés' })).toBeVisible();
     expect(within(card).getByRole('list', { name: 'Aperçu des exercices' })).toBeVisible();
+    // Carte courte : le programme détaillé et les muscles sont derrière « Voir le détail ».
+    expect(within(card).queryByRole('list', { name: 'Muscles travaillés' })).toBeNull();
+    await user.click(within(card).getByRole('button', { name: 'Voir le détail' }));
+    const detail = await screen.findByRole('dialog');
+    expect(within(detail).getByRole('list', { name: 'Muscles travaillés' })).toBeVisible();
+    expect(within(detail).getByRole('list', { name: 'Au programme' })).toBeVisible();
+    await user.click(within(detail).getByRole('button', { name: 'Fermer' }));
+    // Toucher une vignette ouvre son tuto.
+    const thumbs = within(card).getAllByRole('button', { name: /: voir le tuto$/ });
+    await user.click(thumbs[0] as HTMLElement);
+    expect(await screen.findByRole('dialog', { name: /^Tuto : / })).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Fermer le tuto' }));
     expect(screen.getByText('Semaine 1 sur 6')).toBeVisible();
     expect(screen.getByText('0 séance sur 3')).toBeVisible();
     expect(screen.getByRole('note')).toHaveTextContent('ne remplace pas un coach');
@@ -117,16 +128,23 @@ describe('<SportPage />', () => {
 
     const rest = await createSportEnv({ training: { frequency: 1, days: [5] } });
     render(rest);
-    expect((await screen.findAllByRole('group', { name: 'Muscles, de dos' }))[0]).toBeVisible();
+    expect((await screen.findAllByRole('group', { name: 'Muscles, de face' }))[0]).toBeVisible();
   });
 
   it('bibliothèque : un muscle, ses exercices, le tuto ; recherche et filtres mémorisés', async () => {
     const env = await createSportEnv({ training: { frequency: 1, days: [5] } });
     const { user } = render(env);
+    // Une seule silhouette, retournable : Face, Dos, ou la liste des groupes.
+    await screen.findByRole('group', { name: 'Muscles, de face' });
+    const modes = screen.getByRole('group', { name: 'Affichage des muscles' });
+    await user.click(within(modes).getByRole('button', { name: 'Dos' }));
     const back = await screen.findByRole('group', { name: 'Muscles, de dos' });
+    expect(screen.queryByRole('group', { name: 'Muscles, de face' })).toBeNull();
     await user.click(within(back).getByRole('button', { name: /^Dos, \d+ exercices/ }));
-    const list = await screen.findByRole('list', { name: /^Dos · \d+ exercices/ });
+    const list = await screen.findByRole('region', { name: /^Dos · \d+ exercices/ });
     expect(within(list).getAllByRole('listitem').length).toBeGreaterThan(3);
+    // Liste longue : rangée par matériel.
+    expect(within(list).getByRole('heading', { name: 'Sans matériel' })).toBeVisible();
     await user.click(
       within(list).getAllByRole('button', { name: /voir le tuto/ })[0] as HTMLElement,
     );
@@ -134,12 +152,24 @@ describe('<SportPage />', () => {
     await user.click(screen.getByRole('button', { name: 'Fermer le tuto' }));
 
     await user.click(screen.getByRole('button', { name: 'Retour à la silhouette' }));
-    const chips = screen.getByRole('group', { name: 'Filtrer par matériel' });
+    // L'autre voie : la liste des groupes, en grosses puces.
+    await user.click(within(modes).getByRole('button', { name: 'Liste' }));
+    const groups = screen.getByRole('list', { name: 'Groupes musculaires' });
+    await user.click(within(groups).getByRole('button', { name: /^Pectoraux, \d+ exercices/ }));
+    expect(await screen.findByRole('region', { name: /^Pectoraux · / })).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Retour à la silhouette' }));
+
+    // Filtres rangés derrière un bouton, avec une pastille du nombre de filtres actifs.
+    await user.click(screen.getByRole('button', { name: 'Filtres' }));
+    const filters = await screen.findByRole('dialog', { name: 'Filtres' });
+    const chips = within(filters).getByRole('group', { name: 'Filtrer par matériel' });
     await user.click(within(chips).getByRole('button', { name: /Machines/ }));
     expect(JSON.parse(env.ports.device.get('local', 'sport.bibliotheque') ?? '{}')).toEqual({
       families: ['machines'],
     });
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Niveau' }), 'debutant');
+    await user.click(within(filters).getByRole('radio', { name: 'Débutant' }));
+    await user.click(within(filters).getByRole('button', { name: /^Voir \d+ exercices?$/ }));
+    expect(screen.getByRole('button', { name: 'Filtres, 2 actifs' })).toBeVisible();
     await user.type(screen.getByRole('searchbox', { name: 'Chercher un exercice' }), 'machine');
     const found = await screen.findByRole('list', { name: /^Recherche/ });
     for (const item of within(found).getAllByRole('button', { name: /voir le tuto/ })) {
@@ -184,6 +214,8 @@ describe('<SportPage />', () => {
   it('Ma semaine : le matériel en puces, d’un toucher, régénère le programme', async () => {
     const env = await createSportEnv();
     const { user } = render(env);
+    await user.click(await screen.findByRole('button', { name: 'Plus d’options' }));
+    await user.click(await screen.findByRole('button', { name: /^Mon matériel/ }));
     const gear = await screen.findByRole('group', { name: 'Mon matériel' });
     await user.click(within(gear).getByRole('button', { name: /Machines/ }));
     await waitFor(() => {

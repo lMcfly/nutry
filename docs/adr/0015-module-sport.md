@@ -756,3 +756,60 @@ sont trop souvent les mêmes ».
   `sport-bibliotheque.png`, `sport-muscle.png`, `sport-creer.png`, `sport-creer-apercu.png`,
   `sport-bibliotheque-tablette.png`, `sport-bibliotheque-ordinateur.png`,
   `sport-semaine-ordinateur.png`, `onboarding-sport-style.png`.
+
+## Complément (silhouette facile à toucher, moins d'informations, tuto façon recette)
+
+Retours de l'utilisateur : « avec le corps, des fois j'ai du mal à cliquer », « des fois beaucoup
+d'infos », « repense ça pour que ce soit top ».
+
+- **Silhouette** (`BodyMap`) : un seul mannequin (volumes doux, contour fin, coudes et genoux
+  marqués, ombre au sol), retournable par « Face · Dos · Liste » (petite rotation 3D, coupée en
+  mouvement réduit) ; la face et le dos côte à côte seulement sur tablette en portrait (« Silhouette
+  · Liste »). Chaque muscle est une grande cible : une **étiquette** reliée au muscle par un trait
+  (colonnes de part et d'autre du corps, libellés courts « Abdos », « Ischios »), dont la zone de
+  toucher invisible fait 104 × 54 dans un repère de 340 × 290 ; le dessin du muscle, élargi d'un
+  liseré invisible de 12, se touche aussi. La silhouette ne descend jamais sous 0,85 : au moins
+  44 × 44 px du 360 × 640 à l'ordinateur (mesuré par `sans-scroll`). Au survol, au focus et au
+  toucher, le muscle et son étiquette se colorent et une ligne dit « Dos · 24 exercices » (en
+  bulle au-dessus de la tête au téléphone) ; au téléphone, la liste s'ouvre 220 ms après le
+  toucher (tout de suite en mouvement réduit ou au clavier). Muscles avec des exercices pour les
+  filtres : teintés ; sans : grisés, toujours atteignables. Autre voie : « Liste », de grosses
+  puces avec une petite silhouette où seul le muscle est coloré (cœur pour Cardio, feuille pour
+  Mobilité). Cardio et Mobilité restent dans les coins bas de la carte. Chaque zone est un
+  `role="button"` nommé « Dos, 24 exercices » (Tab, Entrée, Espace), axe sans violation sérieuse.
+- **Exercices** : une seule rangée d'outils, recherche et « Filtres » (pastille du nombre de
+  filtres actifs) ; la feuille « Filtres » porte le matériel (puces avec ce qu'elles recouvrent) et
+  le niveau, « Tout effacer » et « Voir 192 exercices ». Liste d'un muscle : vignette de 72 px,
+  nom, une seule ligne « niveau · matériel » (« Déconseillé pour toi » à la suite) ; sections
+  « Sans matériel / Petit matériel / Machines / Barre / banc » quand la liste dépasse six exercices
+  et mêle plusieurs matériels. Le bandeau de puces défilant (`FamilyChips`, `layout="row"`) gagne un
+  fondu aux bords où il reste des puces.
+- **Ma semaine** : carte du jour courte : jour, titre, « environ 28 min · 4 exercices », « Voir le
+  détail », trois ou quatre vignettes (dernière case « +N »), « Commencer la séance ». Muscles
+  travaillés et programme détaillé passent dans la feuille « Voir le détail ». Les puces « Mon
+  matériel » quittent l'écran pour le menu « ⋯ › Mon matériel » (même effet immédiat).
+- **Créer ma séance** : muscles et durée ; le matériel (déjà celui du profil) tient en une ligne
+  « Matériel · Petit matériel · Changer », révélée d'un toucher.
+- **Tuto, mis en page comme la fiche recette** (`TutoSheet`, feuille plein écran `cover`, titre lu
+  mais non affiché) : téléphone, mannequin animé à gauche (45 %), nom, « niveau · matériel » et
+  muscles à droite, puis onglets « Consignes · Conseils · Variantes » ; tablette et ordinateur,
+  deux colonnes : grand mannequin (Mouvement, Départ, Arrivée), muscles et matériel à gauche ;
+  consignes numérotées à cocher, conseils (et la recherche YouTube) et variantes à droite. Toucher
+  une vignette (liste d'un muscle, aperçu de « Créer ma séance », aperçu de « Ma semaine ») ou le
+  mannequin de la séance fait **voyager le mannequin** jusqu'en haut à gauche de la fiche, et
+  retour à la fermeture : même mécanisme View Transitions que photo → recette
+  (`transitions/exerciseTransition.ts`, nom `exercise-figure` posé par la classe `vt-exercise`),
+  sans animation sans l'API ou en mouvement réduit. La fiche s'ouvre par-dessus l'écran : la séance
+  reprend exactement où elle en était. Écart assumé : la règle « trois consignes visibles au plus »
+  n'est pas appliquée, chaque exercice a quatre consignes et l'onglet « Consignes » les montre
+  toutes (les conseils et variantes sont derrière leurs onglets).
+- **Séance** : un seul bouton principal par état (inchangé) ; le repos ne dit plus « Respire, la
+  prochaine série arrive », seulement « Ensuite : … » à la fin d'un exercice.
+- **Tests** : `exerciseTransition.test.tsx` (nom passé de la vignette à la fiche, repli, délai),
+  `SportPage.test.tsx` et `SessionPage.test.tsx` mis à jour ; e2e `sport.spec.ts` (silhouette
+  retournable au clavier, sections, feuille « Filtres » et pastille, liste des groupes, transition
+  aller-retour en mouvement normal), `sans-scroll.spec.ts` (Exercices : silhouette face et dos,
+  liste des groupes, liste d'un muscle, feuilles, et cibles d'au moins 44 px sur les sept tailles).
+  Captures : `sport-bibliotheque*.png`, `sport-groupes.png`, `sport-filtres.png`,
+  `sport-muscle.png`, `sport-detail.png`, `tuto.png`, `tuto-ordinateur.png`, et les autres captures
+  du Sport régénérées.

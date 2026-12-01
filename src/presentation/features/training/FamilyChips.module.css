@@ -20,6 +20,25 @@
   display: none;
 }
 
+/* Fondu de défilement aux bords où il reste des puces (attributs posés par FamilyChips). */
+.row[data-fade-end] {
+  mask-image: linear-gradient(to right, #000 calc(100% - 2rem), transparent);
+}
+
+.row[data-fade-start] {
+  mask-image: linear-gradient(to right, transparent, #000 2rem);
+}
+
+.row[data-fade-start][data-fade-end] {
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    #000 2rem,
+    #000 calc(100% - 2rem),
+    transparent
+  );
+}
+
 .chip {
   display: inline-flex;
   flex: none;

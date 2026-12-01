@@ -12,6 +12,7 @@ import {
   pickSportDay,
   setActivitySedentary,
   showRecipeSection,
+  showSportSpace,
   toFirstExercise,
 } from './helpers';
 
@@ -259,9 +260,12 @@ for (const viewport of VIEWPORTS) {
 
       await page.getByRole('button', { name: 'Voir le tuto' }).click();
       const tuto = page.getByRole('dialog', { name: /^Tuto/ });
-      await expect(tuto.getByRole('heading', { name: 'Comment faire' })).toBeVisible();
+      await expect(tuto.getByRole('list', { name: 'Consignes' })).toBeVisible();
       await expectFits(page, 'Tuto');
       await expectReachable(tuto.getByRole('button', { name: 'Fermer le tuto' }));
+      // Téléphone : la vidéo est dans l'onglet « Conseils » ; grand écran : sous les consignes.
+      const tips = tuto.getByRole('tab', { name: 'Conseils' });
+      if (await tips.isVisible()) await tips.click();
       await expectReachable(tuto.getByRole('link', { name: /^Voir une vidéo/ }));
       await page.keyboard.press('Escape');
 
@@ -282,6 +286,63 @@ for (const viewport of VIEWPORTS) {
         page.getByRole('heading', { name: 'Crédits exercices', level: 1 }),
       ).toBeVisible();
       await expectFits(page, 'Crédits exercices');
+    });
+
+    test('Exercices : silhouette, liste des groupes, liste d’un muscle et feuilles tiennent sans scroll, cibles d’au moins 44 px', async ({
+      page,
+    }) => {
+      test.setTimeout(120_000);
+      await page.goto('./');
+      await completeOnboarding(page);
+      await dismissQuiz(page);
+      await completeSportOnboarding(page);
+      await showSportSpace(page, 'Exercices');
+      await expect(page.getByRole('group', { name: /^Muscles, de/ }).first()).toBeVisible();
+      await expectFits(page, 'Exercices, silhouette');
+      await expectReachable(page.getByRole('button', { name: 'Créer ma séance' }));
+
+      // Chaque muscle (étiquette et dessin) offre une cible d'au moins 44 × 44 px.
+      const modes = page.getByRole('group', { name: 'Affichage des muscles' });
+      const sides = (await modes.getByRole('button', { name: 'Dos' }).isVisible())
+        ? ['Face', 'Dos']
+        : [undefined];
+      for (const side of sides) {
+        if (side) await modes.getByRole('button', { name: side }).click();
+        const zones = page.locator('main [data-group]');
+        expect(await zones.count()).toBeGreaterThan(4);
+        for (const box of await zones.evaluateAll((els) =>
+          els.map((el) => {
+            const hit = el.querySelector('rect');
+            const r = hit?.getBoundingClientRect();
+            return { group: el.getAttribute('data-group'), w: r?.width ?? 0, h: r?.height ?? 0 };
+          }),
+        )) {
+          expect(box.w, `largeur de la cible ${box.group ?? ''}`).toBeGreaterThanOrEqual(44);
+          expect(box.h, `hauteur de la cible ${box.group ?? ''}`).toBeGreaterThanOrEqual(44);
+        }
+        await expectFits(page, `Exercices, silhouette ${side ?? ''}`);
+      }
+
+      await modes.getByRole('button', { name: 'Liste' }).click();
+      await expect(page.getByRole('list', { name: 'Groupes musculaires' })).toBeVisible();
+      await expectFits(page, 'Exercices, liste des groupes');
+      await page
+        .getByRole('list', { name: 'Groupes musculaires' })
+        .getByRole('button', { name: /^Dos,/ })
+        .click();
+      await expect(page.getByRole('region', { name: /^Dos · / })).toBeVisible();
+      await expectFits(page, 'Exercices, liste d’un muscle');
+
+      await page.getByRole('button', { name: /^Filtres/ }).click();
+      await expect(page.getByRole('dialog', { name: 'Filtres' })).toBeVisible();
+      await expectFits(page, 'Exercices, feuille Filtres');
+      await expectReachable(page.getByRole('button', { name: /^Voir \d+ exercices/ }));
+      await page.keyboard.press('Escape');
+
+      await page.getByRole('button', { name: 'Créer ma séance' }).click();
+      const sheet = page.getByRole('dialog', { name: 'Créer ma séance' });
+      await expectFits(page, 'Créer ma séance');
+      await expectReachable(sheet.getByRole('button', { name: 'Créer ma séance' }));
     });
 
     test('Moi avec la suggestion de niveau d’activité et Personnaliser Nutry (onglet Sport) tiennent sans scroll de page', async ({

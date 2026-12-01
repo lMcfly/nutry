@@ -1,3 +1,4 @@
+import { useCallback, useEffect, useRef } from 'react';
 import { EQUIPMENT_FAMILIES } from '@domain/training';
 import type { EquipmentFamily } from '@domain/training';
 import { CheckIcon } from '../../components/icons';
@@ -37,10 +38,29 @@ export function FamilyChips({
   disabled = false,
   className,
 }: FamilyChipsProps) {
+  const ref = useRef<HTMLDivElement>(null);
+  // Bandeau trop étroit : fondu aux bords où il reste des puces (attributs lus par la CSS).
+  const updateFades = useCallback(() => {
+    const row = ref.current;
+    if (!row) return;
+    const max = row.scrollWidth - row.clientWidth;
+    row.toggleAttribute('data-fade-start', row.scrollLeft > 1);
+    row.toggleAttribute('data-fade-end', row.scrollLeft < max - 1);
+  }, []);
+  useEffect(() => {
+    if (layout !== 'row') return undefined;
+    updateFades();
+    window.addEventListener('resize', updateFades);
+    return () => {
+      window.removeEventListener('resize', updateFades);
+    };
+  }, [layout, updateFades]);
   return (
     <div
+      ref={ref}
       role="group"
       aria-label={label}
+      onScroll={layout === 'row' ? updateFades : undefined}
       className={[styles.chips, styles[layout], className ?? ''].filter(Boolean).join(' ')}
     >
       {EQUIPMENT_FAMILIES.map((family) => {

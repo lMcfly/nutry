@@ -1,6 +1,6 @@
 /*
- * Espace « Exercices » : outils (recherche, puces), silhouette ou liste, puis le bouton
- * principal sous le pouce. Rien ne défile hors de la liste (ADR 0013).
+ * Espace « Exercices » : une rangée d'outils (recherche, Filtres), silhouette ou liste, puis le
+ * bouton principal sous le pouce. Rien ne défile hors des listes (ADR 0013).
  */
 .library {
   display: flex;
@@ -14,18 +14,21 @@
   color: var(--color-text-muted);
 }
 
+/* Une seule rangée compacte : chercher, et les filtres rangés derrière un bouton. */
 .tools {
   display: flex;
   flex: none;
-  flex-direction: column;
+  align-items: center;
   gap: var(--space-2);
   min-width: 0;
 }
 
 .search {
   display: flex;
+  flex: 1;
   align-items: center;
   gap: var(--space-2);
+  min-width: 0;
   min-height: var(--touch-small);
   padding: 0 var(--space-3);
   border: 1px solid var(--color-border-strong);
@@ -47,34 +50,47 @@
   background: transparent;
   color: var(--color-text);
   font: inherit;
+  font-size: var(--font-size-sm);
   outline: none;
 }
 
-.filters {
-  display: flex;
+.filtersButton {
+  display: inline-flex;
+  flex: none;
   align-items: center;
   gap: var(--space-2);
-  min-width: 0;
-}
-
-.chips {
-  flex: 1;
-}
-
-.level {
-  flex: none;
-}
-
-.select {
   min-height: var(--touch-small);
-  max-width: 9.5rem;
-  padding: 0 var(--space-2);
+  padding: 0 var(--space-3);
   border: 1px solid var(--color-border-strong);
   border-radius: var(--radius-pill);
   background: var(--color-surface);
   color: var(--color-text);
-  font: inherit;
   font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  cursor: pointer;
+}
+
+.filtersButton:hover {
+  background: var(--color-surface-alt);
+}
+
+.filtersButton[data-active] {
+  border-color: var(--color-primary);
+  background: var(--color-primary-soft);
+  color: var(--color-on-primary-soft);
+}
+
+.badge {
+  display: grid;
+  place-items: center;
+  min-width: 1.375rem;
+  height: 1.375rem;
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-pill);
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+  font-size: var(--font-size-xs);
+  font-variant-numeric: tabular-nums;
 }
 
 .main {
@@ -87,13 +103,13 @@
 
 .main[data-wide] {
   display: grid;
-  grid-template-columns: minmax(16rem, 2fr) 3fr;
+  grid-template-columns: minmax(18rem, 2fr) 3fr;
 }
 
 /* Tablette en portrait : la silhouette en haut, la liste dessous. */
 @media (orientation: portrait) {
   .main[data-wide] {
-    grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1.15fr) minmax(0, 1fr);
     grid-template-columns: minmax(0, 1fr);
   }
 }
@@ -113,6 +129,39 @@
   flex: 1;
 }
 
+/* Face · Dos · Liste : petit sélecteur segmenté, centré. */
+.modes {
+  display: flex;
+  flex: none;
+  align-self: center;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+}
+
+.mode {
+  min-width: 4.5rem;
+  min-height: var(--touch-small);
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  cursor: pointer;
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out);
+}
+
+.mode[aria-pressed='true'] {
+  background: var(--color-primary-soft);
+  color: var(--color-on-primary-soft);
+}
+
 .bodyMap {
   flex: 1;
 }
@@ -129,7 +178,7 @@
   align-items: center;
   gap: var(--space-2);
   min-height: var(--touch-small);
-  padding: 0 var(--space-4);
+  padding: 0 var(--space-4) 0 var(--space-3);
   border: 1px solid var(--color-border-strong);
   border-radius: var(--radius-pill);
   background: var(--color-surface);
@@ -138,7 +187,13 @@
   cursor: pointer;
 }
 
-.extra[aria-pressed='true'] {
+.extra:hover,
+.groupChip:hover {
+  background: var(--color-primary-soft);
+}
+
+.extra[aria-pressed='true'],
+.groupChip[aria-pressed='true'] {
   border-color: var(--color-primary);
   background: var(--color-primary-soft);
   color: var(--color-on-primary-soft);
@@ -148,6 +203,66 @@
   color: var(--color-text-muted);
   font-size: var(--font-size-xs);
   font-variant-numeric: tabular-nums;
+}
+
+/* Liste des groupes : grosses puces avec leur icône, deux par ligne au téléphone. */
+.groupsScroll {
+  flex: 1;
+  min-height: 0;
+}
+
+.groups {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
+  gap: var(--space-2);
+  padding: 2px;
+  list-style: none;
+}
+
+.groupChip {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: 3.25rem;
+  padding: var(--space-1) var(--space-3) var(--space-1) var(--space-2);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-size: var(--font-size-sm);
+  text-align: left;
+  cursor: pointer;
+}
+
+.groupChip[data-empty] {
+  border-color: var(--color-border);
+  color: var(--color-text-muted);
+}
+
+.groupText {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.groupName {
+  font-weight: var(--font-weight-medium);
+  line-height: 1.25;
+}
+
+.groupIcon {
+  width: 1.25rem;
+  height: 2.25rem;
+}
+
+.symbol {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 1.5rem;
+  color: var(--color-primary);
 }
 
 .listPanel {
@@ -163,6 +278,7 @@
   flex: none;
   align-items: center;
   gap: var(--space-1);
+  min-height: var(--touch-small);
 }
 
 .back {
@@ -187,9 +303,32 @@
   font-weight: 600;
 }
 
+.listCount {
+  color: var(--color-text-muted);
+  font-weight: normal;
+}
+
 .scroll {
   flex: 1;
   min-height: 0;
+}
+
+.sections {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.sectionTitle {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
 }
 
 .empty {
@@ -201,18 +340,58 @@
   flex: none;
 }
 
+/* Feuille « Filtres ». */
+.filterSheet {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+.filterBlock {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.filterLegend {
+  font-weight: 600;
+}
+
+.sheetFooter {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.sheetDone {
+  flex: 1;
+}
+
+/* Téléphone : Cardio et Mobilité dans les coins bas de la carte, sous les étiquettes. */
+@media (max-width: 767px), (max-height: 539px) {
+  .mapPanel {
+    position: relative;
+  }
+
+  .extras {
+    position: absolute;
+    right: var(--space-2);
+    bottom: var(--space-2);
+    left: var(--space-2);
+    justify-content: space-between;
+    pointer-events: none;
+  }
+
+  .extra {
+    padding: 0 var(--space-3);
+    pointer-events: auto;
+  }
+}
+
 @media (min-width: 768px) and (min-height: 540px) {
   .tools {
-    flex-direction: row;
-    align-items: center;
-  }
-
-  .search {
-    flex: 0 1 18rem;
-  }
-
-  .filters {
-    flex: 1;
+    max-width: 32rem;
   }
 
   .create {

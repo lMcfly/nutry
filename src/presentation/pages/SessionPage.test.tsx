@@ -158,9 +158,13 @@ describe('<SessionPage />', () => {
     await toFirstExercise(user);
     await user.click(screen.getByRole('button', { name: 'Voir le tuto' }));
     const tuto = await screen.findByRole('dialog', { name: /^Tuto : / });
-    expect(await within(tuto).findByRole('heading', { name: 'Comment faire' })).toBeVisible();
-    expect(within(tuto).getByRole('heading', { name: 'Conseils de sécurité' })).toBeVisible();
-    expect(within(tuto).getByRole('list', { name: 'Muscles principaux' })).toBeVisible();
+    // Téléphone : le mannequin et l'essentiel en haut, puis Consignes · Conseils · Variantes.
+    expect(await within(tuto).findByRole('list', { name: 'Consignes' })).toBeVisible();
+    expect(within(tuto).getByRole('list', { name: 'En bref' })).toBeVisible();
+    await user.click(within(tuto).getByRole('checkbox', { name: 'Consigne 1 faite' }));
+    expect(within(tuto).getByRole('checkbox', { name: 'Consigne 1 faite' })).toBeChecked();
+    await user.click(within(tuto).getByRole('tab', { name: 'Conseils' }));
+    expect(within(tuto).getByRole('list', { name: 'Conseils de sécurité' })).toBeVisible();
     expect(within(tuto).getByText(/ne remplace pas un coach/)).toBeVisible();
     const video = within(tuto).getByRole('link', { name: /^Voir une vidéo/ });
     expect(video).toHaveAttribute(
@@ -169,7 +173,8 @@ describe('<SessionPage />', () => {
     );
     expect(video).toHaveAttribute('target', '_blank');
     expect(video).toHaveAttribute('rel', 'noopener noreferrer');
-    await user.click(within(tuto).getByRole('radio', { name: 'Départ' }));
+    await user.click(within(tuto).getByRole('tab', { name: 'Variantes' }));
+    expect(within(tuto).getByRole('tabpanel')).toBeVisible();
     await user.click(within(tuto).getByRole('button', { name: 'Fermer le tuto' }));
     expect(screen.queryByRole('dialog', { name: /^Tuto : / })).toBeNull();
   });

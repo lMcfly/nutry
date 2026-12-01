@@ -32,6 +32,13 @@ interface SheetProps {
   readonly role?: 'dialog' | 'alertdialog';
   /** Plein écran large sur tablette et ordinateur (fiche d'exercice : image et texte côte à côte). */
   readonly wide?: boolean;
+  /**
+   * Plein écran sur toute la largeur, même sur grand écran (fiche tuto mise en page comme une
+   * recette) ; apparaît en fondu.
+   */
+  readonly cover?: boolean;
+  /** Titre lu mais non affiché (le contenu montre déjà le nom) ; ✕ flottant en haut à droite. */
+  readonly hideTitle?: boolean;
 }
 
 /**
@@ -50,6 +57,8 @@ export function Sheet({
   initialFocusRef,
   role = 'dialog',
   wide = false,
+  cover = false,
+  hideTitle = false,
 }: SheetProps) {
   const titleId = useId();
   const descriptionId = useId();
@@ -150,7 +159,14 @@ export function Sheet({
       />
       <div
         ref={panelRef}
-        className={`${styles.panel} ${styles[variant]} ${wide ? styles.wide : ''}`}
+        className={[
+          styles.panel,
+          styles[variant],
+          wide ? styles.wide : '',
+          cover ? styles.cover : '',
+        ]
+          .filter(Boolean)
+          .join(' ')}
         role={role}
         aria-modal="true"
         aria-labelledby={titleId}
@@ -170,8 +186,8 @@ export function Sheet({
             <span className={styles.handle} />
           </div>
         )}
-        <div className={styles.header}>
-          <h2 id={titleId} className={styles.title}>
+        <div className={hideTitle ? styles.floatingHeader : styles.header}>
+          <h2 id={titleId} className={hideTitle ? 'visually-hidden' : styles.title}>
             {title}
           </h2>
           <button

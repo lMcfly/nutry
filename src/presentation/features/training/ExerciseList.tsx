@@ -22,12 +22,12 @@ interface ExerciseListProps {
   readonly label: string;
   readonly items: readonly ExerciseListItem[];
   readonly body: BodyId;
-  /** Toucher la ligne : ouvrir le tuto. */
-  readonly onOpen: (exercise: Exercise) => void;
+  /** Toucher la ligne : ouvrir le tuto (la vignette sert de départ à la transition). */
+  readonly onOpen: (exercise: Exercise, origin: Element | null) => void;
   readonly className?: string | undefined;
 }
 
-/** Liste visuelle d'exercices : petit mannequin, nom, niveau et matériel. */
+/** Liste visuelle d'exercices : vignette du mannequin, nom, et une seule ligne d'info. */
 export function ExerciseList({ label, items, body, onOpen, className }: ExerciseListProps) {
   return (
     <ul className={[styles.list, className ?? ''].filter(Boolean).join(' ')} aria-label={label}>
@@ -42,17 +42,19 @@ export function ExerciseList({ label, items, body, onOpen, className }: Exercise
               type="button"
               className={styles.open}
               aria-label={`${exercise.name}, ${meta}${item.suitable === false ? ', déconseillé pour toi' : ''} : voir le tuto`}
-              onClick={() => {
-                onOpen(exercise);
+              onClick={(event) => {
+                onOpen(exercise, event.currentTarget.querySelector('[data-thumb]'));
               }}
             >
               <ExerciseThumb exercise={exercise} body={body} className={styles.thumb} />
               <span className={styles.text}>
                 <span className={styles.name}>{exercise.name}</span>
-                <span className={styles.meta}>{meta}</span>
-                {item.suitable === false && (
-                  <span className={styles.warn}>Déconseillé pour toi</span>
-                )}
+                <span className={styles.metaRow}>
+                  <span className={styles.meta}>{meta}</span>
+                  {item.suitable === false && (
+                    <span className={styles.warn}>Déconseillé pour toi</span>
+                  )}
+                </span>
               </span>
             </button>
             {item.action}

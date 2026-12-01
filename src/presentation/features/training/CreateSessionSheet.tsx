@@ -25,7 +25,7 @@ import { Notice } from '../../components/Notice';
 import { ScrollArea } from '../../components/ScrollArea';
 import { Sheet } from '../../components/Sheet';
 import { useToast } from '../../components/Toast';
-import { LIBRARY_GROUP_LABELS, plural } from '../../i18n/labels';
+import { EQUIPMENT_FAMILY_LABELS, LIBRARY_GROUP_LABELS, plural } from '../../i18n/labels';
 import { ExerciseList } from './ExerciseList';
 import { FamilyChips } from './FamilyChips';
 import type { BodyId } from './figure/body';
@@ -44,7 +44,7 @@ interface CreateSessionSheetProps {
   readonly onLaunch: (ref: SessionRef) => void;
   /** La séance est ajoutée à aujourd'hui, dans « Ma semaine ». */
   readonly onAdded: (ref: SessionRef) => void;
-  readonly onTuto: (exercise: Exercise) => void;
+  readonly onTuto: (exercise: Exercise, origin: Element | null) => void;
 }
 
 type Ready = Extract<CustomSessionPreview, { status: 'ready' }>;
@@ -74,6 +74,7 @@ export function CreateSessionSheet({
   const [preview, setPreview] = useState<Ready | undefined>();
   const [problem, setProblem] = useState<string | undefined>();
   const [adding, setAdding] = useState(false);
+  const [gearOpen, setGearOpen] = useState(false);
   const [busy, setBusy] = useState(false);
 
   // À chaque ouverture : on repart du muscle regardé, du matériel et de la durée proposés.
@@ -86,6 +87,7 @@ export function CreateSessionSheet({
     setPreview(undefined);
     setProblem(undefined);
     setAdding(false);
+    setGearOpen(false);
   }, [open, initialGroups, initialFamilies, initialMinutes]);
 
   const spec = (ids: readonly string[] | undefined): CustomSessionSpec => ({
@@ -193,7 +195,7 @@ export function CreateSessionSheet({
       description={
         preview
           ? `Environ ${preview.session.estimatedMinutes} min · ${plural(preview.session.main.length, 'exercice')}`
-          : 'Choisis tes muscles, ton matériel et ta durée.'
+          : 'Choisis 1 à 3 muscles et ta durée.'
       }
       onClose={onClose}
       footer={footer}
@@ -290,9 +292,7 @@ export function CreateSessionSheet({
       ) : (
         <div className={styles.choices}>
           <fieldset className={styles.fieldset}>
-            <legend className={styles.legend}>
-              Muscles <span className={styles.muted}>(1 à 3)</span>
-            </legend>
+            <legend className={styles.legend}>Muscles</legend>
             <div className={styles.groups}>
               {LIBRARY_GROUPS.map((group) => {
                 const on = groups.includes(group);
@@ -327,18 +327,34 @@ export function CreateSessionSheet({
               setMinutes(Number(value) as SessionDuration);
             }}
           />
-          <div className={styles.fieldset}>
-            <p className={styles.legend}>Mon matériel</p>
-            <FamilyChips
-              label="Mon matériel"
-              mode="available"
-              selected={families}
-              onChange={(next) => {
-                setProblem(undefined);
-                setFamilies(next);
+          {gearOpen ? (
+            <div className={styles.fieldset}>
+              <p className={styles.legend}>Mon matériel</p>
+              <FamilyChips
+                label="Mon matériel"
+                mode="available"
+                selected={families}
+                onChange={(next) => {
+                  setProblem(undefined);
+                  setFamilies(next);
+                }}
+              />
+            </div>
+          ) : (
+            <button
+              type="button"
+              className={styles.gearRow}
+              onClick={() => {
+                setGearOpen(true);
               }}
-            />
-          </div>
+            >
+              <span className={styles.gearLabel}>Matériel</span>
+              <span className={styles.gearValue}>
+                {families.map((f) => EQUIPMENT_FAMILY_LABELS[f]).join(', ')}
+              </span>
+              <span className={styles.gearChange}>Changer</span>
+            </button>
+          )}
           {problem !== undefined && (
             <p role="alert" className={styles.problem}>
               {problem}

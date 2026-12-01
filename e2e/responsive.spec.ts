@@ -143,7 +143,7 @@ for (const wide of WIDE) {
       report['repos'] = await seriousViolations(page);
       await page.getByRole('button', { name: 'Passer' }).click();
       await page.getByRole('button', { name: 'Voir le tuto' }).click();
-      await expect(page.getByRole('heading', { name: 'Comment faire' })).toBeVisible();
+      await expect(page.getByRole('list', { name: 'Consignes' })).toBeVisible();
       report['tuto'] = await seriousViolations(page);
 
       console.log(`Violations axe Sport (${wide.name}) :`, JSON.stringify(report));

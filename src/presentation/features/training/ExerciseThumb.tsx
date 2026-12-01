@@ -20,7 +20,11 @@ interface ExerciseThumbProps {
  */
 export function ExerciseThumb({ exercise, body, className }: ExerciseThumbProps) {
   return (
-    <div className={[styles.thumb, className ?? ''].filter(Boolean).join(' ')} aria-hidden="true">
+    <div
+      className={[styles.thumb, className ?? ''].filter(Boolean).join(' ')}
+      aria-hidden="true"
+      data-thumb=""
+    >
       <ExerciseFigure
         {...figureOf(exercise)}
         body={body}

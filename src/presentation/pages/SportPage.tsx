@@ -12,7 +12,13 @@ import type { DayIndex } from '@domain/mealplan';
 import type { Sex } from '@domain/profile';
 import { daysBetween } from '@domain/shared';
 import { TRAINING_DISCLAIMER, TRAINING_INVITATION } from '@domain/training';
-import type { CycleInfo, EquipmentFamily, MuscleGroup, PlannedSession } from '@domain/training';
+import type {
+  CycleInfo,
+  EquipmentFamily,
+  Exercise,
+  MuscleGroup,
+  PlannedSession,
+} from '@domain/training';
 import { useDependencies } from '../app/dependencies';
 import { Button, ButtonLink } from '../components/Button';
 import { DayStrip } from '../components/DayStrip';
@@ -33,7 +39,6 @@ import { ListGroup, ListRow } from '../components/ListRow';
 import { Notice } from '../components/Notice';
 import { Page } from '../components/Page';
 import { RoundIconButton } from '../components/RoundIconButton';
-import { ScrollArea } from '../components/ScrollArea';
 import { SegmentedTabs } from '../components/SegmentedTabs';
 import { Sheet } from '../components/Sheet';
 import { useToast } from '../components/Toast';
@@ -47,12 +52,15 @@ import type { SportView } from '../features/training/SportSwitch';
 import type { BodyId } from '../features/training/figure/body';
 import { bodyFor, setsText, weekDates } from '../features/training/format';
 import { HistorySheet } from '../features/training/HistorySheet';
+import { TutoSheet } from '../features/training/TutoSheet';
 import { SportSettingsSheet } from '../features/training/SportSettingsSheet';
 import { useAsync } from '../hooks/useAsync';
 import { useMediaQuery } from '../hooks/useMediaQuery';
+import { useTutoTransition } from '../transitions/exerciseTransition';
 import {
   DAY_LABELS,
   DAY_SHORT_LABELS,
+  EQUIPMENT_FAMILY_LABELS,
   MUSCLE_GROUP_LABELS,
   formatDayLong,
   formatDayOfMonth,
@@ -109,6 +117,7 @@ export function SportPage() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [gearOpen, setGearOpen] = useState(false);
   const navigate = useNavigate();
 
   const [safetyFor, setSafetyFor] = useState<SessionRef | undefined>();
@@ -215,7 +224,6 @@ export function SportPage() {
             setHistoryOpen(true);
           }}
           onOpen={openSession}
-          onChanged={reload}
         />
       )}
 
@@ -270,6 +278,15 @@ export function SportPage() {
             }}
           />
           <ListRow
+            icon={<DumbbellIcon />}
+            title="Mon matériel"
+            hint={ready?.families.map((f) => EQUIPMENT_FAMILY_LABELS[f]).join(', ')}
+            onClick={() => {
+              setMenuOpen(false);
+              setGearOpen(true);
+            }}
+          />
+          <ListRow
             icon={<CalendarIcon />}
             title="Mes séances"
             onClick={() => {
@@ -287,6 +304,16 @@ export function SportPage() {
         }}
         onSaved={reload}
       />
+      {ready && (
+        <GearSheet
+          open={gearOpen}
+          families={ready.families}
+          onClose={() => {
+            setGearOpen(false);
+          }}
+          onChanged={reload}
+        />
+      )}
       <HistorySheet
         open={historyOpen}
         onClose={() => {
@@ -294,6 +321,66 @@ export function SportPage() {
         }}
       />
     </Page>
+  );
+}
+
+interface GearSheetProps {
+  readonly open: boolean;
+  readonly families: readonly EquipmentFamily[];
+  readonly onClose: () => void;
+  /** Le matériel a changé : la semaine se régénère. */
+  readonly onChanged: () => void;
+}
+
+/** « Mon matériel » : un toucher sur une puce, et le programme s'adapte tout de suite. */
+function GearSheet({ open, families: initial, onClose, onChanged }: GearSheetProps) {
+  const { setTrainingEquipment } = useDependencies();
+  const toast = useToast();
+  const [families, setFamilies] = useState<readonly EquipmentFamily[]>(initial);
+  const [saving, setSaving] = useState(false);
+
+  const change = async (next: EquipmentFamily[]) => {
+    const previous = families;
+    setFamilies(next);
+    setSaving(true);
+    try {
+      const result = await setTrainingEquipment(next);
+      if (result.status === 'active') {
+        toast.show('Matériel noté : ton programme s’adapte.', 'success');
+        onChanged();
+        return;
+      }
+      setFamilies(previous);
+      toast.show(
+        'message' in result ? result.message : 'Le matériel n’a pas pu être changé.',
+        'error',
+      );
+    } catch {
+      setFamilies(previous);
+      toast.show('Oups, ça n’a pas fonctionné. Réessaie.', 'error');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <Sheet
+      open={open}
+      title="Mon matériel"
+      description="Ton programme s’adapte dès que tu touches une puce."
+      onClose={onClose}
+    >
+      <FamilyChips
+        label="Mon matériel"
+        mode="available"
+        hints
+        selected={families}
+        disabled={saving}
+        onChange={(next) => {
+          void change(next);
+        }}
+      />
+    </Sheet>
   );
 }
 
@@ -331,13 +418,9 @@ interface SportWeekProps {
   readonly body: BodyId;
   readonly onHistory: () => void;
   readonly onOpen: (ref: SessionRef) => void;
-  /** Le profil a changé (matériel) : la semaine se régénère. */
-  readonly onChanged: () => void;
 }
 
-function SportWeek({ week, body, onHistory, onOpen, onChanged }: SportWeekProps) {
-  const { setTrainingEquipment } = useDependencies();
-  const toast = useToast();
+function SportWeek({ week, body, onHistory, onOpen }: SportWeekProps) {
   const { companion } = useCompanion();
   const wide = useMediaQuery(WIDE_QUERY);
   const tablet = useMediaQuery(TABLET_QUERY);
@@ -345,8 +428,6 @@ function SportWeek({ week, body, onHistory, onOpen, onChanged }: SportWeekProps)
   const todayIndex = Math.min(6, Math.max(0, daysBetween(week.plan.weekStart, week.today)));
   const [selected, setSelected] = useState<number>(todayIndex);
   const [notesOpen, setNotesOpen] = useState(false);
-  const [families, setFamilies] = useState<readonly EquipmentFamily[]>(week.families);
-  const [savingGear, setSavingGear] = useState(false);
   const [pick, setPick] = useState<string | undefined>();
 
   const sessionsOn = (day: number) => week.plan.sessions.filter((s) => s.dayIndex === day);
@@ -363,47 +444,13 @@ function SportWeek({ week, body, onHistory, onOpen, onChanged }: SportWeekProps)
     onOpen({ weekStart: week.plan.weekStart, sessionId: target.id });
   };
 
-  /** Puces de matériel : un toucher, et le programme se régénère. */
-  const changeGear = async (next: EquipmentFamily[]) => {
-    const previous = families;
-    setFamilies(next);
-    setSavingGear(true);
-    try {
-      const result = await setTrainingEquipment(next);
-      if (result.status === 'active') {
-        toast.show('Matériel noté : ton programme s’adapte.', 'success');
-        onChanged();
-        return;
-      }
-      setFamilies(previous);
-      toast.show(
-        'message' in result ? result.message : 'Le matériel n’a pas pu être changé.',
-        'error',
-      );
-    } catch {
-      setFamilies(previous);
-      toast.show('Oups, ça n’a pas fonctionné. Réessaie.', 'error');
-    } finally {
-      setSavingGear(false);
-    }
-  };
-
   const tallPhone = useMediaQuery('(min-height: 701px)');
-  // Téléphone haut : grille 2 × 2 ; téléphone bas : une rangée de trois ; grand écran : six.
-  const previewCount = wide || tablet ? 6 : tallPhone ? 4 : 3;
+  // Trois ou quatre vignettes : grille 2 × 2, ou une rangée de trois sur un téléphone bas.
+  const previewCount = wide || tablet || tallPhone ? 4 : 3;
+  const tuto = useTutoTransition<Exercise>();
 
   return (
     <div className={styles.layout}>
-      <FamilyChips
-        label="Mon matériel"
-        mode="available"
-        layout="row"
-        selected={families}
-        disabled={savingGear}
-        onChange={(next) => {
-          void changeGear(next);
-        }}
-      />
       <DayStrip
         idPrefix="sport-jour"
         className={styles.days}
@@ -452,6 +499,7 @@ function SportWeek({ week, body, onHistory, onOpen, onChanged }: SportWeekProps)
             isToday={isToday}
             previewCount={previewCount}
             onOpen={open}
+            onTuto={tuto.open}
           />
         ) : (
           <RestCard
@@ -532,6 +580,7 @@ function SportWeek({ week, body, onHistory, onOpen, onChanged }: SportWeekProps)
         {week.disclaimer}
       </p>
 
+      <TutoSheet exercise={tuto.current} body={body} onClose={tuto.close} />
       <Sheet
         open={notesOpen}
         variant="dialog"
@@ -560,6 +609,8 @@ interface SessionCardProps {
   readonly isToday: boolean;
   readonly previewCount: number;
   readonly onOpen: (session: PlannedSession) => void;
+  /** Toucher une vignette : son tuto (la vignette voyage jusqu'à la fiche). */
+  readonly onTuto: (exercise: Exercise, origin: Element | null) => void;
 }
 
 /** Groupes du jour : ceux sollicités fortement, sinon ceux des exercices (séance douce). */
@@ -580,7 +631,9 @@ function SessionCard({
   isToday,
   previewCount,
   onOpen,
+  onTuto,
 }: SessionCardProps) {
+  const [detailOpen, setDetailOpen] = useState(false);
   const log = week.logs[session.id];
   const done = log?.status === 'terminee';
   const started = log !== undefined && !done;
@@ -588,7 +641,7 @@ function SessionCard({
   // Une case de moins quand il en reste : la dernière dit « +N ».
   const shown = session.main.slice(
     0,
-    session.main.length > previewCount && previewCount === 4 ? 3 : previewCount,
+    session.main.length > previewCount ? previewCount - 1 : previewCount,
   );
   const more = session.main.length - shown.length;
   const exerciseOf = (slotId: string, plannedId: string) =>
@@ -626,15 +679,83 @@ function SessionCard({
             environ {session.estimatedMinutes} min · {plural(session.main.length, 'exercice')}
           </span>
         </p>
-        {muscles.length > 0 && (
-          <ul className={styles.muscles} aria-label="Muscles travaillés">
-            {muscles.map((m) => (
-              <li key={m}>{MUSCLE_GROUP_LABELS[m]}</li>
-            ))}
-          </ul>
+        <Button
+          variant="ghost"
+          small
+          className={styles.detail}
+          onClick={() => {
+            setDetailOpen(true);
+          }}
+        >
+          Voir le détail
+        </Button>
+        <Button
+          className={styles.start}
+          variant={done ? 'secondary' : 'primary'}
+          icon={done ? <CheckCircleIcon size={22} /> : <PlayIcon size={22} />}
+          onClick={() => {
+            onOpen(session);
+          }}
+        >
+          {done ? 'Revoir la séance' : started ? 'Reprendre la séance' : 'Commencer la séance'}
+        </Button>
+      </div>
+
+      <ul className={styles.preview} aria-label="Aperçu des exercices" data-count={shown.length}>
+        {shown.map((item) => {
+          const exercise = exerciseOf(item.slotId, item.exerciseId);
+          if (!exercise) return null;
+          return (
+            <li key={item.slotId} className={styles.previewItem}>
+              <button
+                type="button"
+                className={styles.previewButton}
+                aria-label={`${exercise.name} : voir le tuto`}
+                onClick={(event) => {
+                  onTuto(exercise, event.currentTarget.querySelector('[data-thumb]'));
+                }}
+              >
+                <ExerciseThumb exercise={exercise} body={body} className={styles.previewThumb} />
+                <span className={styles.previewName} aria-hidden="true">
+                  {exercise.name}
+                </span>
+              </button>
+            </li>
+          );
+        })}
+        {more > 0 && (
+          <li className={styles.previewMore}>
+            <button
+              type="button"
+              className={styles.previewMoreButton}
+              aria-label={`Et ${plural(more, 'autre exercice')} de plus, dans le programme`}
+              onClick={() => {
+                setDetailOpen(true);
+              }}
+            >
+              +{more}
+            </button>
+          </li>
         )}
-        <ScrollArea label="Au programme" className={styles.program}>
-          <ol className={styles.programList}>
+      </ul>
+
+      <Sheet
+        open={detailOpen}
+        title={session.title}
+        description={`Environ ${session.estimatedMinutes} min · ${plural(session.main.length, 'exercice')}`}
+        onClose={() => {
+          setDetailOpen(false);
+        }}
+      >
+        <div className={styles.detailBody}>
+          {muscles.length > 0 && (
+            <ul className={styles.muscles} aria-label="Muscles travaillés">
+              {muscles.map((m) => (
+                <li key={m}>{MUSCLE_GROUP_LABELS[m]}</li>
+              ))}
+            </ul>
+          )}
+          <ol className={styles.programList} aria-label="Au programme">
             {session.warmup.length > 0 && (
               <li className={styles.programPhase}>
                 <span>Échauffement</span>
@@ -658,41 +779,8 @@ function SessionCard({
               </li>
             )}
           </ol>
-        </ScrollArea>
-        <Button
-          className={styles.start}
-          variant={done ? 'secondary' : 'primary'}
-          icon={done ? <CheckCircleIcon size={22} /> : <PlayIcon size={22} />}
-          onClick={() => {
-            onOpen(session);
-          }}
-        >
-          {done ? 'Revoir la séance' : started ? 'Reprendre la séance' : 'Commencer la séance'}
-        </Button>
-      </div>
-
-      <ul
-        className={styles.preview}
-        aria-label="Aperçu des exercices"
-        data-columns={shown.length <= 4 ? 2 : 3}
-      >
-        {shown.map((item) => {
-          const exercise = exerciseOf(item.slotId, item.exerciseId);
-          if (!exercise) return null;
-          return (
-            <li key={item.slotId} className={styles.previewItem}>
-              <ExerciseThumb exercise={exercise} body={body} className={styles.previewThumb} />
-              <span className={styles.previewName}>{exercise.name}</span>
-            </li>
-          );
-        })}
-        {more > 0 && (
-          <li className={styles.previewMore}>
-            <span aria-hidden="true">+{more}</span>
-            <span className="visually-hidden">et {plural(more, 'autre exercice')}</span>
-          </li>
-        )}
-      </ul>
+        </div>
+      </Sheet>
     </section>
   );
 }

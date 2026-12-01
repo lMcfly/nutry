@@ -68,11 +68,13 @@ test('parcours sport : onboarding, séance guidée, minuteur, tuto, douleur, fin
   await expect(rest).toBeHidden();
   await expect(page.getByRole('button', { name: /^Série 1 sur \d, faite/ })).toBeVisible();
 
-  // Le tuto : mannequin, consignes, lien YouTube sortant.
+  // Le tuto, comme une fiche recette : mannequin et essentiel en haut, consignes à cocher,
+  // conseils et lien YouTube sortant dans leur onglet.
   await page.getByRole('button', { name: 'Voir le tuto' }).click();
   const tuto = page.getByRole('dialog', { name: `Tuto : ${firstName}` });
-  await expect(tuto.getByRole('heading', { name: 'Comment faire' })).toBeVisible();
-  await expect(tuto.locator('[data-figure]').first()).toBeVisible();
+  await expect(tuto.getByRole('list', { name: 'Consignes' })).toBeVisible();
+  await expect(tuto.locator('[data-tuto-figure] [data-figure]').first()).toBeVisible();
+  await tuto.getByRole('tab', { name: 'Conseils' }).click();
   const video = tuto.getByRole('link', { name: /^Voir une vidéo/ });
   await expect(video).toHaveAttribute(
     'href',
@@ -81,6 +83,9 @@ test('parcours sport : onboarding, séance guidée, minuteur, tuto, douleur, fin
   await expect(video).toHaveAttribute('rel', 'noopener noreferrer');
   await expect(video).toHaveAttribute('target', '_blank');
   await tuto.getByRole('button', { name: 'Fermer le tuto' }).click();
+  // Retour à la séance, au même endroit.
+  await expect(page.getByRole('heading', { level: 2 })).toHaveText(firstName);
+  await expect(page.getByRole('button', { name: /^Série 1 sur \d, faite/ })).toBeVisible();
 
   // « Ça fait mal » : confirmation, messages, remplacement.
   await page.getByRole('button', { name: 'Ça fait mal' }).click();
@@ -236,14 +241,24 @@ test('bibliothèque : silhouette au clavier, liste d’un muscle, tuto, filtre m
   await completeSportOnboarding(page);
   await showSportSpace(page, 'Exercices');
 
-  // Chaque muscle est un bouton nommé, atteignable au clavier.
+  // Une seule silhouette, retournable (Face / Dos) ; chaque muscle est un bouton nommé,
+  // atteignable au clavier, qui se colore et se nomme au focus.
+  await expect(page.getByRole('group', { name: 'Muscles, de face' })).toBeVisible();
+  expect(await seriousViolations(page)).toEqual([]);
+  const modes = page.getByRole('group', { name: 'Affichage des muscles' });
+  await modes.getByRole('button', { name: 'Dos' }).click();
+  await expect(modes.getByRole('button', { name: 'Dos' })).toHaveAttribute('aria-pressed', 'true');
   const back = page.getByRole('group', { name: 'Muscles, de dos' });
+  await expect(page.getByRole('group', { name: 'Muscles, de face' })).toHaveCount(0);
   const dos = back.getByRole('button', { name: /^Dos, \d+ exercices/ });
   await dos.focus();
+  await expect(page.getByText(/^Dos · \d+ exercices$/)).toBeVisible();
   await page.keyboard.press('Enter');
-  const list = page.getByRole('list', { name: /^Dos · \d+ exercices/ });
+  const list = page.getByRole('region', { name: /^Dos · \d+ exercices/ });
   await expect(list).toBeVisible();
   expect(await list.getByRole('listitem').count()).toBeGreaterThan(5);
+  // Liste longue : rangée en sections par matériel.
+  await expect(list.getByRole('heading', { name: 'Sans matériel' })).toBeVisible();
   expect(await seriousViolations(page)).toEqual([]);
 
   // Toucher un exercice ouvre le tuto existant.
@@ -254,22 +269,35 @@ test('bibliothèque : silhouette au clavier, liste d’un muscle, tuto, filtre m
   await expect(page.getByRole('dialog', { name: /^Tuto/ })).toBeVisible();
   await page.getByRole('button', { name: 'Fermer le tuto' }).click();
 
-  // Filtre « Machines » : la liste ne garde que des machines ; il est mémorisé.
-  const chips = page.getByRole('group', { name: 'Filtrer par matériel' });
-  await chips.getByRole('button', { name: 'Machines' }).click();
-  await expect(chips.getByRole('button', { name: 'Machines' })).toHaveAttribute(
+  // Filtre « Machines » (feuille « Filtres ») : la liste ne garde que des machines, la
+  // pastille compte un filtre ; il est mémorisé.
+  await page.getByRole('button', { name: 'Filtres' }).click();
+  const filters = page.getByRole('dialog', { name: 'Filtres' });
+  const chips = filters.getByRole('group', { name: 'Filtrer par matériel' });
+  await chips.getByRole('button', { name: /^Machines/ }).click();
+  await expect(chips.getByRole('button', { name: /^Machines/ })).toHaveAttribute(
     'aria-pressed',
     'true',
   );
+  expect(await seriousViolations(page)).toEqual([]);
+  await filters.getByRole('button', { name: /^Voir \d+ exercices?$/ }).click();
+  await expect(page.getByRole('button', { name: 'Filtres, 1 actif' })).toBeVisible();
   const metas = await list.getByRole('button', { name: /voir le tuto/ }).allInnerTexts();
   expect(metas.length).toBeGreaterThan(0);
   for (const text of metas) expect(text).toMatch(/machine|poulie/i);
   await page.reload();
-  await expect(
-    page
-      .getByRole('group', { name: 'Filtrer par matériel' })
-      .getByRole('button', { name: 'Machines' }),
-  ).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', { name: 'Filtres, 1 actif' })).toBeVisible();
+
+  // L'autre voie que la silhouette : la liste des groupes, en grosses puces.
+  await page
+    .getByRole('group', { name: 'Affichage des muscles' })
+    .getByRole('button', { name: 'Liste' })
+    .click();
+  await page
+    .getByRole('list', { name: 'Groupes musculaires' })
+    .getByRole('button', { name: /^Pectoraux, \d+ exercices?/ })
+    .click();
+  await expect(page.getByRole('region', { name: /^Pectoraux · / })).toBeVisible();
 
   // Recherche par nom.
   await page.getByRole('searchbox', { name: 'Chercher un exercice' }).fill('presse');
@@ -316,7 +344,7 @@ test('créer une séance en trois touchers, la retoucher, la lancer', async ({ p
   await showSportSpace(page, 'Ma semaine');
   await expect(
     page
-      .getByRole('tab', { name: 'Pecs' })
+      .getByRole('tab', { name: 'Pecs', exact: true })
       .or(page.getByTestId('sport-session').filter({ hasText: 'Pecs' })),
   ).toHaveCount(1);
 });
@@ -341,7 +369,9 @@ test('style par groupe musculaire : la semaine alterne pecs, dos, jambes', async
   expect(all).toMatch(/Dos et biceps/);
   expect(all).toMatch(/Jambes et abdos/);
 
-  // Le matériel se change d'un toucher : le programme se régénère.
+  // Le matériel se change d'un toucher (menu « Plus d’options ») : le programme se régénère.
+  await page.getByRole('button', { name: 'Plus d’options' }).click();
+  await page.getByRole('button', { name: /^Mon matériel/ }).click();
   const gear = page.getByRole('group', { name: 'Mon matériel' });
   await gear.getByRole('button', { name: 'Machines' }).click();
   await expect(gear.getByRole('button', { name: 'Machines' })).toHaveAttribute(
@@ -349,4 +379,58 @@ test('style par groupe musculaire : la semaine alterne pecs, dos, jambes', async
     'true',
   );
   expect(await seriousViolations(page)).toEqual([]);
+});
+
+test('tuto : la vignette voyage jusqu’à la fiche (View Transitions) et y revient', async ({
+  page,
+}) => {
+  test.setTimeout(90_000);
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.goto('./');
+  await completeOnboarding(page);
+  await dismissQuiz(page);
+  await completeSportOnboarding(page);
+  await showSportSpace(page, 'Exercices');
+  // Note, à chaque transition, qui porte le nom partagé avant et après la mise à jour.
+  await page.evaluate(() => {
+    const original = document.startViewTransition.bind(document);
+    const log: string[] = [];
+    Object.assign(window, { transitionLog: log });
+    const owner = () => {
+      const named = document.querySelector('.vt-exercise');
+      if (!named) return 'personne';
+      return named.hasAttribute('data-tuto-figure') ? 'fiche' : 'vignette';
+    };
+    document.startViewTransition = ((update: () => Promise<void>) => {
+      log.push(owner());
+      const transition = original(update);
+      void transition.updateCallbackDone.then(() => {
+        log.push(owner());
+      });
+      return transition;
+    }) as typeof document.startViewTransition;
+  });
+  const transitions = () =>
+    page.evaluate(() => (window as unknown as { transitionLog: string[] }).transitionLog);
+  await page
+    .getByRole('group', { name: 'Muscles, de face' })
+    .getByRole('button', { name: /^Pectoraux,/ })
+    // Toucher l'étiquette du muscle (la dernière forme de la zone).
+    .locator('rect')
+    .last()
+    .click();
+  const list = page.getByRole('region', { name: /^Pectoraux · / });
+  await list
+    .getByRole('button', { name: /voir le tuto/ })
+    .first()
+    .click();
+  const tuto = page.getByRole('dialog', { name: /^Tuto : / });
+  await expect(tuto.getByRole('list', { name: 'Consignes' })).toBeVisible();
+  await expect.poll(transitions).toEqual(['vignette', 'fiche']);
+  await tuto.getByRole('button', { name: 'Fermer le tuto' }).click();
+  await expect(tuto).toBeHidden();
+  // Au retour, le mannequin revient dans sa vignette.
+  await expect.poll(transitions).toEqual(['vignette', 'fiche', 'fiche', 'vignette']);
+  await expect(page.locator('.vt-exercise')).toHaveCount(0);
+  await expect(list).toBeVisible();
 });
