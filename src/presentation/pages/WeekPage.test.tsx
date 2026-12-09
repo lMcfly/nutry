@@ -1,15 +1,22 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Recipe } from '@domain/recipe';
 import { FIXTURE_RECIPES } from '@domain/testing/fixtures';
 import { DISLIKED_TOAST, REPLACE_NOW_LABEL, WeekPage } from './WeekPage';
 import { CelebrationProvider } from '../features/companion/Celebration';
 import { TEST_PROFILE, renderScreen } from '../testing/renderApp';
 
-/** La grande carte du repas sélectionné (une seule à la fois). */
-async function currentMeal() {
-  return screen.findByTestId('meal');
+/** Les repas de la journée affichée (téléphone : déjeuner et dîner empilés). */
+async function currentMeals() {
+  return screen.findAllByTestId('meal');
 }
+
+/** Le premier repas de la journée affichée (le déjeuner). */
+async function currentMeal() {
+  return (await currentMeals())[0] as HTMLElement;
+}
+
+const mealIds = (els: readonly HTMLElement[]) => els.map(mealId);
 
 /** Ouvre le menu « ⋯ » de la semaine (Frigo vide, équilibre, nouveau menu…). */
 async function openMenu(user: ReturnType<typeof renderScreen>['user']) {
@@ -41,24 +48,27 @@ function mockCarouselLayout(track: HTMLElement, position: number) {
   });
 }
 
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
 describe('<WeekPage />', () => {
   it('affiche le repas du jour, épuré, et les accès rapides dans le menu', async () => {
     const { user } = renderScreen(<WeekPage />);
     const meal = await currentMeal();
-    // Une seule grande carte ; le bandeau des 7 jours, aujourd'hui (lundi 23) sélectionné.
-    expect(screen.getAllByTestId('meal')).toHaveLength(1);
+    // La journée : déjeuner et dîner côte à côte (cartes compactes) ; 7 jours dans le bandeau.
+    expect(mealIds(screen.getAllByTestId('meal'))).toEqual(['0-dejeuner', '0-diner']);
     expect(mealId(meal)).toBe('0-dejeuner');
     expect(screen.getAllByRole('tab', { name: /\d{2} novembre/ })).toHaveLength(7);
     expect(screen.getByRole('tab', { name: 'Lundi 23 novembre, aujourd’hui' })).toHaveAttribute(
       'aria-selected',
       'true',
     );
-    // Onglets repas du jour : déjeuner sélectionné, dîner disponible.
-    expect(screen.getByRole('tab', { name: 'Déjeuner' })).toHaveAttribute('aria-selected', 'true');
-    expect(screen.getByRole('tab', { name: 'Dîner' })).toBeVisible();
+    // Plus d'onglets Déjeuner / Dîner : les deux repas sont visibles.
+    expect(screen.queryByRole('tab', { name: 'Déjeuner' })).toBeNull();
+    expect(screen.queryByRole('tab', { name: 'Dîner' })).toBeNull();
     // Carte épurée : pas de jauges (elles sont dans la recette), toute la carte mène à la recette.
     expect(within(meal).queryAllByRole('meter')).toHaveLength(0);
-    expect(within(meal).getByText(/Pourquoi ce plat \?/)).toBeVisible();
     expect(within(meal).getByRole('link', { name: /^Voir la recette/ })).toHaveAttribute(
       'href',
       expect.stringMatching(/^\/recette\//),
@@ -80,26 +90,15 @@ describe('<WeekPage />', () => {
     expect(within(sheet).getAllByRole('meter')).toHaveLength(4);
   });
 
-  it('change de jour et de repas : bandeau, onglets, boutons précédent et suivant', async () => {
+  it('change de jour au bandeau : les repas de la journée suivent', async () => {
     const { user } = renderScreen(<WeekPage />);
-    const first = await currentMeal();
-    expect(mealId(first)).toBe('0-dejeuner');
-
-    await user.click(screen.getByRole('tab', { name: 'Dîner' }));
-    expect(mealId(await currentMeal())).toBe('0-diner');
-
-    // Le jour suivant garde le repas choisi (dîner).
+    expect(mealIds(await currentMeals())).toEqual(['0-dejeuner', '0-diner']);
     await user.click(screen.getByRole('tab', { name: 'Mardi 24 novembre' }));
-    expect(mealId(await currentMeal())).toBe('1-diner');
+    expect(mealIds(await currentMeals())).toEqual(['1-dejeuner', '1-diner']);
     expect(screen.getByRole('tab', { name: 'Mardi 24 novembre' })).toHaveAttribute(
       'aria-selected',
       'true',
     );
-
-    await user.click(screen.getByRole('button', { name: 'Repas suivant' }));
-    expect(mealId(await currentMeal())).toBe('2-dejeuner');
-    await user.click(screen.getByRole('button', { name: 'Repas précédent' }));
-    expect(mealId(await currentMeal())).toBe('1-diner');
   });
 
   it('les flèches du clavier parcourent les jours', async () => {
@@ -113,23 +112,27 @@ describe('<WeekPage />', () => {
     expect(mealId(await currentMeal())).toBe('6-dejeuner');
   });
 
-  it('téléphone : carrousel avec la carte du repas au centre et les voisines en aperçu inerte', async () => {
+  it('téléphone : carrousel de journées, la journée au centre et la voisine en aperçu inerte', async () => {
     renderScreen(<WeekPage />);
     const meal = await currentMeal();
-    const carousel = screen.getByRole('group', { name: /Repas de la semaine/ });
+    const carousel = screen.getByRole('group', { name: /Jours de la semaine : glisse/ });
     expect(carousel).toHaveAttribute('aria-roledescription', 'carrousel');
-    // Une seule carte active ; la précédente et la suivante dépassent, inertes et masquées.
-    expect(screen.getAllByTestId('meal')).toHaveLength(1);
+    // Lundi est actif (déjeuner et dîner) ; mardi dépasse, inerte et masqué. Rien avant lundi.
+    expect(mealIds(screen.getAllByTestId('meal'))).toEqual(['0-dejeuner', '0-diner']);
     const peeks = screen.getAllByTestId('meal-peek');
-    expect(peeks.map(mealId)).toEqual(['0-diner', '1-dejeuner']);
+    expect(mealIds(peeks)).toEqual(['1-dejeuner', '1-diner', '2-dejeuner', '2-diner']);
     for (const peek of peeks) expect(peek.closest('[inert]')).not.toBeNull();
     expect(meal.closest('[inert]')).toBeNull();
-    // Chaque repas est annoncé « Dîner, mardi ».
-    expect(within(carousel).getByRole('group', { name: 'Dîner, lundi' })).toBeInTheDocument();
-    expect(within(carousel).getByRole('group', { name: 'Déjeuner, mardi' })).toBeInTheDocument();
+    // Chaque journée est annoncée par son nom.
+    expect(
+      within(carousel).getByRole('group', { name: 'Lundi 23 novembre, aujourd’hui' }),
+    ).toBeInTheDocument();
+    expect(within(carousel).getByRole('group', { name: 'Mardi 24 novembre' })).toBeInTheDocument();
+    // Cartes compactes : vignette à gauche, nom et actions à droite.
+    expect(meal).toHaveAttribute('data-layout', 'compact');
   });
 
-  it('un glissé met à jour le jour et l’onglet repas pendant le geste, et annonce le repas', async () => {
+  it('un glissé change de jour pendant le geste et annonce la journée', async () => {
     renderScreen(<WeekPage />);
     await currentMeal();
     const carousel = screen.getByTestId('meal-carousel');
@@ -139,59 +142,49 @@ describe('<WeekPage />', () => {
     };
     // À mi-chemin (moins de la moitié) : rien ne change.
     swipeTo(0.3);
-    expect(mealId(await currentMeal())).toBe('0-dejeuner');
-    // La carte suivante passe au centre : dîner du lundi.
+    expect(mealIds(await currentMeals())).toEqual(['0-dejeuner', '0-diner']);
+    // Un glissé = un jour : mardi, le bandeau suit.
     swipeTo(1);
-    await waitFor(async () => {
-      expect(mealId(await currentMeal())).toBe('0-diner');
-    });
-    expect(screen.getByRole('tab', { name: 'Dîner' })).toHaveAttribute('aria-selected', 'true');
-    expect(
-      screen.getByText('Dîner, lundi', { selector: '[aria-live="polite"]' }),
-    ).toBeInTheDocument();
-    // Encore une : déjeuner du mardi, le bandeau passe au mardi.
-    swipeTo(2);
     await waitFor(() => {
       expect(screen.getByRole('tab', { name: 'Mardi 24 novembre' })).toHaveAttribute(
         'aria-selected',
         'true',
       );
     });
-    expect(screen.getByRole('tab', { name: 'Déjeuner' })).toHaveAttribute('aria-selected', 'true');
+    expect(mealIds(await currentMeals())).toEqual(['1-dejeuner', '1-diner']);
     expect(
-      screen.getByText('Déjeuner, mardi', { selector: '[aria-live="polite"]' }),
+      screen.getByText('Mardi 24 novembre', { selector: '[aria-live="polite"]' }),
     ).toBeInTheDocument();
     // Et on peut revenir en arrière.
-    swipeTo(1);
+    swipeTo(0);
     await waitFor(async () => {
-      expect(mealId(await currentMeal())).toBe('0-diner');
+      expect(mealIds(await currentMeals())).toEqual(['0-dejeuner', '0-diner']);
     });
   });
 
-  it('les flèches gauche et droite du carrousel passent d’un repas à l’autre', async () => {
+  it('flèches du carrousel : un jour à la fois, arrêt à lundi et à dimanche, sans boucle', async () => {
     const { user } = renderScreen(<WeekPage />);
     await currentMeal();
-    screen.getByTestId('meal-carousel').focus();
+    const carousel = screen.getByTestId('meal-carousel');
+    carousel.focus();
     await user.keyboard('{ArrowRight}');
-    expect(mealId(await currentMeal())).toBe('0-diner');
+    expect(mealIds(await currentMeals())).toEqual(['1-dejeuner', '1-diner']);
+    await user.keyboard('{ArrowLeft}{ArrowLeft}');
+    // Avant lundi : rien, la journée rebondit.
+    expect(mealIds(await currentMeals())).toEqual(['0-dejeuner', '0-diner']);
+    expect(carousel).toHaveAttribute('data-bump', 'start');
+    await user.keyboard('{ArrowRight}{ArrowRight}{ArrowRight}{ArrowRight}{ArrowRight}{ArrowRight}');
+    expect(mealIds(await currentMeals())).toEqual(['6-dejeuner', '6-diner']);
     await user.keyboard('{ArrowRight}');
-    expect(mealId(await currentMeal())).toBe('1-dejeuner');
-    expect(screen.getByRole('tab', { name: 'Mardi 24 novembre' })).toHaveAttribute(
-      'aria-selected',
-      'true',
-    );
-    await user.keyboard('{ArrowLeft}{ArrowLeft}{ArrowLeft}');
-    // Au début : on reste sur le premier repas de la semaine.
-    expect(mealId(await currentMeal())).toBe('0-dejeuner');
-    await user.keyboard('{ArrowLeft}');
-    expect(mealId(await currentMeal())).toBe('0-dejeuner');
+    expect(mealIds(await currentMeals())).toEqual(['6-dejeuner', '6-diner']);
+    expect(carousel).toHaveAttribute('data-bump', 'end');
   });
 
-  it('toucher la carte qui dépasse l’amène au centre', async () => {
+  it('toucher la journée qui dépasse l’amène au centre', async () => {
     const { user } = renderScreen(<WeekPage />);
     await currentMeal();
-    await user.click(screen.getByRole('group', { name: 'Dîner, lundi' }));
-    expect(mealId(await currentMeal())).toBe('0-diner');
+    await user.click(screen.getByRole('group', { name: 'Mardi 24 novembre' }));
+    expect(mealIds(await currentMeals())).toEqual(['1-dejeuner', '1-diner']);
   });
 
   it('remplace un repas par l’une des 3 alternatives', async () => {
@@ -324,7 +317,7 @@ describe('<WeekPage />', () => {
         expect(mealId(await currentMeal())).not.toBe(before);
         break;
       }
-      await user.click(screen.getByRole('button', { name: 'Repas suivant' }));
+      await user.click(screen.getAllByRole('tab', { name: /novembre/ })[i + 1] as HTMLElement);
     }
   });
 
@@ -338,7 +331,12 @@ describe('<WeekPage />', () => {
     ).toBeNull();
   });
 
-  it('suggère du pain complet pour les recettes étiquetées', async () => {
+  it('tablette : la suggestion de pain complet apparaît sur la grande carte', async () => {
+    vi.stubGlobal('matchMedia', () => ({
+      matches: true,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    }));
     const recipes: Recipe[] = FIXTURE_RECIPES.map((r) => ({
       ...r,
       tags: [...r.tags, 'accompagner-pain' as const],

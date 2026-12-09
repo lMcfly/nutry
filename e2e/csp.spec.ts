@@ -27,7 +27,7 @@ test.describe('Content Security Policy', () => {
     test.setTimeout(90_000);
     await page.goto('./');
     await completeOnboarding(page);
-    await expect(page.getByTestId('meal')).toHaveCount(1);
+    await expect(page.getByTestId('meal')).toHaveCount(2);
     // Fiche recette (catalogue validé par Zod, chargé à la demande).
     await page.getByTestId('meal').first().getByRole('link').first().click();
     await expect(page).toHaveURL(/#\/recette\//);

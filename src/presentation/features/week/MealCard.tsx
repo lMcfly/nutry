@@ -30,6 +30,12 @@ interface MealCardProps {
   readonly onGoTo: (mealId: string) => void;
   /** Carte voisine qui dépasse du carrousel : même rendu, mais inerte (ni lue ni focalisable). */
   readonly inactive?: boolean | undefined;
+  /**
+   * `full` : grande carte (une seule ou côte à côte sur grand écran). `compact` : carte
+   * horizontale du téléphone (vignette 4:3 à gauche, nom, durée et actions à droite) ; `slim` :
+   * la même en plus petit, pour le petit-déjeuner.
+   */
+  readonly layout?: 'full' | 'compact' | 'slim' | undefined;
 }
 
 /** « dîner de lundi ». */
@@ -54,6 +60,7 @@ export function MealCard({
   onRate,
   onGoTo,
   inactive = false,
+  layout = 'full',
 }: MealCardProps) {
   const titleId = useId();
   const [whyOpen, setWhyOpen] = useState(false);
@@ -62,7 +69,7 @@ export function MealCard({
   const photo = useRecipePhoto(recipe?.id);
   const navigate = useNavigate();
   // Retour depuis la recette : seule la carte active reprend la photo (elle ne vole pas le nom).
-  const shared = usePhotoTransition(recipe?.id, !inactive);
+  const shared = usePhotoTransition(recipe?.id, !inactive && !meal.isLeftover);
 
   return (
     <article
@@ -70,12 +77,17 @@ export function MealCard({
       aria-labelledby={titleId}
       data-testid={inactive ? 'meal-peek' : 'meal'}
       data-meal-id={meal.id}
+      data-layout={layout}
     >
       <DishImage
         recipe={recipe}
         src={photo?.src}
         srcSet={photo?.srcSet}
-        sizes="(min-width: 1000px) 40vw, (min-width: 768px) 50vw, 78vw"
+        sizes={
+          layout === 'full'
+            ? '(min-width: 1000px) 40vw, (min-width: 768px) 50vw, 78vw'
+            : '(min-width: 768px) 25vw, 35vw'
+        }
         alt={name}
         ratio="4 / 3"
         priority
@@ -140,9 +152,11 @@ export function MealCard({
           </button>
         )}
 
-        {recipe && suggestsBread(recipe) && <p className={styles.bread}>{BREAD_SUGGESTION}</p>}
+        {layout === 'full' && recipe && suggestsBread(recipe) && (
+          <p className={styles.bread}>{BREAD_SUGGESTION}</p>
+        )}
 
-        {explanation !== undefined && (
+        {layout === 'full' && explanation !== undefined && (
           <button
             type="button"
             className={styles.why}

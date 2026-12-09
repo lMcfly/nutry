@@ -25,21 +25,17 @@
   gap: var(--space-2);
 }
 
-.mealRow {
-  display: flex;
-  flex: none;
-  align-items: center;
-  gap: var(--space-1);
-}
-
-.mealRow > [role='tablist'] {
+/* Téléphone : une journée par page du carrousel, repas empilés en cartes compactes. */
+.dayCarousel {
   flex: 1;
 }
 
-.panel {
+.dayPage {
   display: flex;
   flex: 1;
   flex-direction: column;
+  justify-content: center;
+  gap: var(--space-3);
   min-height: 0;
 }
 

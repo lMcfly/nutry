@@ -23,8 +23,6 @@ import { Page } from '../components/Page';
 import {
   BulbIcon,
   CalendarIcon,
-  ChevronLeftIcon,
-  ChevronRightIcon,
   DatabaseIcon,
   FlameIcon,
   FridgeIcon,
@@ -36,8 +34,6 @@ import {
 } from '../components/icons';
 import { ListGroup, ListRow } from '../components/ListRow';
 import { RoundIconButton } from '../components/RoundIconButton';
-import { SegmentedTabs } from '../components/SegmentedTabs';
-import { panelId, tabId } from '../components/tabIds';
 import { Sheet } from '../components/Sheet';
 import { useToast } from '../components/Toast';
 import { Nutry } from '../features/companion/Nutry';
@@ -53,11 +49,8 @@ import { ReplaceSheet } from '../features/week/ReplaceSheet';
 import { useAsync } from '../hooks/useAsync';
 import { useMediaQuery } from '../hooks/useMediaQuery';
 import {
-  DAY_LABELS,
   DAY_SHORT_LABELS,
   RATING_REASON_LABELS,
-  SLOT_LABELS,
-  SLOT_SHORT_LABELS,
   formatDayLong,
   formatDayOfMonth,
   plural,
@@ -75,6 +68,9 @@ interface WeekData {
   /** Jours de séance de la semaine (Sport activé), repérés dans le bandeau. */
   readonly trainingDays: readonly DayIndex[];
 }
+
+/** Identifiant d'une journée dans le carrousel. */
+const dayId = (dayIndex: number): string => `d${dayIndex}`;
 
 const slotRank = (slot: MealSlot): number => MEAL_SLOTS.indexOf(slot);
 
@@ -500,26 +496,23 @@ function WeekContent({
   const goTo = (id: string) => {
     if (ordered.some((m) => m.id === id)) setSelectedId(id);
   };
-  const step = (delta: 1 | -1) => {
-    const target = ordered[index + delta];
-    if (target) goTo(target.id);
-  };
   const pickDay = (dayIndex: number) => {
     const sameDay = ordered.filter((m) => m.dayIndex === dayIndex);
     const target = sameDay.find((m) => m.slot === meal.slot) ?? sameDay[0];
-    if (target) goTo(target.id);
-  };
-  const pickSlot = (slot: MealSlot) => {
-    const target = ordered.find((m) => m.dayIndex === meal.dayIndex && m.slot === slot);
     if (target) goTo(target.id);
   };
 
   const dayMeals = ordered.filter((m) => m.dayIndex === meal.dayIndex);
   const dayLabel = `${formatDayLong(meal.date)}${meal.date === today ? ', aujourd’hui' : ''}`;
 
-  const renderCard = (m: PlannedMeal, inactive = false) => (
+  const renderCard = (
+    m: PlannedMeal,
+    inactive = false,
+    layout: 'full' | 'compact' | 'slim' = 'full',
+  ) => (
     <MealCard
       inactive={inactive}
+      layout={layout}
       key={m.id}
       meal={m}
       recipe={view.recipes[m.recipeId]}
@@ -567,44 +560,10 @@ function WeekContent({
               };
             })}
           />
-
-          {!dayView && (
-            <div className={styles.mealRow}>
-              <RoundIconButton
-                icon={<ChevronLeftIcon size={22} />}
-                label="Repas précédent"
-                disabled={index === 0}
-                onClick={() => {
-                  step(-1);
-                }}
-              />
-              <SegmentedTabs
-                idPrefix="repas"
-                label={`Repas de ${DAY_LABELS[meal.dayIndex].toLowerCase()}`}
-                value={meal.slot}
-                onChange={pickSlot}
-                tabs={dayMeals.map((m) => ({
-                  id: m.slot,
-                  ariaLabel: SLOT_LABELS[m.slot],
-                  label: SLOT_SHORT_LABELS[m.slot],
-                }))}
-              />
-              <RoundIconButton
-                icon={<ChevronRightIcon size={22} />}
-                label="Repas suivant"
-                disabled={index === ordered.length - 1}
-                onClick={() => {
-                  step(1);
-                }}
-              />
-            </div>
-          )}
         </div>
 
         <p className="visually-hidden" aria-live="polite">
-          {dayView
-            ? dayLabel
-            : `${SLOT_LABELS[meal.slot]}, ${DAY_LABELS[meal.dayIndex].toLowerCase()}`}
+          {dayLabel}
         </p>
 
         {dayView ? (
@@ -616,26 +575,29 @@ function WeekContent({
             {dayMeals.map((m) => renderCard(m))}
           </section>
         ) : (
-          <div
-            role="tabpanel"
-            id={panelId('repas', meal.slot)}
-            aria-labelledby={tabId('repas', meal.slot)}
-            className={styles.panel}
-          >
-            <MealCarousel
-              items={ordered.map((m) => ({
-                id: m.id,
-                label: `${SLOT_LABELS[m.slot]}, ${DAY_LABELS[m.dayIndex].toLowerCase()}`,
-              }))}
-              activeId={meal.id}
-              onActiveChange={goTo}
-              label="Repas de la semaine : glisse pour passer au suivant"
-              renderItem={(id, active) => {
-                const m = byId.get(id);
-                return m ? renderCard(m, !active) : null;
-              }}
-            />
-          </div>
+          <MealCarousel
+            className={styles.dayCarousel}
+            items={days.map(({ dayIndex, date }) => ({
+              id: dayId(dayIndex),
+              label: `${formatDayLong(date)}${date === today ? ', aujourd’hui' : ''}`,
+            }))}
+            activeId={dayId(meal.dayIndex)}
+            onActiveChange={(id) => {
+              pickDay(Number(id.slice(1)));
+            }}
+            label="Jours de la semaine : glisse pour passer au jour suivant"
+            itemRole="journée"
+            renderItem={(id, active) => {
+              const meals = ordered.filter((m) => dayId(m.dayIndex) === id);
+              return (
+                <div className={styles.dayPage} data-testid={active ? 'day-page' : 'day-peek'}>
+                  {meals.map((m) =>
+                    renderCard(m, !active, m.slot === 'petit-dejeuner' ? 'slim' : 'compact'),
+                  )}
+                </div>
+              );
+            }}
+          />
         )}
 
         {withAside && (

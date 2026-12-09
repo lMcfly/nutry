@@ -33,9 +33,9 @@ test('parcours principal : onboarding → menu → remplacement → courses → 
   await page.getByRole('button', { name: 'Pas maintenant' }).click();
   await expect(page.getByRole('heading', { name: 'Ma semaine', level: 1 })).toBeVisible();
 
-  // Semaine : une grande carte (le repas du jour), 7 jours dans le bandeau, carte épurée sans jauge.
-  const first = page.getByTestId('meal');
-  await expect(first).toHaveCount(1);
+  // Semaine : les repas du jour (déjeuner et dîner), 7 jours dans le bandeau, cartes épurées sans jauge.
+  await expect(page.getByTestId('meal')).toHaveCount(2);
+  const first = page.getByTestId('meal').first();
   await expect(dayTabs(page)).toHaveCount(7);
   await expect(dayTabs(page).and(page.locator('[aria-selected="true"]'))).toHaveAccessibleName(
     /aujourd’hui/,
@@ -44,7 +44,6 @@ test('parcours principal : onboarding → menu → remplacement → courses → 
   // 14 repas dans la semaine (déjeuner + dîner, sans petit-déjeuner), parcourus de proche en proche.
   expect(await collectWeekNames(page)).toHaveLength(14);
   await page.getByRole('tab', { name: /aujourd’hui/ }).click();
-  await page.getByRole('tab', { name: 'Déjeuner' }).click();
 
   // Remplacer le repas du jour.
   const before = await first.getByRole('heading').innerText();
@@ -87,8 +86,8 @@ test('parcours principal : onboarding → menu → remplacement → courses → 
     page.getByTestId('shopping-list').getByRole('checkbox', { name: itemName, checked: true }),
   ).toBeVisible();
   await page.getByRole('link', { name: 'Semaine', exact: true }).click();
-  await expect(page.getByTestId('meal')).toHaveCount(1);
-  await expect(page.getByTestId('meal').getByRole('heading')).toHaveText(chosen);
+  await expect(page.getByTestId('meal')).toHaveCount(2);
+  await expect(page.getByTestId('meal').first().getByRole('heading')).toHaveText(chosen);
 });
 
 test('fonctionne hors ligne après une première visite', async ({ page, context }) => {
@@ -104,7 +103,7 @@ test('fonctionne hors ligne après une première visite', async ({ page, context
   await page.reload();
   await dismissQuiz(page);
   await expect(page.getByRole('heading', { name: 'Ma semaine' })).toBeVisible();
-  await expect(page.getByTestId('meal')).toHaveCount(1);
+  await expect(page.getByTestId('meal')).toHaveCount(2);
   await page.getByRole('link', { name: 'Courses' }).click();
   await expect(page.getByRole('heading', { name: 'Mes courses', level: 1 })).toBeVisible();
   // Écrans chargés à la demande : leurs morceaux sont précachés.
@@ -145,7 +144,7 @@ test('accessibilité : aucune violation axe sérieuse sur les écrans principaux
   report['onboarding-regime-allergies'] = await seriousViolations(page);
   await page.reload();
   await completeOnboarding(page);
-  await expect(page.getByTestId('meal')).toHaveCount(1);
+  await expect(page.getByTestId('meal')).toHaveCount(2);
   report['semaine'] = await seriousViolations(page);
 
   // Feuilles de la Semaine : équilibre, puis fenêtre « Nouveau menu ».
@@ -158,6 +157,7 @@ test('accessibilité : aucune violation axe sérieuse sur les écrans principaux
   // Une recette : Ingrédients, Préparation, Infos (onglets au téléphone, deux colonnes ailleurs).
   await page
     .getByTestId('meal')
+    .first()
     .getByRole('link', { name: /^Voir la recette/ })
     .click();
   await expectRecipeOpen(page);
@@ -207,7 +207,7 @@ test('accessibilité : aucune violation axe sérieuse sur les écrans principaux
   await page.getByText('Sombre', { exact: true }).click();
   await page.keyboard.press('Escape');
   await page.getByRole('link', { name: 'Semaine', exact: true }).click();
-  await expect(page.getByTestId('meal')).toHaveCount(1);
+  await expect(page.getByTestId('meal')).toHaveCount(2);
   report['semaine-sombre'] = await seriousViolations(page);
   await page.getByRole('link', { name: 'Moi' }).click();
   await expect(page.getByRole('heading', { name: 'Chez Nutry', level: 1 })).toBeVisible();

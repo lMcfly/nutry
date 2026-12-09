@@ -65,8 +65,8 @@ describe('<App />', () => {
     await user.click(screen.getByRole('button', { name: 'Voir mon menu' }));
 
     expect(await screen.findByRole('heading', { name: 'Ma semaine' })).toBeVisible();
-    // Un seul repas à l'écran (la grande carte), les 7 jours dans le bandeau.
-    expect(await screen.findByTestId('meal')).toBeVisible();
+    // Les repas du jour à l'écran (déjeuner et dîner), les 7 jours dans le bandeau.
+    expect((await screen.findAllByTestId('meal'))[0]).toBeVisible();
     expect(screen.getAllByRole('tab', { name: /novembre/ })).toHaveLength(7);
     expect(ports.state.plans.size).toBe(1);
     const tabs = within(screen.getByRole('navigation', { name: 'Navigation principale' }));
@@ -102,8 +102,8 @@ describe('<App />', () => {
 
   it('un geste fait gagner un accessoire : célébration, puis acquittement', async () => {
     const { user, ports } = renderApp({ profile: TEST_PROFILE });
-    await screen.findByTestId('meal');
-    await user.click(screen.getByRole('button', { name: 'J’ai aimé' }));
+    await screen.findAllByTestId('meal');
+    await user.click(screen.getAllByRole('button', { name: 'J’ai aimé' })[0] as HTMLElement);
     const dialog = await screen.findByRole('dialog', { name: 'Bravo !' });
     expect(within(dialog).getByText(/Nutry a gagné la feuille sur la tête !/)).toBeVisible();
     await user.click(within(dialog).getByRole('button', { name: 'Génial !' }));
@@ -126,7 +126,7 @@ describe('<App />', () => {
     await user.click(screen.getByRole('link', { name: /^Courses/ }));
     await screen.findByRole('heading', { name: 'Mes courses', level: 1 });
     await user.click(screen.getByRole('link', { name: 'Moi' }));
-    expect(await screen.findByRole('heading', { name: 'Moi', level: 1 })).toBeVisible();
+    expect(await screen.findByRole('heading', { name: 'Chez Nutry', level: 1 })).toBeVisible();
     expect(screen.getByRole('link', { name: 'Moi' })).toHaveAttribute('aria-current', 'page');
     expect(screen.queryByRole('link', { name: 'Progrès' })).toBeNull();
     // Anciennes adresses : Profil et Progrès mènent à « Moi ».
