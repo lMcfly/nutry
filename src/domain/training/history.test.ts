@@ -58,7 +58,54 @@ describe('sessionHistory', () => {
       doneSets: 3,
       effort: 'correct',
     });
+    expect(first?.exercises).toEqual([
+      { exerciseId: 'x', sets: [{}, {}] },
+      { exerciseId: 'y', sets: [{}] },
+    ]);
     expect(entries[0]?.title).toBeUndefined();
     expect(entries[0]?.effort).toBeUndefined();
+  });
+});
+
+describe('détail des séries', () => {
+  it('garde répétitions et charges des séries faites, dans l’ordre', () => {
+    const [entry] = sessionHistory(
+      [
+        log({
+          id: '2026-11-23:d0',
+          date: '2026-11-23',
+          exercises: [
+            {
+              slotId: 'a',
+              exerciseId: 'dc',
+              done: false,
+              sets: [
+                { index: 1, done: true, reps: 10, loadKg: 22.5 },
+                { index: 0, done: true, reps: 12, loadKg: 20 },
+                { index: 2, done: false, reps: 8, loadKg: 25 },
+              ],
+            },
+            {
+              slotId: 'b',
+              exerciseId: 'p',
+              done: false,
+              sets: [{ index: 0, done: true, seconds: 30, loadKg: 0 }],
+            },
+            { slotId: 'c', exerciseId: 'rien', done: false, sets: [{ index: 0, done: false }] },
+          ],
+        }),
+      ],
+      [],
+    );
+    expect(entry?.exercises).toEqual([
+      {
+        exerciseId: 'dc',
+        sets: [
+          { reps: 12, loadKg: 20 },
+          { reps: 10, loadKg: 22.5 },
+        ],
+      },
+      { exerciseId: 'p', sets: [{ seconds: 30 }] },
+    ]);
   });
 });

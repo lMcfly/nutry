@@ -16,6 +16,7 @@ import {
   PUSH_PATTERNS,
   RECOVERY_EXEMPT_PATTERNS,
   SESSION_TEMPLATES,
+  isTemplateKind,
   SHORT_SESSION_MINUTES,
   TIMING,
   TRAINING_LEVELS,
@@ -400,9 +401,9 @@ export function planViolations(
     const floor =
       (training.sessionMinutes === SHORT_SESSION_MINUTES
         ? 1
-        : s.kind === 'perso'
-          ? 1
-          : SESSION_TEMPLATES[s.kind].minBlocks) + 1;
+        : isTemplateKind(s.kind)
+          ? SESSION_TEMPLATES[s.kind].minBlocks
+          : 1) + 1;
     const seniorFloor = safety.includeBalance && s.kind !== 'douce' && blocks.size <= floor;
     const allowed = seniorFloor ? training.sessionMinutes * SENIOR_FLOOR_OVERRUN : limit;
     if (s.estimatedMinutes > allowed) {

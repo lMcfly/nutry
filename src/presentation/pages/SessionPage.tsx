@@ -662,9 +662,22 @@ function ActiveSession({ initial, body }: ActiveSessionProps) {
                   </p>
                 )}
               </div>
-              <Button className={styles.timerSkip} onClick={rest.skip}>
-                Passer
-              </Button>
+              <div className={styles.timerActions}>
+                <Button
+                  variant="ghost"
+                  small
+                  className={styles.timerMore}
+                  aria-label="+15 s de repos"
+                  onClick={() => {
+                    rest.add(15);
+                  }}
+                >
+                  +15 s
+                </Button>
+                <Button className={styles.timerSkip} onClick={rest.skip}>
+                  Passer
+                </Button>
+              </div>
             </section>
           )}
 

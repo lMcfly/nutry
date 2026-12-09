@@ -264,10 +264,23 @@
   line-height: 1.35;
 }
 
-.timerSkip {
+/* « Passer » reste l'action principale ; « +15 s » la suit, discret, à sa gauche. */
+.timerActions {
+  display: flex;
   grid-area: skip;
   align-self: start;
-  justify-self: stretch;
+  gap: var(--space-2);
+}
+
+.timerMore {
+  flex: none;
+  min-width: var(--touch-min);
+  min-height: var(--touch-min);
+  color: inherit;
+}
+
+.timerSkip {
+  flex: 1;
   min-height: var(--touch-min);
 }
 

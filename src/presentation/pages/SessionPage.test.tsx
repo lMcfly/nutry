@@ -74,9 +74,13 @@ describe('<SessionPage />', () => {
     expect(set?.done).toBe(true);
     expect(set?.reps ?? set?.seconds).toBeGreaterThan(0);
 
-    // Pendant le repos, le minuteur occupe la place avec un seul bouton : « Passer ».
+    // Pendant le repos : « Passer », et « +15 s » discret à côté, qui rallonge le minuteur.
     expect(screen.queryByRole('button', { name: /Valider la série/ })).toBeNull();
-    expect(within(rest).getAllByRole('button')).toHaveLength(1);
+    expect(within(rest).getAllByRole('button')).toHaveLength(2);
+    const clock = within(rest).getByRole('timer');
+    const before = clock.textContent;
+    await user.click(within(rest).getByRole('button', { name: '+15 s de repos' }));
+    expect(clock.textContent).not.toBe(before);
     await user.click(within(rest).getByRole('button', { name: 'Passer' }));
     expect(screen.queryByRole('region', { name: 'Repos' })).toBeNull();
     expect(screen.getByText('Repos passé.')).toBeInTheDocument();

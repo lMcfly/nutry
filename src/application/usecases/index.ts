@@ -26,6 +26,8 @@ import { createShoppingUseCases } from './shopping';
 import type { ShoppingUseCases } from './shopping';
 import { createTrainingUseCases } from './training';
 import type { TrainingUseCases } from './training';
+import { createTrainingProgramUseCases } from './trainingPrograms';
+import type { TrainingProgramUseCases } from './trainingPrograms';
 
 /** Tous les cas d'usage, seule API de l'application exposée à la présentation. */
 export type UseCases = ProfileUseCases &
@@ -40,7 +42,8 @@ export type UseCases = ProfileUseCases &
   CatalogUseCases &
   CompanionUseCases &
   HomeUseCases &
-  TrainingUseCases;
+  TrainingUseCases &
+  TrainingProgramUseCases;
 
 /**
  * Fabrique les cas d'usage à partir des ports (injection par paramètres, sans framework).
@@ -63,6 +66,7 @@ export function createUseCases(appPorts: AppPorts): UseCases {
     ...createCompanionUseCases(ports, serial),
     ...createHomeUseCases(ports, serial),
     ...createTrainingUseCases(ports, serial),
+    ...createTrainingProgramUseCases(ports, serial),
   };
 }
 
@@ -152,7 +156,21 @@ export type {
   TrainingUnavailable,
   TrainingWeekResult,
   TrainingWeekView,
+  ProgramStatus,
 } from './training';
+export type {
+  EndProgramResult,
+  ExpressCard,
+  ProgramCard,
+  ProgramWeekPreview,
+  ProgramsResult,
+  ProgramsView,
+  ProgressExerciseView,
+  StartExpressResult,
+  StartProgramResult,
+  TrainingProgressView,
+} from './trainingPrograms';
+export { PROGRAM_MESSAGES } from './trainingPrograms';
 export {
   EXERCISE_CREDITS_TEXTS,
   MAX_LOAD_KG,

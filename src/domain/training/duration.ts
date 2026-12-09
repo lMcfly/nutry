@@ -1,4 +1,4 @@
-import { SESSION_TEMPLATES } from './templates';
+import { SESSION_TEMPLATES, isTemplateKind } from './templates';
 import {
   CAUTIOUS_MIN_REST_SECONDS,
   MIN_REST_SECONDS,
@@ -95,7 +95,7 @@ function minimumBlocks(
   options: TrimOptions,
 ): number {
   const base =
-    options.short || session.kind === 'perso' ? 1 : SESSION_TEMPLATES[session.kind].minBlocks;
+    options.short || !isTemplateKind(session.kind) ? 1 : SESSION_TEMPLATES[session.kind].minBlocks;
   return base + (startsWithBalance(session, blocksBySlot) ? 1 : 0);
 }
 
@@ -110,7 +110,9 @@ function shortBlockToKeep(
   offset: number,
   rotation: number,
 ): number {
-  const shortBlocks = session.kind === 'perso' ? [] : SESSION_TEMPLATES[session.kind].shortBlocks;
+  const shortBlocks = isTemplateKind(session.kind)
+    ? SESSION_TEMPLATES[session.kind].shortBlocks
+    : [];
   const candidates = shortBlocks
     .map((block) => block + offset)
     .filter((block) => present.includes(block));

@@ -297,10 +297,10 @@ describe('bornes et cohérence du Sport', () => {
       'date postérieure à l’export',
     ],
     [
-      '15 séances dans la semaine',
+      '22 séances dans la semaine',
       (r) =>
         r['trainingPlans'][0].sessions.push(
-          ...Array.from({ length: 15 }, (_, i) => ({
+          ...Array.from({ length: 22 }, (_, i) => ({
             ...clone(r['trainingPlans'][0].sessions[0]),
             id: `x${i}`,
           })),
@@ -479,5 +479,75 @@ describe('accessoires sportifs de Nutry et jours de séance dans une sauvegarde'
     const meals = raw['plans'][0].meals as { score: { components: { key: string }[] } }[];
     expect(meals.some((m) => m.score.components.some((c) => c.key === 'sport'))).toBe(true);
     expect(errors(raw)).toBe('');
+  });
+});
+
+describe('programmes prêts à l’emploi et séances express dans la sauvegarde', () => {
+  async function programBackup(): Promise<Raw> {
+    const ports = createInMemoryPorts({
+      recipes: FIXTURE_RECIPES,
+      exercises: EXERCISE_FIXTURES,
+      clock: new FixedClock('2026-11-25T10:00:00.000Z'),
+    });
+    const uc = createUseCases(ports);
+    await uc.saveProfile(makeProfile());
+    await uc.saveTrainingProfile({ ...defaultTrainingInput(), level: 'debutant' });
+    await uc.startProgram({ id: 'debuter-4-semaines' });
+    await uc.startExpressSession('pause-bureau');
+    await uc.getTrainingWeek();
+    await uc.exportData();
+    return JSON.parse(ports.fileSaver.files[0]?.content ?? '') as Raw;
+  }
+
+  it('aller-retour : programme suivi, séances de programme et express, sans changer de version', async () => {
+    const raw = await programBackup();
+    expect(raw['schemaVersion']).toBe(SNAPSHOT_SCHEMA_VERSION);
+    expect(raw['training'].program).toEqual({ id: 'debuter-4-semaines', startedOn: '2026-11-23' });
+    const kinds = raw['trainingPlans'][0].sessions.map((s: Raw) => s.kind);
+    expect(kinds).toContain('programme');
+    expect(kinds).toContain('express');
+    expect(raw['trainingPlans'][0].split).toBe('programme');
+    expect(errors(raw)).toBe('');
+    const done = clone(raw);
+    done['training'].completedPrograms = [{ id: 'dos-sans-douleur', completedOn: '2026-11-20' }];
+    expect(errors(done)).toBe('');
+  });
+
+  it('un export d’avant les programmes (sans ces champs) reste valide', async () => {
+    const raw = await programBackup();
+    delete raw['training'].program;
+    expect(errors(raw)).toBe('');
+  });
+
+  it.each<[string, (r: Raw) => void, string]>([
+    ['programme inconnu', (r) => (r['training'].program.id = 'inconnu'), 'training.program.id'],
+    [
+      'programme commencé un mardi',
+      (r) => (r['training'].program.startedOn = '2026-11-24'),
+      'training.program.startedOn',
+    ],
+    [
+      'programme commencé après l’export',
+      (r) => (r['training'].program.startedOn = '2027-03-01'),
+      'training.program.startedOn',
+    ],
+    [
+      'programme terminé inconnu',
+      (r) => (r['training'].completedPrograms = [{ id: 'x', completedOn: '2026-11-20' }]),
+      'training.completedPrograms',
+    ],
+    [
+      'trop de programmes terminés',
+      (r) =>
+        (r['training'].completedPrograms = Array.from(
+          { length: BACKUP_LIMITS.completedPrograms + 1 },
+          () => ({ id: 'dos-sans-douleur', completedOn: '2026-11-20' }),
+        )),
+      'training.completedPrograms',
+    ],
+  ])('refuse : %s', async (_, change, path) => {
+    const raw = await programBackup();
+    change(raw);
+    expect(errors(raw)).toContain(path);
   });
 });

@@ -55,6 +55,7 @@ import {
   PROGRAM_STYLES,
   SESSION_DURATIONS,
   SESSION_KINDS,
+  PROGRAM_IDS,
   SLOT_ROLES,
   TRAINING_FREQUENCIES,
   TRAINING_GOALS,
@@ -110,8 +111,13 @@ export const BACKUP_LIMITS = {
   trainingPlans: 1_500,
   sessionLogs: 3_000,
   painReports: 500,
-  /** 7 jours de programme et jusqu'à 7 séances composées (`CUSTOM_SESSION_RULES.maxPerWeek`). */
-  sessionsPerWeek: 14,
+  /**
+   * 7 jours de programme, jusqu'à 7 séances composées (`CUSTOM_SESSION_RULES.maxPerWeek`) et 7
+   * séances express (`MAX_EXPRESS_PER_WEEK`).
+   */
+  sessionsPerWeek: 21,
+  /** Programmes prêts à l'emploi menés à leur terme. */
+  completedPrograms: 200,
   exercisesPerSession: 60,
   setsPerExercise: 20,
   reps: 200,
@@ -417,6 +423,19 @@ const trainingProfileSchema = z.object({
   pregnancyStage: z.enum(PREGNANCY_STAGES).optional(),
   startedOn: mondayDate,
   safetyAcknowledgedOn: isoDate.optional(),
+  // Programme prêt à l'emploi suivi, et ceux menés à leur terme (champs facultatifs : un export
+  // v5 d'avant les programmes reste valide tel quel, sans changer de version).
+  program: z
+    .object({
+      id: z.enum(PROGRAM_IDS),
+      startedOn: mondayDate,
+      confirmed: z.boolean().optional(),
+    })
+    .optional(),
+  completedPrograms: list(
+    z.object({ id: z.enum(PROGRAM_IDS), completedOn: isoDate }),
+    BACKUP_LIMITS.completedPrograms,
+  ).optional(),
 });
 
 const SPLIT_NAMES = [
@@ -426,6 +445,7 @@ const SPLIT_NAMES = [
   'ppl-haut-bas',
   'haut-bas-full',
   'groupes',
+  'programme',
 ] as const satisfies readonly SplitName[];
 const NOTICE_CODES_TRAINING = [
   'jours-rapproches',
@@ -677,6 +697,13 @@ function checkTraining(
     monday(training.startedOn, ['training', 'startedOn']);
     limits.day(training.startedOn, ['training', 'startedOn']);
     limits.day(training.safetyAcknowledgedOn, ['training', 'safetyAcknowledgedOn']);
+    if (training.program) {
+      monday(training.program.startedOn, ['training', 'program', 'startedOn']);
+      limits.day(training.program.startedOn, ['training', 'program', 'startedOn']);
+    }
+    training.completedPrograms?.forEach((done, i) => {
+      limits.day(done.completedOn, ['training', 'completedPrograms', i, 'completedOn']);
+    });
   }
   backup.trainingPlans.forEach((plan, p) => {
     monday(plan.weekStart, ['trainingPlans', p, 'weekStart']);

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
-import { LOAD_INCREMENT_KG, loadEquipmentOf } from '@domain/training';
+import { LOAD_INPUT_STEP_KG, loadEquipmentOf } from '@domain/training';
 import type { Exercise, ExerciseLog, PlannedExercise, SetLog } from '@domain/training';
 import { MAX_LOAD_KG, MAX_REPS, MAX_SECONDS } from '@application/usecases';
 import { Button } from '../../components/Button';
@@ -13,6 +13,8 @@ interface SetTrackerProps {
   readonly exercise: Exercise;
   readonly planned: PlannedExercise;
   readonly log: ExerciseLog;
+  /** Dernière charge utilisée sur cet exercice (séances passées), pour préremplir. */
+  readonly lastLoadKg?: number | undefined;
   readonly busy: boolean;
   /** Valide (ou corrige, ou décoche) une série. */
   readonly onLogSet: (set: SetLog) => void;
@@ -54,6 +56,7 @@ export function SetTracker({
   exercise,
   planned,
   log,
+  lastLoadKg,
   busy,
   onLogSet,
   onAllDone,
@@ -61,7 +64,7 @@ export function SetTracker({
 }: SetTrackerProps) {
   const timed = planned.prescription.target.measure === 'duree';
   const loadEquipment = loadEquipmentOf(exercise);
-  const loadStep = loadEquipment ? (LOAD_INCREMENT_KG[loadEquipment] ?? 1) : 0;
+  const loadStep = loadEquipment ? (LOAD_INPUT_STEP_KG[loadEquipment] ?? 1) : 0;
   const count = Math.max(planned.prescription.sets, log.sets.length);
   const indexes = useMemo(() => Array.from({ length: count }, (_, i) => i), [count]);
   const firstUndone = indexes.find((i) => !isDone(log, i));
@@ -89,7 +92,16 @@ export function SetTracker({
     const amount =
       (timed ? (own?.seconds ?? previous?.seconds) : (own?.reps ?? previous?.reps)) ??
       fallbackAmount;
-    const loadKg = own?.loadKg ?? previous?.loadKg ?? planned.prescription.loadKg ?? 0;
+    // La série d'avant ; sinon la dernière charge utilisée sur cet exercice, sauf quand le
+    // conseil la change exprès (augmenter, alléger, semaine allégée) : la charge conseillée.
+    const { advice, loadKg: advised } = planned.prescription;
+    const changed =
+      advice === 'augmente-la-charge' || advice === 'allege' || advice === 'semaine-allegee';
+    const loadKg =
+      own?.loadKg ??
+      previous?.loadKg ??
+      (changed ? (advised ?? lastLoadKg) : (lastLoadKg ?? advised)) ??
+      0;
     return { amount, loadKg };
   };
 
