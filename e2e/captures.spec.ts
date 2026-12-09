@@ -594,3 +594,33 @@ for (const size of [
     });
   });
 }
+
+test('captures Rappels : réglages (agenda, notifications) et bandeau du jour', async ({ page }) => {
+  test.setTimeout(120_000);
+  // Mercredi 9 décembre 2026 : jour des courses choisi, séance du jour.
+  await page.clock.setFixedTime(new Date(2026, 11, 9, 12, 0));
+  await page.goto('./');
+  await completeOnboarding(page);
+  await dismissQuiz(page);
+  await completeSportOnboarding(page);
+
+  await page.getByRole('link', { name: 'Moi' }).click();
+  await page.getByRole('button', { name: 'Réglages' }).click();
+  await page.getByRole('button', { name: 'Rappels : agenda et notifications' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Rappels' });
+  for (const name of ['Séances de sport', 'Préparer les repas', 'Courses']) {
+    await dialog.getByRole('switch', { name }).check();
+  }
+  await dialog.getByLabel('Jour des courses').selectOption({ label: 'mercredi' });
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: 'docs/captures/rappels.png' });
+  await dialog.getByRole('button', { name: 'Ajouter à mon agenda' }).scrollIntoViewIfNeeded();
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: 'docs/captures/rappels-agenda.png' });
+  await page.keyboard.press('Escape');
+
+  await page.getByRole('link', { name: 'Semaine', exact: true }).click();
+  await expect(page.getByTestId('reminder-banner')).toBeVisible();
+  await page.waitForTimeout(1500);
+  await page.screenshot({ path: 'docs/captures/rappels-bandeau.png' });
+});

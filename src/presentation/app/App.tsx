@@ -9,6 +9,7 @@ import { DumbbellIcon, HomeIcon, PersonIcon } from '../components/icons';
 import { ToastProvider } from '../components/Toast';
 import { CelebrationProvider } from '../features/companion/Celebration';
 import { QuizCard } from '../features/quiz/QuizCard';
+import { useReminderNotifications } from '../features/reminders/useReminderNotifications';
 import { applyTheme } from '../hooks/theme';
 import { ShoppingPage } from '../pages/ShoppingPage';
 import { WeekPage } from '../pages/WeekPage';
@@ -85,6 +86,8 @@ function Shell() {
   const { pathname } = useLocation();
   const focus = FOCUS_ROUTE.test(pathname);
   const [profileStatus, setProfileStatus] = useState<ProfileStatus>('loading');
+  // Rappels : notification système à l'ouverture et au retour au premier plan (si activée).
+  useReminderNotifications();
 
   useEffect(() => {
     let active = true;

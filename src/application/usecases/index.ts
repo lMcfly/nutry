@@ -20,6 +20,8 @@ import { createQuizUseCases } from './quiz';
 import type { QuizUseCases } from './quiz';
 import { createRatingUseCases } from './ratings';
 import type { RatingUseCases } from './ratings';
+import { createReminderUseCases } from './reminders';
+import type { ReminderUseCases } from './reminders';
 import { createSettingsUseCases } from './settings';
 import type { SettingsUseCases } from './settings';
 import { createShoppingUseCases } from './shopping';
@@ -40,7 +42,8 @@ export type UseCases = ProfileUseCases &
   CatalogUseCases &
   CompanionUseCases &
   HomeUseCases &
-  TrainingUseCases;
+  TrainingUseCases &
+  ReminderUseCases;
 
 /**
  * Fabrique les cas d'usage à partir des ports (injection par paramètres, sans framework).
@@ -49,9 +52,11 @@ export type UseCases = ProfileUseCases &
 export function createUseCases(appPorts: AppPorts): UseCases {
   const serial = createSerialRunner();
   const ports = { ...appPorts, device: appPorts.device ?? memoryDeviceStorage() };
+  const plan = createPlanUseCases(ports, serial);
+  const training = createTrainingUseCases(ports, serial);
   return {
     ...createProfileUseCases(ports, serial),
-    ...createPlanUseCases(ports, serial),
+    ...plan,
     ...createRatingUseCases(ports, serial),
     ...createShoppingUseCases(ports, serial),
     ...createFridgeUseCases(ports),
@@ -62,7 +67,11 @@ export function createUseCases(appPorts: AppPorts): UseCases {
     ...createCatalogUseCases(ports),
     ...createCompanionUseCases(ports, serial),
     ...createHomeUseCases(ports, serial),
-    ...createTrainingUseCases(ports, serial),
+    ...training,
+    ...createReminderUseCases(ports, serial, {
+      currentPlan: plan.getCurrentPlan,
+      trainingWeek: training.getTrainingWeek,
+    }),
   };
 }
 
@@ -116,6 +125,14 @@ export type { LogProgressInput, ProgressView, WeightTrackingStatus } from './pro
 export { WEIGHT_TRACKING_DISABLED_MESSAGE } from './progress';
 export type { QuizView, QuizAnswerView } from './quiz';
 export type { RateMealInput } from './ratings';
+export { NOTIFICATION_TAG, REMINDER_DEVICE_KEYS } from './reminders';
+export type {
+  CalendarExportResult,
+  DueReminder,
+  NotificationStatus,
+  ReminderSettingsPatch,
+  SaveReminderSettingsResult,
+} from './reminders';
 export { DEVICE_KEYS, EXERCISE_BODIES } from './settings';
 export type { ExerciseBody } from './settings';
 export type { ShoppingResult, ShoppingShare, ShoppingShareOptions, ShoppingView } from './shopping';

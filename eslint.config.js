@@ -289,6 +289,11 @@ export default tseslint.config(
     languageOptions: { globals: globals.node },
   },
   {
+    // Code du service worker (importé par le service worker généré, ADR 0017).
+    files: ['public/**/*.js'],
+    languageOptions: { globals: globals.serviceworker },
+  },
+  {
     files: ['**/*.test.{ts,tsx}'],
     rules: {
       // Les assertions Vitest acceptent librement des valeurs `any` issues de JSON.

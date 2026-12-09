@@ -53,6 +53,7 @@ import type { BodyId } from '../features/training/figure/body';
 import { bodyFor, setsText, weekDates } from '../features/training/format';
 import { HistorySheet } from '../features/training/HistorySheet';
 import { TutoSheet } from '../features/training/TutoSheet';
+import { ReminderBanner } from '../features/reminders/ReminderBanner';
 import { SportSettingsSheet } from '../features/training/SportSettingsSheet';
 import { useAsync } from '../hooks/useAsync';
 import { useMediaQuery } from '../hooks/useMediaQuery';
@@ -206,6 +207,7 @@ export function SportPage() {
       )}
       {week?.status === 'inactive' && <Invitation onLater={() => void navigate('/semaine')} />}
       {ready && <SportSwitch current={view} />}
+      {ready && <ReminderBanner tab="sport" />}
       {ready && view === 'exercices' && (
         <LibraryView
           body={body}

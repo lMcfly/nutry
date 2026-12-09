@@ -17,9 +17,15 @@ import {
   DownloadFileSaver,
   browserDownloadEnvironment,
 } from '@infrastructure/files/DownloadFileSaver';
+import { IdbReminderAgendaStore } from '@infrastructure/db/ReminderAgendaStore';
+import {
+  NavigatorSystemNotifier,
+  browserNotifierEnvironment,
+} from '@infrastructure/notifications/NavigatorSystemNotifier';
 import { MathRandomSource } from '@infrastructure/random/MathRandomSource';
 import { NavigatorWakeLock } from '@infrastructure/screen/NavigatorWakeLock';
 import type { WakeLockApi } from '@infrastructure/screen/NavigatorWakeLock';
+import { NavigatorFileSharer } from '@infrastructure/share/NavigatorFileSharer';
 import { NavigatorSharer } from '@infrastructure/share/NavigatorSharer';
 import { NavigatorStoragePersistence } from '@infrastructure/storage/NavigatorStoragePersistence';
 import { WebDeviceStorage, browserDeviceStorages } from '@infrastructure/storage/WebDeviceStorage';
@@ -93,6 +99,13 @@ const ports: AppPorts = {
   fileSaver: new DownloadFileSaver(browserDownloadEnvironment(document, URL)),
   device: new WebDeviceStorage(browserDeviceStorages(window)),
   // Écran maintenu allumé pendant une séance ; repli silencieux sans l'API.
+  // Rappels (ADR 0017) : fichier agenda partagé, notifications et agenda lu par le service worker.
+  fileSharer: new NavigatorFileSharer(navigator),
+  notifier: new NavigatorSystemNotifier(
+    browserNotifierEnvironment(window),
+    `${import.meta.env.BASE_URL}icons/icon-192.png`,
+  ),
+  reminderAgenda: new IdbReminderAgendaStore(),
   wakeLock: new NavigatorWakeLock((navigator as { wakeLock?: WakeLockApi }).wakeLock),
 };
 

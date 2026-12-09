@@ -91,6 +91,12 @@ export default defineConfig({
         // à la première vue (runtimeCaching ci-dessous), l'illustration prend le relais sinon.
         // Idem pour les médias d'exercices (public/exercices, ADR 0014 et 0015).
         globIgnores: ['photos/**', 'exercices/**'],
+        /*
+         * Rappels (ADR 0017) : petit code en plus du service worker généré (Periodic
+         * Background Sync, clic sur une notification). Fichier de public/, même origine :
+         * conforme à `worker-src 'self'`.
+         */
+        importScripts: ['sw-rappels.js'],
         navigateFallback: 'index.html',
         cleanupOutdatedCaches: true,
         clientsClaim: true,

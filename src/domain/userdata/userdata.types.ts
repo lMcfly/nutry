@@ -5,6 +5,7 @@ import type { MealRating } from '../preferences';
 import type { Profile } from '../profile';
 import type { ProgressEntry } from '../progress';
 import type { QuizState } from '../quiz';
+import type { ReminderSettings } from '../reminders';
 import type { IsoDate, IsoDateTime } from '../shared';
 import type { ShoppingState } from '../shopping';
 import type { PainReport, SavedTrainingPlan, SessionLog, TrainingProfile } from '../training';
@@ -37,6 +38,8 @@ export interface UserSettings {
    * redevient sobre ; les compteurs continuent en silence (ADR 0016).
    */
   readonly gamification?: boolean;
+  /** Rappels : séances, préparation des repas, courses (absent : tout désactivé, ADR 0017). */
+  readonly reminders?: ReminderSettings;
 }
 
 /**

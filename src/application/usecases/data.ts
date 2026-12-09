@@ -271,6 +271,13 @@ export function createDataUseCases(ports: ResolvedPorts, serial: SerialRunner): 
           return { status: 'failed', message: STORAGE_FAILURE_MESSAGES.wipe };
         }
         ports.device.clear();
+        try {
+          // Agenda des notifications (base à part, lue par le service worker) et abonnement.
+          await ports.reminderAgenda?.clear();
+          await ports.notifier?.unregisterPeriodicSync();
+        } catch {
+          // Sans effet sur les données : un agenda périmé ne notifie plus rien (réglage effacé).
+        }
         if (persistenceGranted !== undefined) {
           try {
             await ports.settings.save({ ...DEFAULT_SETTINGS, persistenceGranted });

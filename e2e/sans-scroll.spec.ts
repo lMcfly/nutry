@@ -220,6 +220,41 @@ for (const viewport of VIEWPORTS) {
         await expectFits(page, `Recette, ${tab}`);
       }
     });
+
+    test('Rappels : réglages et bandeaux du jour tiennent sans scroll de page', async ({
+      page,
+    }) => {
+      test.setTimeout(120_000);
+      // Mercredi 9 décembre 2026 : jour des courses choisi et séance du jour (ADR 0017).
+      await page.clock.setFixedTime(new Date(2026, 11, 9, 12, 0));
+      await page.goto('./');
+      await completeOnboarding(page);
+      await dismissQuiz(page);
+      await completeSportOnboarding(page);
+
+      await page.getByRole('link', { name: 'Moi' }).click();
+      await page.getByRole('button', { name: 'Réglages' }).click();
+      await page.getByRole('button', { name: 'Rappels : agenda et notifications' }).click();
+      const dialog = page.getByRole('dialog', { name: 'Rappels' });
+      await expect(dialog).toBeVisible();
+      await expectFits(page, 'Rappels, réglages');
+      for (const name of ['Séances de sport', 'Préparer les repas', 'Courses']) {
+        await dialog.getByRole('switch', { name }).check();
+      }
+      await dialog.getByLabel('Jour des courses').selectOption({ label: 'mercredi' });
+      await expectFits(page, 'Rappels, réglages activés');
+      await expectReachable(dialog.getByRole('button', { name: 'Ajouter à mon agenda' }));
+      await expectReachable(dialog.getByRole('button', { name: 'Activer les notifications' }));
+      await page.keyboard.press('Escape');
+
+      await page.getByRole('link', { name: 'Semaine', exact: true }).click();
+      await expect(page.getByTestId('reminder-banner')).toContainText('jour des courses');
+      await expectFits(page, 'Semaine, avec bandeau de rappel');
+      await page.getByRole('link', { name: 'Sport' }).click();
+      await expect(page.getByRole('heading', { name: 'Sport', level: 1 })).toBeVisible();
+      await expect(page.getByTestId('reminder-banner')).toBeVisible();
+      await expectFits(page, 'Sport, avec bandeau de rappel');
+    });
   });
 }
 

@@ -29,3 +29,4 @@ export {
   emptyState,
 } from './inMemoryPorts';
 export type { InMemoryPorts, InMemoryState } from './inMemoryPorts';
+export { FakeFileSharer, FakeNotifier, FakeReminderAgenda } from './reminderFakes';

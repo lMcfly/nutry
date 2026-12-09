@@ -38,6 +38,8 @@ import { useHome } from '../features/home/useHome';
 import { ActivitySuggestionCard } from '../features/training/ActivitySuggestionCard';
 import { SportSettingsSheet } from '../features/training/SportSettingsSheet';
 import { PrivacyContent } from '../features/privacy/PrivacyContent';
+import { BellIcon } from '../features/reminders/BellIcon';
+import { RemindersSection } from '../features/reminders/RemindersSection';
 import { ProgressCards } from '../features/progress/ProgressCards';
 import {
   AboutSection,
@@ -71,6 +73,7 @@ type SheetId =
   | 'gouts'
   | 'organisation'
   | 'sport'
+  | 'rappels'
   | 'apparence'
   | 'donnees'
   | 'confidentialite';
@@ -84,6 +87,7 @@ const SHEET_TITLES: Readonly<Record<SheetId, string>> = {
   gouts: 'Goûts',
   organisation: 'Organisation',
   sport: 'Sport',
+  rappels: 'Rappels',
   apparence: 'Apparence et suivi',
   donnees: 'Mes données',
   confidentialite: 'Confidentialité',
@@ -226,6 +230,15 @@ function SettingsList({ view, onOpen }: SettingsListProps) {
             ariaLabel="Sport : mon programme"
             onClick={() => {
               onOpen('sport');
+            }}
+          />
+          <ListRow
+            icon={<BellIcon />}
+            title="Rappels"
+            hint="agenda, notifications"
+            ariaLabel="Rappels : agenda et notifications"
+            onClick={() => {
+              onOpen('rappels');
             }}
           />
           <ListRow
@@ -481,6 +494,8 @@ function ProfileContent({
         );
       case 'sport':
         return null;
+      case 'rappels':
+        return <RemindersSection />;
       case 'donnees':
         return <DataSection bare />;
       case 'confidentialite':

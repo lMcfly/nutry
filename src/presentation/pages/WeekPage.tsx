@@ -46,6 +46,7 @@ import { useCompanion } from '../features/companion/useCompanion';
 import { BALANCE_EMOJIS, BALANCE_TONES } from '../features/plate/balanceTones';
 import { useBackupReminder } from '../features/data/useBackupReminder';
 import { FoodSwitch } from '../features/food/FoodSwitch';
+import { ReminderBanner } from '../features/reminders/ReminderBanner';
 import { MealCard } from '../features/week/MealCard';
 import { MealCarousel } from '../features/week/MealCarousel';
 import { ReplaceSheet } from '../features/week/ReplaceSheet';
@@ -240,6 +241,7 @@ export function WeekPage() {
       }
     >
       <FoodSwitch current="menu" />
+      <ReminderBanner tab="semaine" />
       {state.status === 'loading' && (
         <p role="status" className={styles.loading}>
           Je prépare ton menu…

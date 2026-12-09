@@ -35,3 +35,12 @@ export type {
   VideoLicense,
   VideoProvider,
 } from './ExerciseCatalog';
+export type {
+  AgendaItem,
+  FileShareResult,
+  FileSharer,
+  NotificationPermissionState,
+  ReminderAgenda,
+  ReminderAgendaStore,
+  SystemNotifier,
+} from './Reminders';

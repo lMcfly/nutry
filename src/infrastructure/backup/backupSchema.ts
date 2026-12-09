@@ -44,6 +44,7 @@ import type { Profile } from '@domain/profile';
 import type { ProgressEntry } from '@domain/progress';
 import type { QuizState } from '@domain/quiz';
 import { AISLES, ALLERGENS, DIETS, LEVELS } from '@domain/recipe';
+import { CLOCK_TIME_PATTERN } from '@domain/reminders';
 import { addDays, dayOfWeek, isIsoDate } from '@domain/shared';
 import {
   EFFORT_FEELINGS,
@@ -313,6 +314,26 @@ const shoppingSchema = z.object({
   }),
 });
 
+const clockTime = z.string().regex(CLOCK_TIME_PATTERN);
+const reminderSettingsSchema = z.object({
+  sessions: z.boolean(),
+  mealPrep: z.boolean(),
+  shopping: z.boolean(),
+  sessionTime: clockTime,
+  prepTime: clockTime,
+  shoppingDay: z.union([
+    z.literal(0),
+    z.literal(1),
+    z.literal(2),
+    z.literal(3),
+    z.literal(4),
+    z.literal(5),
+    z.literal(6),
+  ]),
+  shoppingTime: clockTime,
+  notifications: z.boolean(),
+});
+
 const settingsSchema = z.object({
   theme: z.enum(THEMES),
   weightTracking: z.boolean().optional(),
@@ -322,6 +343,7 @@ const settingsSchema = z.object({
   persistenceGranted: z.boolean().optional(),
   activitySuggestionDismissedOn: isoDate.optional(),
   gamification: z.boolean().optional(),
+  reminders: reminderSettingsSchema.optional(),
 });
 
 // ---------------------------------------------------------------------------- Chez Nutry

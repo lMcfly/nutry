@@ -7,6 +7,7 @@ import type {
   DeviceStorage,
   ExerciseCatalog,
   FileSaver,
+  FileSharer,
   PhotoCatalog,
   PainReportRepository,
   PlanRepository,
@@ -17,12 +18,14 @@ import type {
   RandomSource,
   RatingRepository,
   RecipeRepository,
+  ReminderAgendaStore,
   ScreenWakeLock,
   SessionLogRepository,
   SettingsRepository,
   Sharer,
   ShoppingRepository,
   StoragePersistence,
+  SystemNotifier,
   TrainingRepository,
   UserDataStore,
 } from '../ports';
@@ -66,6 +69,10 @@ export interface AppPorts {
    * repli en mémoire (valable jusqu'au rechargement de la page).
    */
   readonly device?: DeviceStorage;
+  /** Rappels (ADR 0017) : facultatifs, sans eux l'export agenda reste possible par téléchargement. */
+  readonly fileSharer?: FileSharer;
+  readonly notifier?: SystemNotifier;
+  readonly reminderAgenda?: ReminderAgendaStore;
 }
 
 /** Ports complétés par `createUseCases` (stockage d'appareil toujours présent). */
