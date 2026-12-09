@@ -41,6 +41,9 @@ const SportPage = lazy(() => import('../pages/SportPage').then((m) => ({ default
 const SportOnboardingPage = lazy(() =>
   import('../pages/SportOnboardingPage').then((m) => ({ default: m.SportOnboardingPage })),
 );
+const CookingPage = lazy(() =>
+  import('../pages/CookingPage').then((m) => ({ default: m.CookingPage })),
+);
 const SessionPage = lazy(() =>
   import('../pages/SessionPage').then((m) => ({ default: m.SessionPage })),
 );
@@ -75,10 +78,10 @@ function focusMain() {
 }
 
 /**
- * Séance en cours et onboarding Sport : mode concentré, sans barre d'onglets ni question du
- * moment (un bouton de retour ramène à l'onglet Sport).
+ * Séance en cours, onboarding Sport et mode cuisine : mode concentré, sans barre d'onglets ni
+ * question du moment (un bouton de retour ramène à l'écran d'origine).
  */
-const FOCUS_ROUTE = /^\/sport\/(seance\/|bienvenue)/;
+const FOCUS_ROUTE = /^\/(sport\/(seance\/|bienvenue)|recette\/[^/]+\/cuisiner)/;
 
 function Shell() {
   const { getProfile, getSettings, cachedTheme } = useDependencies();
@@ -140,6 +143,7 @@ function Shell() {
               <Route path="/progres" element={<RedirectToMe />} />
               <Route path="/frigo" element={<FridgePage />} />
               <Route path="/recette/:id" element={<RecipePage />} />
+              <Route path="/recette/:id/cuisiner" element={<CookingPage />} />
               <Route path="/confidentialite" element={<PrivacyPage />} />
               <Route path="/credits-photos" element={<PhotoCreditsPage />} />
               <Route path="/credits-exercices" element={<ExerciseCreditsPage />} />

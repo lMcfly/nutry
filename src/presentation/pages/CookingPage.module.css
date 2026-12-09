@@ -1,0 +1,432 @@
+/*
+ * Mode cuisine : plein écran (ni barre d'onglets ni rail), une étape en grand à la fois, lisible
+ * à bout de bras. Aucun défilement de page : seul le texte d'une étape très longue défile, dans
+ * sa zone. Grand écran : l'étape au centre, ingrédients et minuteurs dans une colonne latérale.
+ */
+.cooking {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-height: 0;
+}
+
+.topbar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--touch-small);
+}
+
+.close {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--touch-small);
+  height: var(--touch-small);
+  margin-left: calc(-1 * var(--space-2));
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--color-text);
+  cursor: pointer;
+}
+
+.close:hover {
+  background: var(--color-surface-alt);
+}
+
+.name {
+  overflow: hidden;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Barre de progression : un segment par étape. */
+.progress {
+  display: flex;
+  flex: none;
+  gap: 4px;
+}
+
+.segment {
+  flex: 1;
+  height: 6px;
+  border-radius: var(--radius-pill);
+  background: var(--color-border);
+}
+
+.segment[data-state='done'] {
+  background: var(--color-primary);
+}
+
+.segment[data-state='now'] {
+  background: var(--color-primary);
+  box-shadow: 0 0 0 2px var(--color-primary-soft);
+}
+
+.body {
+  display: flex;
+  flex: 1;
+  gap: var(--space-4);
+  min-height: 0;
+}
+
+.main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  min-height: 0;
+}
+
+.stage {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.swipe {
+  flex: 1;
+}
+
+.tapArea {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-height: 0;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-xl);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-md);
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.stepTitle {
+  flex: none;
+  color: var(--color-primary);
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-bold);
+  letter-spacing: 0.02em;
+}
+
+.stepTitle:focus-visible {
+  outline-offset: 4px;
+}
+
+.textScroll {
+  flex: 1;
+}
+
+/* Texte lisible à bout de bras : très grand, aéré. */
+.text {
+  margin: 0;
+  font-size: clamp(1.5rem, 1.05rem + 2.4vw, 2.5rem);
+  font-weight: var(--font-weight-medium);
+  line-height: 1.4;
+  text-wrap: pretty;
+}
+
+.mark {
+  padding: 0 0.15em;
+  border-radius: 0.3em;
+  background: var(--color-accent-soft);
+  color: var(--color-on-accent-soft);
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+
+/* La durée devenue bouton : « Lancer 10 min ». */
+.launch,
+.running {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--touch-min);
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-pill);
+  font: inherit;
+  font-size: 0.78em;
+  font-weight: var(--font-weight-bold);
+  line-height: 1.1;
+  vertical-align: middle;
+}
+
+.launch {
+  border: 2px solid var(--color-primary);
+  background: var(--color-primary-soft);
+  color: var(--color-on-primary-soft);
+  cursor: pointer;
+}
+
+.launch:hover {
+  background: var(--color-surface-alt);
+}
+
+.running {
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.chips {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chip {
+  padding: 2px var(--space-3);
+  border-radius: var(--radius-pill);
+  background: var(--color-accent-soft);
+  color: var(--color-on-accent-soft);
+  font-size: var(--font-size-sm);
+}
+
+/* Navigation : grosses flèches sous le pouce. */
+.nav {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding-bottom: var(--space-1);
+}
+
+.arrow {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-width: 4rem;
+  height: 4rem;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  font-weight: var(--font-weight-bold);
+  cursor: pointer;
+}
+
+.arrow:disabled {
+  cursor: not-allowed;
+  opacity: 0.4;
+}
+
+.arrow:hover:not(:disabled) {
+  background: var(--color-surface-alt);
+}
+
+.next {
+  border-color: transparent;
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+}
+
+.next:hover:not(:disabled) {
+  background: var(--color-primary-hover);
+}
+
+.nextText {
+  font-size: var(--font-size-lg);
+}
+
+.spacer {
+  min-width: 4rem;
+}
+
+.ingredientsButton {
+  flex: 1;
+  max-width: 14rem;
+  min-height: var(--touch-min);
+}
+
+/* Fin : « Bon appétit ! » et note du plat. */
+.finished {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-4);
+  min-height: 0;
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-xl);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-md);
+  text-align: center;
+}
+
+.finishedTitle {
+  font-size: clamp(2rem, 1.4rem + 3vw, 3.25rem);
+  font-weight: var(--font-weight-bold);
+  line-height: 1.1;
+}
+
+.finishedName {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-lg);
+}
+
+.rate {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.ratePrompt {
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-medium);
+}
+
+.rateButtons {
+  display: flex;
+  gap: var(--space-3);
+}
+
+.rateButton {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  min-width: 8rem;
+  min-height: 5.5rem;
+  padding: var(--space-2) var(--space-4);
+  border: 2px solid var(--color-border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  font-weight: var(--font-weight-medium);
+  cursor: pointer;
+}
+
+.rateButton:hover:not(:disabled) {
+  border-color: var(--color-primary);
+  background: var(--color-primary-soft);
+}
+
+.rateButton:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.thanks {
+  color: var(--color-success);
+  font-weight: var(--font-weight-bold);
+}
+
+.finished > a {
+  width: auto;
+  min-width: 14rem;
+}
+
+/* Liste des ingrédients (feuille et colonne latérale). */
+.ingredients {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ingredients li {
+  display: flex;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  font-size: var(--font-size-lg);
+}
+
+.ingredients li[data-used='true'] {
+  background: var(--color-accent-soft);
+  color: var(--color-on-accent-soft);
+  font-weight: var(--font-weight-bold);
+}
+
+.qty {
+  flex: none;
+  min-width: 4.5rem;
+  font-weight: var(--font-weight-bold);
+}
+
+.what {
+  min-width: 0;
+}
+
+/* Grand écran : colonne latérale (minuteurs puis ingrédients). */
+.side {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: var(--space-3);
+  width: clamp(18rem, 28vw, 24rem);
+  min-height: 0;
+}
+
+.sideIngredients {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-height: 0;
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-xl);
+  background: var(--color-surface);
+}
+
+.sideTitle {
+  flex: none;
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-bold);
+}
+
+.sideScroll {
+  flex: 1;
+}
+
+.quitActions {
+  display: flex;
+  gap: var(--space-3);
+  justify-content: flex-end;
+}
+
+/* Écran bas (téléphone en paysage, clavier ouvert…) : on resserre. */
+@media (max-height: 520px) {
+  .arrow {
+    height: 3rem;
+  }
+
+  .text {
+    font-size: 1.375rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .launch,
+  .running,
+  .arrow {
+    transition: none;
+  }
+}

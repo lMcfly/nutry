@@ -96,15 +96,15 @@ test('captures Semaine, Courses, Moi, Nutry et Recette', async ({ page }) => {
   test.setTimeout(90_000);
   await page.goto('./');
   await completeOnboarding(page);
-  await expect(page.getByTestId('meal')).toHaveCount(1);
-  // Le dîner du jour.
-  await page.getByRole('tab', { name: 'Dîner' }).click();
+  // La journée : déjeuner et dîner en cartes compactes, le jour suivant en aperçu.
+  await expect(page.getByTestId('meal')).toHaveCount(2);
   await page.waitForTimeout(400);
   await photosLoaded(page);
   await page.screenshot({ path: 'docs/captures/semaine.png' });
 
   await page
     .getByTestId('meal')
+    .nth(1)
     .getByRole('link', { name: /^Voir la recette/ })
     .click();
   await expectRecipeOpen(page);
@@ -144,6 +144,7 @@ test('captures Semaine, Courses, Moi, Nutry et Recette', async ({ page }) => {
   await page.getByRole('link', { name: 'Semaine', exact: true }).click();
   await page
     .getByTestId('meal')
+    .first()
     .getByRole('link', { name: /^Voir la recette/ })
     .click();
   await showRecipeSection(page, 'Infos');
@@ -321,10 +322,9 @@ test('captures du carrousel des repas (aperçu, milieu de glissé) et du partage
   await page.goto('./');
   await completeOnboarding(page);
   await dismissQuiz(page);
-  await expect(page.getByTestId('meal')).toHaveCount(1);
-  // Un jour au milieu de la semaine : cartes voisines des deux côtés.
+  await expect(page.getByTestId('meal')).toHaveCount(2);
+  // Un jour au milieu de la semaine : journées voisines des deux côtés.
   await page.getByRole('tablist', { name: 'Jours de la semaine' }).getByRole('tab').nth(2).click();
-  await page.getByRole('tab', { name: 'Dîner' }).click();
   await page.waitForTimeout(500);
   await photosLoaded(page);
   await page.screenshot({ path: 'docs/captures/menu-carrousel-peek.png' });
@@ -594,3 +594,44 @@ for (const size of [
     });
   });
 }
+
+test('captures du mode cuisine : étape en grand, minuteurs, ordinateur', async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.clock.install();
+  await page.goto('./');
+  await completeOnboarding(page);
+  await dismissQuiz(page);
+  await page.goto('./#/recette/poelee-pois-chiches-epinards-quinoa/cuisiner');
+  await expect(page.getByRole('heading', { level: 2, name: /^Étape 1 sur/ })).toBeVisible();
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: 'docs/captures/cuisine.png' });
+
+  // Un minuteur en cours, puis un second : le premier est fini (« C'est prêt ! »).
+  await page.getByRole('button', { name: /^Lancer 12 min/ }).click();
+  await page.keyboard.press('ArrowRight');
+  await page.getByRole('button', { name: /^Lancer 3 min/ }).click();
+  await page.clock.fastForward('03:10');
+  await page.keyboard.press('ArrowRight');
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: 'docs/captures/cuisine-minuteur.png' });
+});
+
+test('capture du mode cuisine sur ordinateur : étape au centre, ingrédients et minuteurs au côté', async ({
+  page,
+}) => {
+  test.setTimeout(90_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.clock.install();
+  await page.goto('./');
+  await completeOnboarding(page);
+  await dismissQuiz(page);
+  await page.goto('./#/recette/poelee-pois-chiches-epinards-quinoa/cuisiner');
+  await expect(page.getByRole('heading', { level: 2, name: /^Étape 1 sur/ })).toBeVisible();
+  await page.getByRole('button', { name: /^Lancer 12 min/ }).click();
+  await page.keyboard.press('ArrowRight');
+  await page.getByRole('button', { name: /^Lancer 3 min/ }).click();
+  await page.clock.fastForward('03:10');
+  await page.keyboard.press('ArrowRight');
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: 'docs/captures/cuisine-ordinateur.png' });
+});

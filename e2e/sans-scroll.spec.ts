@@ -121,7 +121,7 @@ for (const viewport of VIEWPORTS) {
       await expectFits(page, 'onboarding, étape 1');
       await completeOnboarding(page);
 
-      // Semaine : le repas du jour, puis chaque jour du bandeau (illustration et titres variés).
+      // Semaine : les repas du jour, puis chaque jour du bandeau (illustration et titres variés).
       await expect(page.getByTestId('meal').first()).toBeVisible();
       await expectFits(page, 'Semaine');
       const days = page.getByRole('tablist', { name: 'Jours de la semaine' }).getByRole('tab');
@@ -130,17 +130,21 @@ for (const viewport of VIEWPORTS) {
         await expect(days.nth(i)).toHaveAttribute('aria-selected', 'true');
         await expectFits(page, `Semaine, jour ${i + 1}`);
       }
-      // Téléphone : onglets repas ; tablette et ordinateur : les repas du jour sont ensemble.
+      // Téléphone : un jour par page (déjeuner et dîner empilés) ; tablette et ordinateur : les
+      // repas du jour sont côte à côte. Dans les deux cas, tout est visible sans onglet.
+      await expect(page.getByTestId('meal')).toHaveCount(2);
+      for (const meal of await page.getByTestId('meal').all()) {
+        await expectReachable(meal.getByRole('button', { name: 'J’ai aimé' }));
+        await expectReachable(meal.getByRole('button', { name: /^Remplacer/ }));
+      }
       if (!viewport.rail) {
-        await page.getByRole('tab', { name: 'Dîner' }).click();
-        await expectFits(page, 'Semaine, dîner');
-        // Carrousel : la carte voisine dépasse sans créer de débordement, au repos comme en glissé.
+        // Carrousel : le jour voisin dépasse sans créer de débordement, au repos comme en glissé.
         const from = await carouselCenter(page);
         const finger = await Finger.down(page, from.x, from.y);
         await finger.moveBy(-from.width * 0.25);
         await expectFits(page, 'Semaine, carrousel en milieu de glissé');
         await finger.up();
-        await expect(page.getByTestId('meal')).toHaveCount(1);
+        await expect(page.getByTestId('meal')).toHaveCount(2);
         await expectFits(page, 'Semaine, après un glissé');
       } else {
         await expect(page.getByTestId('meal-carousel')).toHaveCount(0);
@@ -440,7 +444,7 @@ test.describe('Onboarding : les neuf écrans', () => {
   }
 });
 
-test.describe('Texte zoomé, clavier ouvert, explication dépliée', () => {
+test.describe('Texte zoomé et clavier ouvert', () => {
   test('texte à 130 % : la carte du repas, ses actions et les cartes de Moi restent atteignables', async ({
     page,
   }) => {
@@ -450,8 +454,12 @@ test.describe('Texte zoomé, clavier ouvert, explication dépliée', () => {
     await page.evaluate(() => {
       document.documentElement.style.fontSize = '130%';
     });
-    await expectReachable(page.getByTestId('meal').getByRole('link').first());
-    await expectReachable(page.getByRole('button', { name: 'J’ai aimé' }));
+    // Les deux repas de la journée (déjeuner et dîner), liens et actions, restent atteignables.
+    for (const meal of await page.getByTestId('meal').all()) {
+      await expectReachable(meal.getByRole('link').first());
+      await expectReachable(meal.getByRole('button', { name: 'J’ai aimé' }));
+      await expectReachable(meal.getByRole('button', { name: /^Remplacer/ }));
+    }
 
     await page.getByRole('link', { name: 'Moi' }).click();
     await expect(page.getByRole('heading', { name: 'Chez Nutry', level: 1 })).toBeVisible();
@@ -495,19 +503,65 @@ test.describe('Texte zoomé, clavier ouvert, explication dépliée', () => {
     );
     await expectReachable(gouts.getByRole('button', { name: 'Fermer' }));
   });
-
-  test('« Pourquoi ce plat ? » déplié (360 × 640) : pas de scroll de page', async ({ page }) => {
-    await page.setViewportSize({ width: 360, height: 640 });
-    await page.goto('./');
-    await completeOnboarding(page);
-    await page.getByRole('button', { name: /Pourquoi ce plat/ }).click();
-    await expect(page.getByRole('button', { name: /Pourquoi ce plat/ })).toHaveAttribute(
-      'aria-expanded',
-      'true',
-    );
-    const fit = await measure(page);
-    expect(fit.scrollHeight, JSON.stringify(fit)).toBeLessThanOrEqual(fit.innerHeight + 1);
-    expect(fit.tabBarBottom, JSON.stringify(fit)).toBeLessThanOrEqual(fit.innerHeight + 1);
-    await expectReachable(page.getByTestId('meal').getByRole('link').first());
-  });
 });
+
+for (const viewport of VIEWPORTS) {
+  test.describe(`Mode cuisine, ${viewport.name}`, () => {
+    if (viewport.size) test.use({ viewport: viewport.size });
+
+    test('étapes, minuteurs, ingrédients et fin tiennent sans scroll de page, texte lisible à bout de bras', async ({
+      page,
+    }) => {
+      test.setTimeout(120_000);
+      await page.goto('./');
+      await completeOnboarding(page);
+      await dismissQuiz(page);
+      await page.goto('./#/recette/poelee-pois-chiches-epinards-quinoa/cuisiner');
+      await expect(page.getByRole('heading', { level: 2, name: 'Étape 1 sur 4' })).toBeVisible();
+      await expect(page.getByRole('navigation', { name: 'Navigation principale' })).toHaveCount(0);
+      const first = await expectFits(page, 'Cuisine, étape 1');
+      expect(first.spare, `réserve sous l’étape : ${JSON.stringify(first)}`).toBeGreaterThanOrEqual(
+        0,
+      );
+      // Texte lisible à bout de bras : 22 px au moins, sur chaque appareil.
+      const fontSize = await page
+        .getByTestId('cooking-step')
+        .locator('p')
+        .evaluate((el) => Number.parseFloat(getComputedStyle(el).fontSize));
+      expect(fontSize, 'taille du texte de l’étape').toBeGreaterThanOrEqual(22);
+
+      // Plusieurs minuteurs : la bande (téléphone) ou la colonne (grand écran) ne casse rien.
+      await page.getByRole('button', { name: 'Lancer 12 min' }).click();
+      await expectFits(page, 'Cuisine, un minuteur');
+      await page.getByRole('button', { name: 'Étape suivante' }).click();
+      await page.getByRole('button', { name: 'Lancer 3 min' }).click();
+      await page.getByRole('button', { name: 'Étape suivante' }).click();
+      await page.getByRole('button', { name: 'Lancer 2 à 3 min' }).click();
+      await expectFits(page, 'Cuisine, trois minuteurs');
+      for (const name of ['Étape précédente', 'Étape suivante']) {
+        await expectReachable(page.getByRole('button', { name }));
+      }
+      const timers = page.getByTestId('cooking-timer');
+      await expect(timers).toHaveCount(3);
+      await expectReachable(timers.first().getByRole('button', { name: /^Arrêter/ }));
+
+      // Ingrédients : feuille au téléphone, colonne latérale sur grand écran.
+      const side = page.getByRole('complementary', { name: 'Ingrédients et minuteurs' });
+      if (await side.isVisible()) {
+        await expectReachable(side.getByRole('listitem').first());
+      } else {
+        await page.getByRole('button', { name: 'Ingrédients' }).click();
+        await expect(page.getByRole('dialog', { name: 'Ingrédients' })).toBeVisible();
+        await expectFits(page, 'Cuisine, feuille des ingrédients');
+        await page.keyboard.press('Escape');
+      }
+
+      // Fin : « Bon appétit ! ».
+      await page.getByRole('button', { name: 'Étape suivante' }).click();
+      await page.getByRole('button', { name: 'J’ai fini' }).click();
+      await expect(page.getByRole('heading', { name: 'Bon appétit !' })).toBeVisible();
+      await expectFits(page, 'Cuisine, fin');
+      await expectReachable(page.getByRole('link', { name: 'Retour à ma semaine' }));
+    });
+  });
+}

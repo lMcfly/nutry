@@ -7,8 +7,8 @@ test('👎 « pas aimé » puis « Nouveau menu » : le plat n’est plus dans l
   await page.goto('./');
   await completeOnboarding(page);
 
-  const meal = page.getByTestId('meal');
-  await expect(meal).toHaveCount(1);
+  await expect(page.getByTestId('meal')).toHaveCount(2);
+  const meal = page.getByTestId('meal').first();
   await expect(dayTabs(page)).toHaveCount(7);
   const disliked = (await meal.getByRole('heading').innerText()).trim();
 

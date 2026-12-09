@@ -102,4 +102,39 @@ describe('<MealCarousel />', () => {
     expect(screen.getByTestId('actif')).toHaveTextContent('m1');
     expect(scrollTo).not.toHaveBeenCalled();
   });
+
+  it('aux bornes : pas de boucle, un glissé contre le bord fait rebondir la carte', () => {
+    render(<Harness />);
+    const track = screen.getByRole('group', { name: 'Repas' });
+    const swipe = (from: number, to: number) => {
+      fireEvent.touchStart(track, { touches: [{ clientX: from }] });
+      fireEvent.touchEnd(track, { changedTouches: [{ clientX: to }] });
+    };
+    // Premier élément : tirer vers la droite (vers le précédent, qui n'existe pas).
+    swipe(100, 220);
+    expect(track).toHaveAttribute('data-bump', 'start');
+    expect(screen.getByTestId('actif')).toHaveTextContent('m0');
+  });
+
+  it('un petit mouvement ou le sens normal ne font pas rebondir', () => {
+    render(<Harness />);
+    const track = screen.getByRole('group', { name: 'Repas' });
+    const swipe = (from: number, to: number) => {
+      fireEvent.touchStart(track, { touches: [{ clientX: from }] });
+      fireEvent.touchEnd(track, { changedTouches: [{ clientX: to }] });
+    };
+    swipe(100, 110);
+    swipe(220, 100);
+    expect(track).not.toHaveAttribute('data-bump');
+  });
+
+  it('au clavier, la flèche contre le bord fait rebondir (début et fin)', async () => {
+    const user = userEvent.setup();
+    render(<Harness start="m8" />);
+    const track = screen.getByRole('group', { name: 'Repas' });
+    track.focus();
+    await user.keyboard('{ArrowRight}');
+    expect(track).toHaveAttribute('data-bump', 'end');
+    expect(screen.getByTestId('actif')).toHaveTextContent('m8');
+  });
 });

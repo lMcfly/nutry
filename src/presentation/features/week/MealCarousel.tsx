@@ -1,5 +1,5 @@
-import { useEffect, useLayoutEffect, useRef } from 'react';
-import type { KeyboardEvent, ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import type { KeyboardEvent, ReactNode, TouchEvent } from 'react';
 import styles from './MealCarousel.module.css';
 
 export interface CarouselItem {
@@ -22,6 +22,9 @@ interface MealCarouselProps {
   readonly itemRole?: string;
   readonly testId?: string;
 }
+
+/** Distance (px) d'un glissé contre le bord qui déclenche l'effet d'élastique. */
+const BUMP_DISTANCE = 24;
 
 /** Cartes réellement dessinées de part et d'autre du centre (les autres sont des places vides). */
 export const CAROUSEL_WINDOW = 2;
@@ -53,6 +56,9 @@ export function MealCarousel({
   const track = useRef<HTMLDivElement>(null);
   /** Élément actuellement au centre du défilement (peut précéder l'état React d'un instant). */
   const centered = useRef(-1);
+  /** Bord contre lequel on vient de buter (effet d'élastique, retiré à la fin de l'animation). */
+  const [bump, setBump] = useState<'start' | 'end' | undefined>(undefined);
+  const touchX = useRef<number | null>(null);
   const onChange = useRef(onActiveChange);
   onChange.current = onActiveChange;
 
@@ -113,9 +119,54 @@ export function MealCarousel({
     if (item) onChange.current(item.id);
   };
 
+  // Tirer contre le premier ou le dernier élément ne doit pas déclencher le « retour » du
+  // navigateur (balayage de bord) : le geste est annulé, seul l'élastique le remplace. L'écouteur
+  // est natif et non passif (React attache les siens en passif, `preventDefault` y est ignoré).
+  const edge = useRef<'start' | 'end' | 'none'>('none');
+  edge.current =
+    items.length <= 1
+      ? 'none'
+      : index === 0
+        ? 'start'
+        : index === items.length - 1
+          ? 'end'
+          : 'none';
+  useEffect(() => {
+    const node = track.current;
+    if (!node) return undefined;
+    const onMove = (event: globalThis.TouchEvent) => {
+      const from = touchX.current;
+      const x = event.touches[0]?.clientX;
+      if (from === null || x === undefined || !event.cancelable) return;
+      const dx = x - from;
+      if ((edge.current === 'start' && dx > 0) || (edge.current === 'end' && dx < 0)) {
+        event.preventDefault();
+      }
+    };
+    node.addEventListener('touchmove', onMove, { passive: false });
+    return () => {
+      node.removeEventListener('touchmove', onMove);
+    };
+  }, []);
+
   const step = (delta: number) => {
     const target = items[index + delta];
     if (target) onActiveChange(target.id);
+    else setBump(delta < 0 ? 'start' : 'end');
+  };
+
+  /** Glissé contre le premier ou le dernier élément : la carte rebondit, sans boucler. */
+  const onTouchStart = (event: TouchEvent<HTMLDivElement>) => {
+    touchX.current = event.touches[0]?.clientX ?? null;
+  };
+  const onTouchEnd = (event: TouchEvent<HTMLDivElement>) => {
+    const from = touchX.current;
+    touchX.current = null;
+    const to = event.changedTouches[0]?.clientX;
+    if (from === null || to === undefined) return;
+    const dx = to - from;
+    if (index === 0 && dx > BUMP_DISTANCE) setBump('start');
+    else if (index === items.length - 1 && dx < -BUMP_DISTANCE) setBump('end');
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
@@ -136,6 +187,12 @@ export function MealCarousel({
       tabIndex={0}
       onScroll={onScroll}
       onKeyDown={onKeyDown}
+      onTouchStart={onTouchStart}
+      onTouchEnd={onTouchEnd}
+      onAnimationEnd={() => {
+        setBump(undefined);
+      }}
+      data-bump={bump}
       data-testid={testId}
     >
       {items.map((item, position) => {

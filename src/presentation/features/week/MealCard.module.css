@@ -228,3 +228,72 @@
     -webkit-line-clamp: 4;
   }
 }
+
+/*
+ * Téléphone, vue par jour : cartes horizontales compactes. Vignette 4:3 entière à gauche, nom,
+ * durée et actions à droite (les actions gardent des cibles de 44 px). `slim` : le petit-déjeuner.
+ */
+.card[data-layout='compact'],
+.card[data-layout='slim'] {
+  flex-direction: row;
+  flex-shrink: 0;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 7.75rem; /* hauteur égale d'un jour à l'autre : les cartes voisines s'alignent */
+  margin-block: 0;
+  padding: var(--space-2);
+  overflow: hidden;
+}
+
+.card[data-layout='slim'] {
+  min-height: 0;
+}
+
+.card[data-layout='compact'] .art,
+.card[data-layout='slim'] .art {
+  flex: 0 0 40%;
+  align-self: center;
+  width: 40%;
+  margin: 0;
+}
+
+.card[data-layout='slim'] .art {
+  flex-basis: 4.5rem;
+  width: 4.5rem;
+}
+
+.card[data-layout='compact'] .text,
+.card[data-layout='slim'] .text {
+  flex: 1;
+  justify-content: center;
+  gap: 2px;
+  padding: 0;
+}
+
+.card[data-layout='compact'] .title,
+.card[data-layout='slim'] .title {
+  font-size: var(--font-size-md);
+  line-height: 1.25;
+  -webkit-line-clamp: 2;
+}
+
+.card[data-layout='slim'] .title {
+  -webkit-line-clamp: 1;
+}
+
+.card[data-layout='compact'] .meta,
+.card[data-layout='slim'] .meta {
+  font-size: var(--font-size-xs);
+}
+
+.card[data-layout='compact'] .actions,
+.card[data-layout='slim'] .actions,
+.card[data-layout='compact'] .rating,
+.card[data-layout='slim'] .rating {
+  gap: 0;
+}
+
+.card[data-layout='compact'] .leftover,
+.card[data-layout='slim'] .leftover {
+  min-height: 1.25rem;
+}

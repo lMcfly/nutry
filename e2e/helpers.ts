@@ -107,17 +107,20 @@ export async function dismissCelebration(page: Page): Promise<void> {
 export const dayTabs = (page: Page) =>
   page.getByRole('tablist', { name: 'Jours de la semaine' }).getByRole('tab');
 
-/** Noms des repas de la semaine, du premier au dernier, en parcourant « Repas suivant ». */
+/** Noms des repas de la semaine, du lundi au dimanche, en parcourant les jours du bandeau. */
 export async function collectWeekNames(page: Page): Promise<string[]> {
-  await dayTabs(page).first().click();
-  const lunch = page.getByRole('tab', { name: 'Déjeuner' });
-  if (await lunch.isVisible()) await lunch.click();
-  const next = page.getByRole('button', { name: 'Repas suivant' });
+  const days = dayTabs(page);
   const names: string[] = [];
-  for (let i = 0; i < 30; i += 1) {
-    names.push((await page.getByTestId('meal').getByRole('heading').innerText()).trim());
-    if (await next.isDisabled()) break;
-    await next.click();
+  for (let i = 0; i < (await days.count()); i += 1) {
+    await days.nth(i).click();
+    await expect(days.nth(i)).toHaveAttribute('aria-selected', 'true');
+    // Les repas affichés sont ceux de la journée choisie (l'identifiant commence par le jour).
+    await expect(page.getByTestId('meal').first()).toHaveAttribute(
+      'data-meal-id',
+      new RegExp(`^${i}-`),
+    );
+    const titles = await page.getByTestId('meal').getByRole('heading').allInnerTexts();
+    names.push(...titles.map((t) => t.trim()));
   }
   return names;
 }

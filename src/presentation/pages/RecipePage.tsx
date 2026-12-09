@@ -2,9 +2,17 @@ import { useCallback, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import type { RecipeView } from '@application/usecases';
+import { COOKING_TEXTS } from '@domain/recipe';
 import { useDependencies } from '../app/dependencies';
 import { ButtonLink } from '../components/Button';
-import { ArrowLeftIcon, CheckIcon, HeartIcon, LeafIcon, SearchIcon } from '../components/icons';
+import {
+  ArrowLeftIcon,
+  CheckIcon,
+  HeartIcon,
+  LeafIcon,
+  PotIcon,
+  SearchIcon,
+} from '../components/icons';
 import { EmptyState } from '../components/EmptyState';
 import { Notice } from '../components/Notice';
 import { Page } from '../components/Page';
@@ -271,6 +279,18 @@ export function RecipePage() {
     />
   );
 
+  /** Le bouton principal de la fiche : ouvre le mode cuisine (plein écran, écran allumé). */
+  const cookButton = (
+    <ButtonLink
+      to={`/recette/${recipe.id}/cuisiner`}
+      block
+      icon={<PotIcon size={22} />}
+      className={styles.cook}
+    >
+      {COOKING_TEXTS.start}
+    </ButtonLink>
+  );
+
   const title = (
     <h1 ref={headingRef} tabIndex={-1} className={styles.title}>
       {recipe.name}
@@ -340,6 +360,7 @@ export function RecipePage() {
             <ScrollArea label="Étapes de préparation" className={styles.scroll}>
               <Steps view={view} {...stepChecks} />
             </ScrollArea>
+            {cookButton}
           </section>
         </div>
       </div>
@@ -380,6 +401,7 @@ export function RecipePage() {
           {tab === 'infos' && <Infos view={view} headingLevel={2} />}
         </ScrollArea>
       </div>
+      {cookButton}
     </div>
   );
 }
