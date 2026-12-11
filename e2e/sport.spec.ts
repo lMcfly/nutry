@@ -62,7 +62,9 @@ test('parcours sport : onboarding, séance guidée, minuteur, tuto, douleur, fin
   // Pendant le repos, le minuteur prend la place avec juste « Passer ».
   const rest = page.getByRole('region', { name: 'Repos' });
   await expect(rest.getByRole('timer')).toBeVisible();
-  await expect(rest.getByRole('button')).toHaveCount(1);
+  // « Passer », et « +15 s » discret à côté.
+  await expect(rest.getByRole('button')).toHaveCount(2);
+  await expect(rest.getByRole('button', { name: '+15 s de repos' })).toBeVisible();
   await expect(page.getByRole('button', { name: /Valider la série/ })).toHaveCount(0);
   await rest.getByRole('button', { name: 'Passer' }).click();
   await expect(rest).toBeHidden();

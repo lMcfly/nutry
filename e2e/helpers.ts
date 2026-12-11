@@ -176,7 +176,10 @@ export async function completeSportOnboarding(
 }
 
 /** Ouvre l'espace « Ma semaine » (ou « Exercices ») de l'onglet Sport. */
-export async function showSportSpace(page: Page, space: 'Ma semaine' | 'Exercices'): Promise<void> {
+export async function showSportSpace(
+  page: Page,
+  space: 'Ma semaine' | 'Exercices' | 'Programmes',
+): Promise<void> {
   const link = page.getByRole('navigation', { name: 'Sport' }).getByRole('link', { name: space });
   if ((await link.getAttribute('aria-current')) !== 'page') await link.click();
   await expect(link).toHaveAttribute('aria-current', 'page');

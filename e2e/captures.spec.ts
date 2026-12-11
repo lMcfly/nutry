@@ -665,3 +665,80 @@ test('capture du mode cuisine sur ordinateur : étape au centre, ingrédients et
   await page.waitForTimeout(500);
   await page.screenshot({ path: 'docs/captures/cuisine-ordinateur.png' });
 });
+
+test('captures Sport : programmes, fiche, bandeau, séances express, progression', async ({
+  page,
+}) => {
+  test.setTimeout(240_000);
+  // Quatre semaines de séances : horloge simulée, une semaine de plus à chaque tour.
+  const start = Date.parse('2026-11-04T09:00:00');
+  await page.clock.install({ time: new Date(start) });
+  await page.goto('./');
+  await completeOnboarding(page);
+  await dismissQuiz(page);
+  await completeSportOnboarding(page, undefined, {
+    level: 'Intermédiaire',
+    gear: ['Petit matériel'],
+  });
+  let name = '';
+  for (let week = 0; week < 4; week += 1) {
+    if (week > 0) {
+      await page.clock.setSystemTime(new Date(start + week * 7 * 86_400_000));
+      await page.goto('./#/sport?vue=semaine');
+      await page.reload();
+      await dismissQuiz(page);
+      await dismissCelebration(page);
+    }
+    await openSportSession(page);
+    await toFirstExercise(page);
+    name = await page.getByRole('heading', { level: 2 }).innerText();
+    for (let set = 0; set < 2; set += 1) {
+      // Un peu plus lourd chaque semaine, série par série (charge préremplie : la dernière).
+      if (set === 0) {
+        await page.getByRole('button', { name: /^Modifier la charge/ }).click();
+        const plus = page.getByRole('button', { name: 'Plus : Charge' });
+        for (let k = 0; k < (week === 0 ? 8 : 1); k += 1) await plus.click();
+      }
+      await page.getByRole('button', { name: /Valider la série/ }).click();
+      await page.getByRole('button', { name: 'Passer' }).click();
+    }
+    await page.getByRole('button', { name: 'Quitter la séance' }).click();
+    await page.getByRole('button', { name: 'Terminer maintenant' }).click();
+    await page.getByRole('button', { name: 'Terminer la séance' }).click();
+    await expect(page.getByRole('heading', { name: /Bravo/ })).toBeVisible();
+    await page.getByRole('link', { name: 'Retour à ma semaine' }).click();
+    await dismissCelebration(page);
+  }
+  await page.getByRole('button', { name: 'Mes séances' }).click();
+  const history = page.getByRole('dialog', { name: 'Mes séances' });
+  await history.getByRole('button', { name: new RegExp(`^${name} :`) }).click();
+  await expect(page.getByRole('dialog', { name: `Progression : ${name}` })).toBeVisible();
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: 'docs/captures/progression.png' });
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+
+  await showSportSpace(page, 'Programmes');
+  await page.waitForTimeout(600);
+  await page.screenshot({ path: 'docs/captures/programmes.png' });
+  const express = page.getByRole('region', { name: 'Liste des séances express' });
+  await express.evaluate((el) => {
+    el.scrollLeft = 0;
+  });
+  await page.screenshot({
+    path: 'docs/captures/seances-express.png',
+    clip: { x: 0, y: 0, width: 412, height: 420 },
+  });
+  await page
+    .getByRole('region', { name: 'Liste des programmes guidés' })
+    .getByRole('button', { name: /^Débuter en 4 semaines/ })
+    .click();
+  await page.waitForTimeout(600);
+  await page.screenshot({ path: 'docs/captures/programme.png' });
+  await page.getByRole('button', { name: 'Commencer', exact: true }).click();
+  await expect(page.getByTestId('program-banner')).toBeVisible();
+  // Le message « C'est parti » s'efface avant la capture.
+  await page.clock.runFor(8000);
+  await expect(page.getByText(/^C’est parti/)).toHaveCount(0);
+  await page.screenshot({ path: 'docs/captures/sport-programme-semaine.png' });
+});

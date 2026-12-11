@@ -147,7 +147,9 @@ export type SlotRole = (typeof SLOT_ROLES)[number];
 
 /**
  * Types de séance. Tous ont un gabarit dans `templates.ts` (`TemplateKind`) sauf `perso`,
- * la séance composée par la personne depuis la bibliothèque (`custom.ts`).
+ * la séance composée par la personne depuis la bibliothèque (`custom.ts`), `programme`, une
+ * séance d'un programme prêt à l'emploi (`programs.ts`), et `express`, une séance express
+ * lancée en un toucher (`express.ts`).
  * `douce` : mobilité, équilibre, cardio léger. Les types « par groupe musculaire » (de
  * `pecs-epaules-triceps` à `fessiers-abdos`) servent le style `par-groupe`.
  */
@@ -173,10 +175,44 @@ export const SESSION_KINDS = [
   'fessiers-abdos',
   'douce',
   'perso',
+  'programme',
+  'express',
 ] as const;
 export type SessionKind = (typeof SESSION_KINDS)[number];
-/** Types de séance tirés d'un gabarit (tous sauf la séance composée `perso`). */
-export type TemplateKind = Exclude<SessionKind, 'perso'>;
+/** Types de séance tirés d'un gabarit (tous sauf `perso`, `programme` et `express`). */
+export type TemplateKind = Exclude<SessionKind, 'perso' | 'programme' | 'express'>;
+/** Séances ajoutées à la semaine par la personne (gardées quand le programme se régénère). */
+export const ADDED_SESSION_KINDS = ['perso', 'express'] as const satisfies readonly SessionKind[];
+
+/**
+ * Programmes prêts à l'emploi (ADR 0015, complément « progression et programmes ») : leurs
+ * identifiants, source du schéma Zod de la sauvegarde.
+ */
+export const PROGRAM_IDS = [
+  'debuter-4-semaines',
+  'remise-en-forme-20',
+  'fessiers-jambes',
+  'dos-sans-douleur',
+  'mobilite-quotidien',
+  'haut-du-corps-salle',
+  'reprise-post-partum',
+] as const;
+export type ProgramId = (typeof PROGRAM_IDS)[number];
+
+/** Séances express, lancées en un toucher. */
+export const EXPRESS_IDS = [
+  'reveil-musculaire',
+  'pause-bureau',
+  'etirements-du-soir',
+  'abdos-gainage',
+  'cardio-doux',
+  'jambes-express',
+  'haut-du-corps-express',
+  'special-dos',
+  'devant-la-tele',
+  'avant-de-courir',
+] as const;
+export type ExpressId = (typeof EXPRESS_IDS)[number];
 
 /**
  * Style de programme : `par-groupe` (une séance par groupe musculaire, rotation selon le nombre
@@ -478,6 +514,20 @@ export const LOAD_INCREMENT_KG: Readonly<Partial<Record<Equipment, number>>> = {
   poulie: 2.5,
   machine: 5,
 };
+/**
+ * Pas de la saisie de charge d'une série (un toucher sur − ou +) : 0,5 kg aux barres (petits
+ * disques), 1 kg aux haltères et à la kettlebell, 5 kg aux machines et à la poulie (pile de
+ * plaques).
+ */
+export const LOAD_INPUT_STEP_KG: Readonly<Partial<Record<Equipment, number>>> = {
+  halteres: 1,
+  kettlebell: 1,
+  barre: 0.5,
+  'barre-ez': 0.5,
+  poulie: 5,
+  machine: 5,
+};
+
 /**
  * Matériel « guidé » : trajectoire fixe, bon choix d'entrée. À la salle, un débutant voit ces
  * exercices classés devant les charges libres (`GUIDED_EQUIPMENT_BONUS`, créneaux principal et

@@ -2,7 +2,7 @@ import { useCallback, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { ExerciseSheet } from '@application/usecases';
 import { TRAINING_ANSWERS } from '@domain/training';
-import type { Exercise } from '@domain/training';
+import type { Exercise, ExerciseProgress } from '@domain/training';
 import { useDependencies } from '../../app/dependencies';
 import { RadioGroup } from '../../components/Choice';
 import { CheckIcon, ExternalIcon, ShieldIcon } from '../../components/icons';
@@ -27,6 +27,7 @@ import type { HouseholdKind } from './figure/exerciseFigure';
 import type { FigureMode } from './figure/ExerciseFigure';
 import { figureMuscles } from './format';
 import { equipmentText } from './libraryFormat';
+import { ProgressChart } from './ProgressChart';
 import styles from './TutoSheet.module.css';
 
 type ShownMode = Extract<FigureMode, 'animated' | 'start' | 'end'>;
@@ -37,13 +38,15 @@ const MODES: readonly { value: ShownMode; label: string }[] = [
   { value: 'end', label: 'Arrivée' },
 ];
 
-type TutoTab = 'consignes' | 'conseils' | 'variantes';
+type TutoTab = 'consignes' | 'conseils' | 'variantes' | 'progres';
 
-const TUTO_TABS = [
+const TUTO_TABS: readonly { readonly id: TutoTab; readonly label: string }[] = [
   { id: 'consignes', label: 'Consignes' },
   { id: 'conseils', label: 'Conseils' },
   { id: 'variantes', label: 'Variantes' },
-] as const;
+];
+/** Onglet ajouté pour un exercice déjà pratiqué. */
+const PROGRESS_TAB = { id: 'progres', label: 'Progrès' } as const;
 
 /** Tablette et ordinateur : deux colonnes, comme la fiche recette. */
 const TWO_COLUMNS_QUERY = '(min-width: 768px) and (min-height: 540px)';
@@ -52,6 +55,8 @@ interface TutoData {
   readonly sheet: ExerciseSheet | undefined;
   readonly easier: Exercise | undefined;
   readonly harder: Exercise | undefined;
+  /** Courbe de l'exercice s'il a déjà été pratiqué. */
+  readonly progress: ExerciseProgress | undefined;
 }
 
 interface TutoSheetProps {
@@ -109,7 +114,7 @@ interface TutoContentProps {
 }
 
 function TutoContent({ exerciseId, name, body }: TutoContentProps) {
-  const { getExerciseSheet } = useDependencies();
+  const { getExerciseSheet, getExerciseProgress } = useDependencies();
   const twoColumns = useMediaQuery(TWO_COLUMNS_QUERY);
   const [mode, setMode] = useState<ShownMode>('animated');
   const [tab, setTab] = useState<TutoTab>('consignes');
@@ -118,12 +123,13 @@ function TutoContent({ exerciseId, name, body }: TutoContentProps) {
     const sheet = await getExerciseSheet(exerciseId);
     const variant = async (id: string | undefined) =>
       id === undefined ? undefined : (await getExerciseSheet(id))?.exercise;
-    const [easier, harder] = await Promise.all([
+    const [easier, harder, progress] = await Promise.all([
       variant(sheet?.exercise.easierId),
       variant(sheet?.exercise.harderId),
+      getExerciseProgress(exerciseId).catch(() => undefined),
     ]);
-    return { sheet, easier, harder };
-  }, [getExerciseSheet, exerciseId]);
+    return { sheet, easier, harder, progress };
+  }, [getExerciseSheet, getExerciseProgress, exerciseId]);
   const { state } = useAsync(load);
 
   if (state.status === 'loading') {
@@ -346,6 +352,12 @@ function TutoContent({ exerciseId, name, body }: TutoContentProps) {
                 {tips}
                 <h3 className={styles.sub}>Variantes</h3>
                 {variants}
+                {data.progress && (
+                  <>
+                    <h3 className={styles.sub}>Ma progression</h3>
+                    <ProgressChart curve={data.progress} name={exercise.name} />
+                  </>
+                )}
                 {credit}
               </div>
             </ScrollArea>
@@ -355,6 +367,7 @@ function TutoContent({ exerciseId, name, body }: TutoContentProps) {
     );
   }
 
+  const tabs = data.progress ? [...TUTO_TABS, PROGRESS_TAB] : TUTO_TABS;
   return (
     <div className={styles.tuto}>
       <div className={styles.head}>
@@ -370,7 +383,7 @@ function TutoContent({ exerciseId, name, body }: TutoContentProps) {
       <SegmentedTabs
         idPrefix="tuto"
         label="Sections du tuto"
-        tabs={TUTO_TABS}
+        tabs={tabs}
         value={tab}
         onChange={setTab}
       />
@@ -382,7 +395,7 @@ function TutoContent({ exerciseId, name, body }: TutoContentProps) {
         className={styles.panel}
       >
         <ScrollArea
-          label={TUTO_TABS.find((t) => t.id === tab)?.label ?? 'Tuto'}
+          label={tabs.find((t) => t.id === tab)?.label ?? 'Tuto'}
           className={styles.scroll}
         >
           <div className={styles.panelInner}>
@@ -394,6 +407,9 @@ function TutoContent({ exerciseId, name, body }: TutoContentProps) {
               </>
             )}
             {tab === 'variantes' && variants}
+            {tab === 'progres' && data.progress && (
+              <ProgressChart curve={data.progress} name={exercise.name} />
+            )}
           </div>
         </ScrollArea>
       </div>

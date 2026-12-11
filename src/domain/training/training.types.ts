@@ -8,6 +8,7 @@ import type {
   ExerciseMeasure,
   ExerciseTag,
   MovementPattern,
+  ProgramId,
   MuscleGroup,
   PregnancyStage,
   ProgramStyle,
@@ -84,6 +85,27 @@ export interface TrainingProfile {
   readonly startedOn: IsoDate;
   /** Jour où la personne a lu le message de prudence (garde-fou avec avis médical). */
   readonly safetyAcknowledgedOn?: IsoDate;
+  /**
+   * Programme prêt à l'emploi suivi : il REMPLACE le planning automatique de la semaine tant
+   * qu'il dure. Absent : planning automatique.
+   */
+  readonly program?: ActiveProgram;
+  /** Programmes menés à leur terme, du plus ancien au plus récent. */
+  readonly completedPrograms?: readonly CompletedProgram[];
+}
+
+/** Programme suivi : lequel, et depuis quelle semaine (lundi). */
+export interface ActiveProgram {
+  readonly id: ProgramId;
+  /** Lundi de la semaine 1 du programme. */
+  readonly startedOn: IsoDate;
+  /** Programme réservé (après-naissance) choisi sur confirmation, profil sans post-partum. */
+  readonly confirmed?: boolean;
+}
+
+export interface CompletedProgram {
+  readonly id: ProgramId;
+  readonly completedOn: IsoDate;
 }
 
 // ------------------------------------------------------------ Garde-fous santé
@@ -161,9 +183,12 @@ export interface SessionTemplate {
 
 // ------------------------------------------------------------------ Planning
 
-/** `groupes` : rotation par groupe musculaire (style `par-groupe`, 3 à 6 séances). */
+/**
+ * `groupes` : rotation par groupe musculaire (style `par-groupe`, 3 à 6 séances) ; `programme` :
+ * semaine d'un programme prêt à l'emploi.
+ */
 export type SplitName =
-  'full-body' | 'haut-bas' | 'ppl' | 'ppl-haut-bas' | 'haut-bas-full' | 'groupes';
+  'full-body' | 'haut-bas' | 'ppl' | 'ppl-haut-bas' | 'haut-bas-full' | 'groupes' | 'programme';
 
 /** Répartition retenue : un type de séance par jour d'entraînement. */
 export interface SplitAssignment {

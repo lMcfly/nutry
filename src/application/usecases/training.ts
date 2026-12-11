@@ -1,7 +1,13 @@
 import { daysBetween, startOfWeek, isIsoDate } from '@domain/shared';
 import type { IsoDate } from '@domain/shared';
 import {
+  ADDED_SESSION_KINDS,
   ACTIVITY_SUGGESTION_SNOOZE_DAYS,
+  personalRecord,
+  planProgramWeek,
+  programById,
+  programWeekOf,
+  programWeeks,
   suggestActivityLevel,
   weeklyTrainingMinutes,
   ALWAYS_AVAILABLE_EQUIPMENT,
@@ -53,6 +59,9 @@ import {
   validateTrainingInput,
 } from '@domain/training';
 import type {
+  PersonalRecord,
+  ProgramId,
+  SessionKind,
   CustomSessionResult,
   CustomSessionSpec,
   EffortFeeling,
@@ -196,6 +205,21 @@ export interface TrainingWeekView {
   readonly families: readonly EquipmentFamily[];
   /** Style appliqué cette semaine. */
   readonly style: ProgramStyle;
+  /** Programme prêt à l'emploi suivi : il remplace le planning automatique. */
+  readonly program?: ProgramStatus;
+}
+
+/** Où en est le programme suivi. */
+export interface ProgramStatus {
+  readonly id: ProgramId;
+  readonly title: string;
+  /** Semaine en cours (1 à `weeks`). */
+  readonly week: number;
+  readonly weeks: number;
+  /** Terminé : dernière semaine passée, ou toutes ses séances faites. Célébration, puis suite. */
+  readonly finished: boolean;
+  /** Programme suggéré ensuite. */
+  readonly next: { readonly id: ProgramId; readonly title: string };
 }
 
 export type TrainingWeekResult = NoProfile | SportInactive | TrainingWeekView | TrainingFailure;
@@ -216,9 +240,15 @@ export interface TrainingSessionView {
   /** Tous les exercices principaux sont faits : on peut proposer « Terminer ». */
   readonly complete: boolean;
   readonly disclaimer: string;
+  /** Dernière charge utilisée sur chaque exercice de la séance (séances passées), en kg. */
+  readonly lastLoads: Readonly<Record<string, number>>;
 }
 
-export type ActiveSessionView = TrainingSessionView & { readonly log: SessionLog };
+export type ActiveSessionView = TrainingSessionView & {
+  readonly log: SessionLog;
+  /** Record personnel battu par la série qui vient d'être validée (« Nouveau record ! »). */
+  readonly record?: PersonalRecord;
+};
 
 export type TrainingSessionResult =
   NoProfile | SportInactive | TrainingSessionView | TrainingUnavailable | TrainingFailure;
@@ -287,6 +317,8 @@ export interface TrainingHistoryView {
   /** Du plus récent au plus ancien. */
   readonly entries: readonly SessionHistoryEntry[];
   readonly sessionsCompleted: number;
+  /** Noms des exercices cités (détail des séries). */
+  readonly exerciseNames: Readonly<Record<string, string>>;
 }
 
 export interface SportRewardsView {
@@ -430,7 +462,7 @@ export interface TrainingUseCases {
 
 // ---------------------------------------------------------------------------- Contexte
 
-interface TrainingContext {
+export interface TrainingContext {
   readonly profile: Profile;
   readonly training: TrainingProfile;
   readonly catalog: readonly Exercise[];
@@ -456,7 +488,7 @@ export async function trainingDaysFor(ports: AppPorts): Promise<readonly DayInde
   }
 }
 
-async function loadContext(ports: AppPorts): Promise<Loaded> {
+export async function loadContext(ports: AppPorts): Promise<Loaded> {
   const [profile, training] = await Promise.all([
     ports.profiles.get(),
     ports.training.getProfile(),
@@ -476,7 +508,7 @@ async function loadContext(ports: AppPorts): Promise<Loaded> {
   };
 }
 
-const equipmentOf = (training: TrainingProfile) => [
+export const equipmentOf = (training: TrainingProfile) => [
   ...new Set([...training.equipment, ...ALWAYS_AVAILABLE_EQUIPMENT]),
 ];
 
@@ -495,9 +527,14 @@ function eligibilityFor(
   };
 }
 
+const ADDED: readonly SessionKind[] = ADDED_SESSION_KINDS;
+/** Séance ajoutée par la personne (composée ou express) : gardée quand la semaine se régénère. */
+export const isAddedKind = (kind: SessionKind): boolean => ADDED.includes(kind);
+
 /**
  * L'exercice d'un créneau existe encore et passe les filtres durs actuels. Une séance composée
- * (`perso`) a son propre matériel (les puces du moment) : seuls les garde-fous comptent.
+ * (`perso`) ou express a son propre matériel (les puces du moment, ou rien) : seuls les
+ * garde-fous comptent. Une séance de programme passe aussi par le filtre de son schéma.
  */
 function isItemUsable(
   ctx: TrainingContext,
@@ -507,7 +544,7 @@ function isItemUsable(
 ): boolean {
   const exercise = ctx.byId.get(item.exerciseId);
   if (exercise === undefined) return false;
-  if (session.kind === 'perso') {
+  if (isAddedKind(session.kind)) {
     return isExerciseSafe(exercise, {
       level: ctx.training.level,
       safety: ctx.safety,
@@ -536,7 +573,7 @@ function keptCustomSessions(
   avoided: readonly string[],
 ): PlannedSession[] {
   return (stored?.sessions ?? [])
-    .filter((session) => session.kind === 'perso')
+    .filter((session) => isAddedKind(session.kind))
     .map((session) => ({
       ...session,
       warmup: session.warmup.filter((item) => isItemUsable(ctx, session, item, avoided)),
@@ -547,10 +584,54 @@ function keptCustomSessions(
 }
 
 /** Séances triées par jour (programme d'abord, puis séances composées dans leur ordre). */
-const byDay = (a: PlannedSession, b: PlannedSession): number =>
-  a.dayIndex - b.dayIndex || (a.kind === 'perso' ? 1 : 0) - (b.kind === 'perso' ? 1 : 0);
+export const byDay = (a: PlannedSession, b: PlannedSession): number =>
+  a.dayIndex - b.dayIndex || (isAddedKind(a.kind) ? 1 : 0) - (isAddedKind(b.kind) ? 1 : 0);
 
-async function ensureWeek(
+/** Programme suivi encore en cours cette semaine (pas encore arrivé à son terme). */
+function runningProgram(training: TrainingProfile, weekStart: IsoDate) {
+  const active = training.program;
+  if (!active) return undefined;
+  const program = programById(active.id);
+  return programWeekOf(active, weekStart) <= programWeeks(program)
+    ? { active, program }
+    : undefined;
+}
+
+/**
+ * Où en est le programme suivi : sa semaine, et s'il est terminé (semaine au-delà du terme, ou
+ * dernière semaine dont toutes les séances du programme sont faites).
+ */
+export function programStatusOf(
+  training: TrainingProfile,
+  plan: SavedTrainingPlan,
+  weekLogs: readonly SessionLog[],
+): ProgramStatus | undefined {
+  const active = training.program;
+  if (!active) return undefined;
+  const program = programById(active.id);
+  const weeks = programWeeks(program);
+  const week = programWeekOf(active, plan.weekStart);
+  const done = new Set(weekLogs.filter((l) => l.status === 'terminee').map((l) => l.sessionId));
+  const programSessions = plan.sessions.filter((s) => s.kind === 'programme');
+  const lastWeekDone =
+    week === weeks &&
+    programSessions.length > 0 &&
+    programSessions.every((session) => done.has(session.id));
+  const next = programById(program.next);
+  return {
+    id: program.id,
+    title: program.title,
+    week: Math.min(Math.max(week, 1), weeks),
+    weeks,
+    finished: week > weeks || lastWeekDone,
+    next: { id: next.id, title: next.title },
+  };
+}
+
+const programField = (status: ProgramStatus | undefined) =>
+  status === undefined ? {} : { program: status };
+
+export async function ensureWeek(
   ports: AppPorts,
   ctx: TrainingContext,
 ): Promise<{ readonly plan: SavedTrainingPlan; readonly origin: PlanOrigin }> {
@@ -566,7 +647,7 @@ async function ensureWeek(
   if (stored && stored.constraintsKey === key && isPlanUsable(stored, ctx, avoided)) {
     return { plan: stored, origin: 'stored' };
   }
-  const generated = planTrainingWeek({
+  const input = {
     weekStart,
     profile: ctx.profile,
     training: ctx.training,
@@ -574,7 +655,10 @@ async function ensureWeek(
     logs,
     painReports,
     today,
-  });
+  };
+  // Un programme suivi remplace le planning automatique, jusqu'à son terme.
+  const running = runningProgram(ctx.training, weekStart);
+  const generated = running ? planProgramWeek({ ...input, ...running }) : planTrainingWeek(input);
   const plan: SavedTrainingPlan = {
     ...generated,
     sessions: [...generated.sessions, ...keptCustomSessions(stored, ctx, avoided)].sort(byDay),
@@ -610,18 +694,48 @@ function exercisesOf(
   return result;
 }
 
+/** Dernière charge utilisée (série faite et chargée) sur chacun de ces exercices. */
+function lastLoadsOf(
+  logs: readonly SessionLog[],
+  exerciseIds: ReadonlySet<string>,
+  exceptLogId: string,
+): Record<string, number> {
+  const ordered = [...logs]
+    .filter((log) => log.id !== exceptLogId)
+    .sort((a, b) => (a.date === b.date ? (a.id < b.id ? -1 : 1) : a.date < b.date ? -1 : 1));
+  const result: Record<string, number> = {};
+  for (const log of ordered) {
+    for (const exercise of log.exercises) {
+      if (!exerciseIds.has(exercise.exerciseId)) continue;
+      const loads = exercise.sets
+        .filter((set) => (exercise.done || set.done) && set.loadKg !== undefined && set.loadKg > 0)
+        .map((set) => set.loadKg as number);
+      const last = loads.at(-1);
+      if (last !== undefined) result[exercise.exerciseId] = last;
+    }
+  }
+  return result;
+}
+
 function sessionView(
   ctx: TrainingContext,
   plan: SavedTrainingPlan,
   session: PlannedSession,
   log: SessionLog | undefined,
+  allLogs: readonly SessionLog[] = [],
 ): TrainingSessionView {
+  const exercises = exercisesOf(ctx, { ...plan, sessions: [session] }, log ? [log] : []);
   return {
     status: 'ready',
     weekStart: plan.weekStart,
     session,
     log,
-    exercises: exercisesOf(ctx, { ...plan, sessions: [session] }, log ? [log] : []),
+    exercises,
+    lastLoads: lastLoadsOf(
+      allLogs,
+      new Set(Object.keys(exercises)),
+      sessionLogId(plan.weekStart, session.id),
+    ),
     completion: log
       ? sessionCompletion(session, log)
       : {
@@ -780,6 +894,8 @@ export function createTrainingUseCases(
         readonly plan: SavedTrainingPlan;
         readonly session: PlannedSession;
         readonly log: SessionLog | undefined;
+        /** Tous les journaux (dernières charges, records). */
+        readonly logs: readonly SessionLog[];
       };
 
   async function open({ weekStart, sessionId }: SessionRef): Promise<Opened> {
@@ -788,8 +904,9 @@ export function createTrainingUseCases(
     const plan = await planOf(loaded.ctx, weekStart);
     const session = plan?.sessions.find((s) => s.id === sessionId);
     if (!plan || !session) return unavailable(TRAINING_MESSAGES.unavailable);
-    const log = await ports.sessionLogs.get(sessionLogId(plan.weekStart, session.id));
-    return { status: 'ready', ctx: loaded.ctx, plan, session, log };
+    const logs = await ports.sessionLogs.listAll();
+    const log = logs.find((l) => l.id === sessionLogId(plan.weekStart, session.id));
+    return { status: 'ready', ctx: loaded.ctx, plan, session, log, logs };
   }
 
   /** Comme `open`, pour les cas d'usage qui exigent une séance commencée. */
@@ -810,7 +927,10 @@ export function createTrainingUseCases(
   const active = (
     opened: Extract<Opened, { status: 'ready' }>,
     log: SessionLog,
-  ): ActiveSessionView => ({ ...sessionView(opened.ctx, opened.plan, opened.session, log), log });
+  ): ActiveSessionView => ({
+    ...sessionView(opened.ctx, opened.plan, opened.session, log, opened.logs),
+    log,
+  });
 
   const hasSlot = (log: SessionLog, slotId: string): boolean =>
     log.exercises.some((exercise) => exercise.slotId === slotId);
@@ -889,6 +1009,7 @@ export function createTrainingUseCases(
       disclaimer: TRAINING_DISCLAIMER,
       families: familiesOfEquipment(ctx.training.equipment),
       style: effectiveStyle(ctx.profile, ctx.training),
+      ...programField(programStatusOf(ctx.training, plan, weekLogs)),
     };
   };
 
@@ -1009,7 +1130,7 @@ export function createTrainingUseCases(
       run('load', async (): Promise<TrainingSessionResult> => {
         const opened = await open(input);
         if (opened.status !== 'ready') return opened;
-        return sessionView(opened.ctx, opened.plan, opened.session, opened.log);
+        return sessionView(opened.ctx, opened.plan, opened.session, opened.log, opened.logs);
       }),
 
     startSession: (input) =>
@@ -1036,7 +1157,19 @@ export function createTrainingUseCases(
         if (!clean) return unavailable(TRAINING_MESSAGES.invalidSet);
         const log = logSetInSession(opened.log, slotId, clean);
         await ports.sessionLogs.save(log);
-        return active(opened, log);
+        // Record personnel : comparé aux AUTRES séances (jamais à la première fois).
+        const exerciseId = log.exercises.find((e) => e.slotId === slotId)?.exerciseId ?? '';
+        const exercise = opened.ctx.byId.get(exerciseId);
+        const record =
+          clean.done && exercise
+            ? personalRecord(
+                opened.logs.filter((l) => l.id !== log.id),
+                exercise.id,
+                exercise.measure,
+                clean,
+              )
+            : undefined;
+        return record ? { ...active(opened, log), record } : active(opened, log);
       }),
 
     markExerciseDone: ({ slotId, ...ref }) =>
@@ -1185,9 +1318,20 @@ export function createTrainingUseCases(
         ports.sessionLogs.listAll(),
         ports.training.listPlans(),
       ]);
+      let catalog: readonly Exercise[] = [];
+      try {
+        catalog = await ports.exercises.getExercises();
+      } catch {
+        // Sans fiches, l'historique reste lisible (exercices sans nom).
+      }
+      const entries = sessionHistory(logs, plans);
+      const cited = new Set(entries.flatMap((e) => e.exercises.map((x) => x.exerciseId)));
       return {
-        entries: sessionHistory(logs, plans),
+        entries,
         sessionsCompleted: completedSessionCount(logs),
+        exerciseNames: Object.fromEntries(
+          catalog.filter((e) => cited.has(e.id)).map((e) => [e.id, e.name]),
+        ),
       };
     },
 

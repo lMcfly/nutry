@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import type {
   CompanionView,
   ExerciseBody,
@@ -11,13 +11,14 @@ import { DEFAULT_LOOK } from '@domain/companion';
 import type { DayIndex } from '@domain/mealplan';
 import type { Sex } from '@domain/profile';
 import { daysBetween } from '@domain/shared';
-import { TRAINING_DISCLAIMER, TRAINING_INVITATION } from '@domain/training';
+import { PROGRAM_IDS, TRAINING_DISCLAIMER, TRAINING_INVITATION } from '@domain/training';
 import type {
   CycleInfo,
   EquipmentFamily,
   Exercise,
   MuscleGroup,
   PlannedSession,
+  ProgramId,
 } from '@domain/training';
 import { useDependencies } from '../app/dependencies';
 import { Button, ButtonLink } from '../components/Button';
@@ -34,6 +35,7 @@ import {
   MoreIcon,
   PlayIcon,
   SettingsIcon,
+  TargetIcon,
 } from '../components/icons';
 import { ListGroup, ListRow } from '../components/ListRow';
 import { Notice } from '../components/Notice';
@@ -47,6 +49,7 @@ import { useCompanion } from '../features/companion/useCompanion';
 import { ExerciseThumb } from '../features/training/ExerciseThumb';
 import { FamilyChips } from '../features/training/FamilyChips';
 import { LibraryView } from '../features/training/LibraryView';
+import { ProgramsView } from '../features/training/ProgramsView';
 import { SportSwitch } from '../features/training/SportSwitch';
 import type { SportView } from '../features/training/SportSwitch';
 import type { BodyId } from '../features/training/figure/body';
@@ -107,6 +110,10 @@ export function SportPage() {
   const toast = useToast();
   const [params] = useSearchParams();
   const asked = params.get('vue');
+  const askedProgram = params.get('programme');
+  const programToOpen = (PROGRAM_IDS as readonly string[]).includes(askedProgram ?? '')
+    ? (askedProgram as ProgramId)
+    : undefined;
   const load = useCallback(async (): Promise<SportData> => {
     const [week, profile] = await Promise.all([
       getTrainingWeek(),
@@ -128,7 +135,7 @@ export function SportPage() {
   const week = data?.week;
   const ready = week?.status === 'ready' ? week : undefined;
   const view: SportView =
-    asked === 'exercices' || asked === 'semaine'
+    asked === 'exercices' || asked === 'semaine' || asked === 'programmes'
       ? asked
       : ready && hasSessionToday(ready)
         ? 'semaine'
@@ -165,7 +172,22 @@ export function SportPage() {
   return (
     <Page
       title="Sport"
-      subtitle={ready && view === 'semaine' ? cycleText(ready.plan.cycle) : undefined}
+      subtitle={
+        ready && view === 'semaine' ? (
+          ready.program && !ready.program.finished ? (
+            <Link
+              to={`/sport?vue=programmes&programme=${ready.program.id}`}
+              className={styles.programBanner}
+              data-testid="program-banner"
+            >
+              Programme : {ready.program.title} · Semaine {ready.program.week} sur{' '}
+              {ready.program.weeks}
+            </Link>
+          ) : (
+            cycleText(ready.plan.cycle)
+          )
+        ) : undefined
+      }
       actions={
         ready && (
           <RoundIconButton
@@ -218,6 +240,17 @@ export function SportPage() {
           }}
         />
       )}
+      {ready && view === 'programmes' && (
+        <ProgramsView
+          body={body}
+          onLaunch={openSession}
+          openProgram={programToOpen}
+          onProgramChanged={() => {
+            void navigate('/sport?vue=semaine', { replace: true });
+            reload();
+          }}
+        />
+      )}
       {ready && view === 'semaine' && (
         <SportWeek
           week={ready}
@@ -226,6 +259,7 @@ export function SportPage() {
             setHistoryOpen(true);
           }}
           onOpen={openSession}
+          onProgramEnded={reload}
         />
       )}
 
@@ -291,9 +325,21 @@ export function SportPage() {
           <ListRow
             icon={<CalendarIcon />}
             title="Mes séances"
+            hint="historique et progression"
             onClick={() => {
               setMenuOpen(false);
               setHistoryOpen(true);
+            }}
+          />
+          <ListRow
+            icon={<TargetIcon />}
+            title="Programmes"
+            hint={
+              ready?.program ? `en cours : ${ready.program.title}` : 'guidés, de 4 à 6 semaines'
+            }
+            onClick={() => {
+              setMenuOpen(false);
+              void navigate('/sport?vue=programmes');
             }}
           />
           <ListRow icon={<BookIcon />} title="Crédits exercices" to="/credits-exercices" />
@@ -420,9 +466,11 @@ interface SportWeekProps {
   readonly body: BodyId;
   readonly onHistory: () => void;
   readonly onOpen: (ref: SessionRef) => void;
+  /** Le programme terminé a été clos (célébration) : la semaine se régénère. */
+  readonly onProgramEnded: () => void;
 }
 
-function SportWeek({ week, body, onHistory, onOpen }: SportWeekProps) {
+function SportWeek({ week, body, onHistory, onOpen, onProgramEnded }: SportWeekProps) {
   const { companion } = useCompanion();
   const wide = useMediaQuery(WIDE_QUERY);
   const tablet = useMediaQuery(TABLET_QUERY);
@@ -583,6 +631,9 @@ function SportWeek({ week, body, onHistory, onOpen }: SportWeekProps) {
       </p>
 
       <TutoSheet exercise={tuto.current} body={body} onClose={tuto.close} />
+      {week.program?.finished && (
+        <ProgramDone program={week.program} companion={companion} onEnded={onProgramEnded} />
+      )}
       <Sheet
         open={notesOpen}
         variant="dialog"
@@ -663,7 +714,9 @@ function SessionCard({
               ? ' · séance douce'
               : session.kind === 'perso'
                 ? ' · ma séance'
-                : ''}
+                : session.kind === 'express'
+                  ? ' · séance express'
+                  : ''}
           </p>
           {done && (
             <span className={styles.badgeDone}>
@@ -824,5 +877,91 @@ function RestCard({ companion, dayLabel, isToday, next, onNext }: RestCardProps)
         )}
       </div>
     </section>
+  );
+}
+
+interface ProgramDoneProps {
+  readonly program: NonNullable<TrainingWeekView['program']>;
+  readonly companion: CompanionView | undefined;
+  readonly onEnded: () => void;
+}
+
+/** Fin d'un programme : Nutry fait la fête, puis propose le programme suivant. */
+function ProgramDone({ program, companion, onEnded }: ProgramDoneProps) {
+  const { endProgram, startProgram } = useDependencies();
+  const toast = useToast();
+  const navigate = useNavigate();
+  const [open, setOpen] = useState(true);
+  const [busy, setBusy] = useState(false);
+
+  const finish = async (next: boolean) => {
+    setBusy(true);
+    try {
+      const ended = await endProgram();
+      if (ended.status !== 'ended') {
+        if ('message' in ended) toast.show(ended.message, 'error');
+        return;
+      }
+      if (next) {
+        const started = await startProgram({ id: program.next.id });
+        if (started.status === 'started') {
+          toast.show(`C’est parti pour « ${program.next.title} ».`, 'success');
+        } else {
+          // Programme suivant à confirmer ou grisé : sa fiche dit pourquoi.
+          void navigate(`/sport?vue=programmes&programme=${program.next.id}`);
+        }
+      }
+      setOpen(false);
+      onEnded();
+    } catch {
+      toast.show('Oups, ça n’a pas fonctionné. Réessaie dans un instant.', 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Sheet
+      open={open}
+      variant="dialog"
+      title="Programme terminé !"
+      description={`Tu as mené « ${program.title} » jusqu’au bout. Bravo, Nutry est fier de toi.`}
+      onClose={() => {
+        setOpen(false);
+      }}
+      footer={
+        <div className={styles.doneActions}>
+          <Button
+            block
+            disabled={busy}
+            onClick={() => {
+              void finish(true);
+            }}
+          >
+            Commencer « {program.next.title} »
+          </Button>
+          <Button
+            block
+            variant="ghost"
+            disabled={busy}
+            onClick={() => {
+              void finish(false);
+            }}
+          >
+            Revenir à mon planning
+          </Button>
+        </div>
+      }
+    >
+      <div className={styles.done}>
+        <div className={styles.doneNutry}>
+          <Nutry look={companion?.look ?? DEFAULT_LOOK} mood="joyeux" size="l" />
+        </div>
+        <p className={styles.doneText}>
+          {program.weeks} semaines, séance après séance. Et ensuite ? Je te propose «{' '}
+          {program.next.title} ».
+        </p>
+      </div>
+    </Sheet>
   );
 }

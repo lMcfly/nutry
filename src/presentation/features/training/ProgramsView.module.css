@@ -1,0 +1,411 @@
+/*
+ * Espace « Programmes » : les séances express en bandeau défilant (un toucher pour lancer), puis
+ * la liste des programmes guidés qui défile dans sa carte. La page, elle, ne défile jamais.
+ */
+.view {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-height: 0;
+}
+
+.status {
+  color: var(--color-text-muted);
+}
+
+.heading {
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-bold);
+}
+
+.headingHint {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+}
+
+/* ------------------------------------------------------------------ Séances express */
+
+.express {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.expressScroll {
+  margin-inline: calc(-1 * var(--space-1));
+  padding: 2px var(--space-1) var(--space-1);
+}
+
+.expressList {
+  display: flex;
+  gap: var(--space-2);
+  list-style: none;
+}
+
+.expressCard {
+  display: grid;
+  grid-template-columns: 3.25rem minmax(0, 1fr);
+  grid-template-areas:
+    'thumb title'
+    'thumb meta'
+    'desc desc';
+  align-items: center;
+  column-gap: var(--space-2);
+  row-gap: 2px;
+  width: 12.5rem;
+  min-height: var(--touch-min);
+  padding: var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color var(--duration-fast) var(--ease-out),
+    transform var(--duration-fast) var(--ease-out);
+}
+
+.expressCard:hover {
+  border-color: var(--color-primary);
+}
+
+.expressCard:active {
+  transform: scale(0.98);
+}
+
+.expressCard[data-locked] {
+  border-style: dashed;
+  background: var(--color-surface-alt);
+  color: var(--color-text-muted);
+}
+
+.expressCard[data-locked] .expressThumb {
+  opacity: 0.55;
+}
+
+.expressThumb {
+  grid-area: thumb;
+  width: 3.25rem;
+  height: 3.25rem;
+}
+
+.expressTitle {
+  display: -webkit-box;
+  grid-area: title;
+  align-self: end;
+  overflow: hidden;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-bold);
+  line-height: 1.2;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+.expressMeta {
+  display: flex;
+  grid-area: meta;
+  align-items: center;
+  align-self: start;
+  gap: 4px;
+  color: var(--color-primary);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-medium);
+  white-space: nowrap;
+}
+
+.expressMeta > svg {
+  flex: none;
+}
+
+.expressCard[data-locked] .expressMeta {
+  color: var(--color-text-muted);
+}
+
+.expressDesc {
+  display: -webkit-box;
+  grid-area: desc;
+  margin-top: var(--space-1);
+  overflow: hidden;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+  line-height: 1.3;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+/* ------------------------------------------------------------------ Programmes */
+
+.programs {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-height: 0;
+}
+
+.programsScroll {
+  flex: 1;
+  min-height: 0;
+}
+
+.programList {
+  display: grid;
+  gap: var(--space-2);
+  list-style: none;
+}
+
+.programCard {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: var(--touch-min);
+  padding: var(--space-2) var(--space-3) var(--space-2) var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.programCard:hover {
+  border-color: var(--color-primary);
+}
+
+.programCard[data-active] {
+  border-color: var(--color-primary);
+  background: var(--color-primary-soft);
+}
+
+.programCard[data-locked] {
+  border-style: dashed;
+  background: var(--color-surface-alt);
+  color: var(--color-text-muted);
+}
+
+.programCard[data-locked] .programThumb {
+  opacity: 0.55;
+}
+
+.programThumb {
+  flex: none;
+  width: 4rem;
+  height: 4rem;
+}
+
+.programText {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.programTitle {
+  font-weight: var(--font-weight-bold);
+}
+
+.programMeta {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+}
+
+.programStatus,
+.programLock,
+.programGentle {
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+  font-size: var(--font-size-xs);
+  line-height: 1.3;
+}
+
+.programStatus {
+  color: var(--color-on-primary-soft);
+  font-weight: var(--font-weight-medium);
+}
+
+.programLock {
+  color: var(--color-text);
+}
+
+.programGentle {
+  color: var(--color-primary);
+}
+
+.programStatus > svg,
+.programLock > svg,
+.programGentle > svg {
+  flex: none;
+  margin-top: 1px;
+}
+
+/* Tablette et ordinateur : deux colonnes de programmes. */
+@media (min-width: 768px) and (min-height: 540px) {
+  .programList {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .expressCard {
+    width: 14rem;
+  }
+}
+
+/* ------------------------------------------------------------------ Fiche programme */
+
+.sheet {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.sheetHead {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.sheetThumb {
+  flex: none;
+  width: 6rem;
+  height: 6rem;
+}
+
+.sheetDesc {
+  line-height: 1.45;
+}
+
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  list-style: none;
+}
+
+.facts li {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px var(--space-3);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-alt);
+  font-size: var(--font-size-sm);
+}
+
+.confirm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+}
+
+.confirmText,
+.replaces {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+  line-height: 1.4;
+}
+
+.weeksSection {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.sub {
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-bold);
+}
+
+.weeks {
+  display: flex;
+  flex-direction: column;
+  list-style: none;
+  border-left: 2px solid var(--color-primary-soft);
+}
+
+.week {
+  position: relative;
+  padding: var(--space-2) 0 var(--space-2) var(--space-4);
+}
+
+.week::before {
+  position: absolute;
+  top: calc(var(--space-2) + 0.45em);
+  left: -6px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--color-primary);
+  content: '';
+}
+
+.week[aria-current='step'] {
+  border-radius: var(--radius-md);
+  background: var(--color-primary-soft);
+}
+
+.weekHead {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.weekNumber {
+  font-weight: var(--font-weight-bold);
+}
+
+.weekDose {
+  color: var(--color-primary);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+}
+
+.weekFocus {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.sessions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin-top: var(--space-2);
+  list-style: none;
+}
+
+.sessions li {
+  display: flex;
+  flex-direction: column;
+  font-size: var(--font-size-sm);
+}
+
+.sessionTitle {
+  font-weight: var(--font-weight-medium);
+}
+
+.sessionList {
+  color: var(--color-text-muted);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .expressCard {
+    transition: none;
+  }
+
+  .expressCard:active {
+    transform: none;
+  }
+}

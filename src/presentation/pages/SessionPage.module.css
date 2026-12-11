@@ -264,10 +264,23 @@
   line-height: 1.35;
 }
 
-.timerSkip {
+/* « Passer » reste l'action principale ; « +15 s » la suit, discret, à sa gauche. */
+.timerActions {
+  display: flex;
   grid-area: skip;
   align-self: start;
-  justify-self: stretch;
+  gap: var(--space-2);
+}
+
+.timerMore {
+  flex: none;
+  min-width: var(--touch-min);
+  min-height: var(--touch-min);
+  color: inherit;
+}
+
+.timerSkip {
+  flex: 1;
   min-height: var(--touch-min);
 }
 
@@ -708,5 +721,53 @@
 
   .segment {
     transition: none;
+  }
+}
+
+/* « Nouveau record ! » : Nutry le fête doucement, en haut de l'écran, sans masquer les séries. */
+.record {
+  position: fixed;
+  top: calc(env(safe-area-inset-top, 0px) + var(--space-3));
+  right: 0;
+  left: 0;
+  z-index: var(--z-toast);
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: fit-content;
+  max-width: min(24rem, calc(100vw - 2 * var(--space-4)));
+  margin-inline: auto;
+  padding: var(--space-2) var(--space-4) var(--space-2) var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--color-accent-soft);
+  box-shadow: var(--shadow-md);
+  color: var(--color-on-accent-soft);
+  pointer-events: none;
+  animation: record-in var(--duration-medium) var(--ease-out);
+}
+
+.record > :first-child {
+  flex: none;
+  width: 2.75rem;
+  height: 2.75rem;
+}
+
+.recordText {
+  display: flex;
+  flex-direction: column;
+  font-size: var(--font-size-sm);
+  line-height: 1.25;
+}
+
+@keyframes record-in {
+  from {
+    opacity: 0;
+    transform: translateY(-0.5rem);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .record {
+    animation: none;
   }
 }

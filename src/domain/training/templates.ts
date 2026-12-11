@@ -8,6 +8,7 @@ import {
   type MovementPattern,
   type MuscleGroup,
   type ProgramStyle,
+  type SessionKind,
   type SlotRole,
   type TemplateKind,
   type TrainingLevel,
@@ -241,10 +242,12 @@ export const SESSION_TEMPLATES: Readonly<Record<TemplateKind, SessionTemplate>> 
   },
 };
 
+/** Vrai pour un type de séance tiré d'un gabarit (ni composée, ni programme, ni express). */
+export const isTemplateKind = (kind: SessionKind): kind is TemplateKind =>
+  kind !== 'perso' && kind !== 'programme' && kind !== 'express';
+
 /** Les types de séance tirés d'un gabarit, dans l'ordre de `SESSION_KINDS`. */
-export const TEMPLATE_KINDS: readonly TemplateKind[] = SESSION_KINDS.filter(
-  (kind): kind is TemplateKind => kind !== 'perso',
-);
+export const TEMPLATE_KINDS: readonly TemplateKind[] = SESSION_KINDS.filter(isTemplateKind);
 
 /** Splits candidats par nombre de séances de renforcement, dans l'ordre de préférence. */
 export const SPLIT_CANDIDATES: Readonly<

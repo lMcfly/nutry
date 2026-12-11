@@ -657,7 +657,7 @@ ressembler à celles des grandes salles », « trop de boutons ».
   repos, puis « Exercice suivant » ou « Terminer la séance ») ; actions secondaires en rangée
   discrète d'icônes à libellé court (Tuto, Remplacer, Ça fait mal : douleur en deux touchers) ;
   toucher le mannequin ouvre le tuto ; étapes par glissement ou petites flèches ; répétitions et
-  charge préremplies, modifiables d'un toucher sur la valeur. « +15 s » est retiré. Le Sport garde
+  charge préremplies, modifiables d'un toucher sur la valeur. « +15 s » est retiré (remis ensuite en bouton discret, voir le complément « progression et programmes »). Le Sport garde
   un seul CTA (« Prochaine séance » devient un lien discret).
 
 ## Complément (bibliothèque, séance en trois touchers, style par groupe musculaire)
@@ -813,3 +813,130 @@ d'infos », « repense ça pour que ce soit top ».
   Captures : `sport-bibliotheque*.png`, `sport-groupes.png`, `sport-filtres.png`,
   `sport-muscle.png`, `sport-detail.png`, `tuto.png`, `tuto-ordinateur.png`, et les autres captures
   du Sport régénérées.
+
+## Complément (progression, programmes prêts à l'emploi, séances express)
+
+Demandes de l'utilisateur : remettre « +15 s » pendant le repos, voir sa progression exercice
+par exercice (charge saisie série par série, records), suivre des programmes guidés de 4 à
+6 semaines, lancer des séances courtes en un toucher.
+
+- **Repos** : « +15 s » revient en bouton secondaire discret (fantôme, 44 px) à gauche de
+  « Passer », qui reste l'action principale ; nom accessible « +15 s de repos ». Une série sans
+  repos prescrit (séance express, mouvement doux) ne lance plus de minuteur et n'affiche plus
+  « repos 0 s » ; « Garde la même charge » n'est plus dit d'un exercice sans charge.
+- **Charge série par série** : chaque série garde les répétitions (ou secondes) et la charge
+  réellement utilisées (inchangé). La charge est préremplie avec la série d'avant, sinon la
+  **dernière charge utilisée sur cet exercice** (`TrainingSessionView.lastLoads`), sauf quand
+  le conseil la change exprès (augmenter, alléger, semaine allégée) : la charge conseillée.
+  Pas de la saisie (`LOAD_INPUT_STEP_KG`) : 0,5 kg aux barres, 1 kg aux haltères et à la
+  kettlebell, 5 kg aux machines et à la poulie.
+- **Record personnel** (`personalRecord`, domain) : la série validée dépasse tout ce qui a été
+  fait sur l'exercice dans les AUTRES séances (charge la plus lourde, sinon répétitions, ou
+  durée) ; jamais à la première fois. `logSet` le rend (`ActiveSessionView.record`) et Nutry le
+  fête doucement quatre secondes (« Nouveau record ! 25 kg (avant : 22,5 kg) »), annoncé avec
+  la validation de la série.
+- **Courbes de progression** (`exerciseProgress.ts`, pur et testé) : un point par jour de
+  séance (meilleure série du jour), les 16 derniers ; mesure selon l'exercice : charge
+  maximale (exercice chargé, avec les répétitions à cette charge), répétitions (poids du
+  corps) ou durée (gainage…). Chaque point garde le détail des séries, le volume (répétitions ×
+  charge) et la meilleure série. Résumé en écarts absolus, **jamais de pourcentage** :
+  « +2,5 kg depuis le 3 novembre », « 12 → 15 répétitions », « 30 s → 45 s de tenue »,
+  « Stable à 20 kg depuis le … », « Première fois le … ». `mostPracticedExercises` classe les
+  exercices (jours pratiqués, puis le plus récent).
+  - Interface : `ProgressChart`, SVG maison sans librairie (attributs SVG, aucun attribut
+    `style`) : dates en abscisse (écart réel), points reliés (trait de 2 px, couleur primaire),
+    grille discrète aux valeurs extrêmes, dernier point plein et étiqueté. Chaque point est un
+    `role="button"` (cible de 28 px, flèches gauche et droite, Entrée) qui montre le détail des
+    séries du jour (« Série 1 : 12 × 20 kg · Série 2 : 10 × 22,5 kg · volume 465 kg ») ; un
+    tableau caché (`visually-hidden`) donne les mêmes valeurs aux lecteurs d'écran.
+    `Sparkline` (décorative) dans la liste.
+  - « Mes séances » : section « Ma progression » (cinq exercices les plus pratiqués, résumé et
+    mini-courbe, un toucher ouvre la courbe) ; chaque séance passée se déplie sur le détail
+    de ses séries (`SessionHistoryEntry.exercises`, noms dans `TrainingHistoryView.exerciseNames`).
+  - Tuto d'un exercice déjà pratiqué : onglet « Progrès » au téléphone, section « Ma
+    progression » sur grand écran (`getExerciseProgress`).
+- **Programmes prêts à l'emploi** (`programs.catalog.ts`, `programs.ts`) : suite de semaines ×
+  séances. Chaque séance type liste des créneaux `{ exercice du catalogue, schéma, rôle }` ; les
+  séances tournent d'une semaine à l'autre (A, B, A puis B, A, B) ; chaque semaine a sa dose
+  (séries, répétitions, secondes tenues, cardio, repos) et un repère (« Une série de plus »).
+
+  | Programme               | Semaines | Séances | Matériel                 | Niveau        | Doux |
+  | ----------------------- | -------- | ------- | ------------------------ | ------------- | ---- |
+  | Débuter en 4 semaines   | 4        | 3       | sans                     | débutant      | oui  |
+  | Remise en forme 20 min  | 4        | 3       | sans                     | débutant      | non  |
+  | Fessiers et jambes      | 6        | 3       | sans                     | intermédiaire | non  |
+  | Dos sans douleur        | 5        | 3       | sans                     | débutant      | oui  |
+  | Mobilité au quotidien   | 4        | 3       | sans                     | débutant      | oui  |
+  | Haut du corps en salle  | 6        | 2       | machines, petit matériel | intermédiaire | non  |
+  | Reprise après grossesse | 6        | 3       | sans                     | débutant      | oui  |
+  - **Suivi** : `TrainingProfile.program` (`{ id, startedOn (lundi), confirmed? }`) ; tant
+    qu'il dure, `planProgramWeek` REMPLACE `planTrainingWeek` (séances `kind: 'programme'`,
+    identifiants `g<jour>`, `split: 'programme'`, cycle = semaine du programme sur sa durée).
+    L'empreinte gagne `pg=<id>@<lundi>` (seulement s'il y a un programme : les empreintes
+    d'avant ne bougent pas). Semaine du programme = semaines écoulées depuis le lundi de départ
+    - 1. Terminé : semaine au-delà du terme, ou dernière semaine dont toutes les séances du
+         programme sont faites. Au-delà du terme, le planning automatique reprend de lui-même.
+         `endProgram` quitte (retour au planning automatique) ou clôt (programme terminé : il
+         rejoint `completedPrograms`). Séances composées et express gardées à la régénération.
+  - **Garde-fous** : chaque créneau passe par `resolveProgramSlot` (filtres durs habituels :
+    schéma, matériel, niveau, étiquettes exclues, douleurs ; puis les variantes plus faciles,
+    puis la meilleure alternative sûre du même schéma, muscles communs d'abord). Un programme
+    peut exclure des étiquettes de plus (reprise après grossesse : impact, haute intensité,
+    enroulement du buste, charge axiale). Dose : plancher de répétitions des garde-fous, repos
+    plancher d'une intensité modérée, charge de la double progression (`prescribe`). Plafond
+    de volume du niveau de la personne : on retire d'abord une série aux créneaux qui en ont
+    plusieurs (le moins prioritaire d'abord), un créneau seulement s'ils sont tous à une
+    série. Jours : ceux du profil s'ils sont aussi nombreux et respectent les 48 h, sinon les
+    jours par défaut (espacés).
+  - **Programmes grisés** (`programAvailability`, la raison s'affiche) : reprise après
+    grossesse réservée (homme, ou grossesse en cours : « il t'attendra ») ; pendant la
+    grossesse ou juste après une naissance, seuls les programmes doux ; 70 ans et plus ou
+    condition de santé : rien au-dessus du niveau débutant, ni plus de séances que le plafond ;
+    matériel manquant (« Il te faut : machines, petit matériel »). La reprise après grossesse
+    est ouverte d'office en post-partum, **sur confirmation** sinon (interrupteur « C'est ma
+    situation, et j'ai eu le feu vert »), avec le rappel bien visible : « Attends le feu vert
+    de ta sage-femme ou de ton médecin, en général après la visite postnatale. » Plancher
+    pelvien et transverse d'abord (rentrée de ventre à chaque séance, consigne « contracte le
+    périnée en soufflant »), sans impact ni crunch.
+  - **Interface** : sélecteur à trois espaces « Exercices · Programmes · Ma semaine »
+    (`/sport?vue=programmes`, `&programme=<id>` ouvre une fiche ; « ⋯ › Programmes » aussi).
+    Cartes avec mannequin de couverture, semaines, séances par semaine, niveau, matériel,
+    « Tout en douceur », « En cours · Semaine 2 sur 4 », « Déjà terminé », raison du grisé ;
+    fiche plein écran : description, repères, rappel, confirmation, « Semaine après semaine »
+    (dose et repère de chaque semaine, séances de la semaine 1 avec les exercices adaptés au
+    profil), « Commencer » ou « Quitter le programme ». « Ma semaine » remplace le sous-titre
+    du cycle par le bandeau « Programme : Débuter en 4 semaines · Semaine 2 sur 4 », qui ouvre
+    la fiche. À la fin, Nutry saute de joie (« Programme terminé ! ») et propose le programme
+    suivant (`next`) ou le retour au planning.
+
+- **Séances express** (`express.ts`) : dix séances courtes (Réveil musculaire 5 min, Pause
+  bureau 7, Étirements du soir 10, Abdos et gainage 10, Cardio doux 12, Jambes express 15,
+  Haut du corps express 15, Spécial dos 10, Séance devant la télé 10, Avant de courir 6), sans
+  matériel, avec mannequin de couverture, durée, niveau et une ligne de description. Exercices
+  du catalogue avec leurs doses, résolus comme les programmes (« Cardio doux » exclut l'impact,
+  « Abdos et gainage » l'enroulement du buste) ; grisées avec leur raison : « Avant de courir »
+  quand l'impact est exclu, matériel manquant, ou moins de la moitié des exercices adaptés.
+  Un toucher (`startExpressSession`) ajoute la séance à aujourd'hui (`kind: 'express'`,
+  `e1`, `e2`…, 7 par semaine au plus) et ouvre la séance guidée existante (garde-fous à lire
+  d'abord s'il y en a) ; terminée, elle compte comme les autres pour la série, les graines et
+  les accessoires de Nutry. Pas de règle des 48 h pour elles (courtes, surtout mobilité), écart
+  assumé. Durée affichée : celle annoncée ; l'estimation reste à ×0,6–×1,35 (testé).
+- **Persistance** : aucune nouvelle table ni version Dexie (le programme suivi vit dans le
+  profil sportif, singleton existant) ; `SNAPSHOT_SCHEMA_VERSION` inchangé (champs
+  facultatifs : un export d'avant reste valide). Zod : `program` (`PROGRAM_IDS`, lundi, pas
+  après l'export), `completedPrograms` (200 au plus), `SESSION_KINDS` gagne `programme` et
+  `express`, `SplitName` gagne `programme`, `BACKUP_LIMITS.sessionsPerWeek` passe à 21.
+- **Tests** : `exerciseProgress.test.ts` (mesures, résumés, détail, volume, records, ordre),
+  `programs.test.ts` (catalogue, disponibilité, résolution, jours, et propriétés : tous les
+  programmes × huit profils santé × trois niveaux × chaque semaine — aucun exercice
+  contre-indiqué, 48 h, volume sous le plafond, plancher de répétitions, séances non vides,
+  déterminisme), `express.test.ts` (toutes les séances × profils santé × niveaux),
+  `exercises.programs.test.ts` (vrai catalogue : exercices cités et schémas, programmes ×
+  profils × niveaux × cadres × semaines, séances express et durées), `trainingPrograms.test.ts`
+  (cas d'usage : liste, suivi, semaines, fin, garde-fous, express et série de Nutry, dernières
+  charges, records, courbes, historique), `sportBackup.test.ts` (aller-retour et refus),
+  `ProgressChart.test.tsx`, `SessionPage.test.tsx` (+15 s). E2E `sport-programmes.spec.ts`
+  (+15 s, courbe dans Mes séances et dans le tuto, choix et suivi d'un programme, bandeau,
+  quitter, séance express) ; `sans-scroll` couvre Programmes, la fiche et « Ma semaine » avec
+  un programme. Captures : `programmes.png`, `programme.png`, `progression.png`,
+  `seances-express.png`, `sport-programme-semaine.png`, et les captures du Sport régénérées.

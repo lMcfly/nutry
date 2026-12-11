@@ -10,11 +10,12 @@ import type {
   SportRewardsView,
 } from '@application/usecases';
 import type { Sex } from '@domain/profile';
-import { EFFORT_FEELINGS } from '@domain/training';
+import { EFFORT_FEELINGS, isLoadedExercise } from '@domain/training';
 import type {
   EffortFeeling,
   Exercise,
   ExerciseLog,
+  PersonalRecord,
   PlannedExercise,
   SetLog,
   SportAccessoryUnlock,
@@ -41,12 +42,14 @@ import { Swipeable } from '../components/Swipeable';
 import { useToast } from '../components/Toast';
 import { useCompanionRefresh } from '../features/companion/Celebration';
 import { Nutry } from '../features/companion/Nutry';
+import { useCompanion } from '../features/companion/useCompanion';
 import { AlternativesSheet } from '../features/training/AlternativesSheet';
 import type { BodyId } from '../features/training/figure/body';
 import { ExerciseFigure } from '../features/training/figure/ExerciseFigure';
 import { figureOf } from '../features/training/figure/exerciseFigure';
 import { bodyFor, figureMuscles, setsSpoken, setsText } from '../features/training/format';
 import { SetTracker } from '../features/training/SetTracker';
+import { recordText } from '../features/training/progressFormat';
 import { TimerRing } from '../features/training/TimerRing';
 import { TutoSheet } from '../features/training/TutoSheet';
 import { useRestTimer } from '../features/training/useRestTimer';
@@ -197,6 +200,9 @@ function SessionShell({
   );
 }
 
+/** Durée d'affichage du « Nouveau record ! » (millisecondes). */
+const RECORD_SHOWN_MS = 4_000;
+
 interface ActiveSessionProps {
   readonly initial: ActiveSessionView;
   readonly body: BodyId;
@@ -210,6 +216,18 @@ function ActiveSession({ initial, body }: ActiveSessionProps) {
   const [view, setView] = useState<ActiveSessionView>(initial);
   const [busy, setBusy] = useState(false);
   const [announcement, setAnnouncement] = useState('');
+  /** Record personnel battu : Nutry le fête doucement quelques secondes. */
+  const [record, setRecord] = useState<PersonalRecord | undefined>();
+  const { companion: nutry } = useCompanion();
+  useEffect(() => {
+    if (!record) return undefined;
+    const id = setTimeout(() => {
+      setRecord(undefined);
+    }, RECORD_SHOWN_MS);
+    return () => {
+      clearTimeout(id);
+    };
+  }, [record]);
   const tuto = useTutoTransition<Exercise>();
   const figureRef = useRef<HTMLDivElement>(null);
   const [replacing, setReplacing] = useState<PlannedExercise | undefined>();
@@ -341,12 +359,19 @@ function ActiveSession({ initial, body }: ActiveSessionProps) {
 
   const onLogSet = (set: SetLog) => {
     void act(async () => {
-      const ok = apply(await deps.logSet({ ...ref, slotId, set }));
+      const result = await deps.logSet({ ...ref, slotId, set });
+      const ok = apply(result);
       if (!ok) return;
+      const beaten = result.status === 'ready' ? result.record : undefined;
+      if (beaten) setRecord(beaten);
       if (set.done) {
-        rest.start(prescription.restSeconds);
+        if (prescription.restSeconds > 0) rest.start(prescription.restSeconds);
         setAnnouncement(
-          `Série ${set.index + 1} validée. Repos de ${formatSeconds(prescription.restSeconds)}.`,
+          `${beaten ? `${recordText(beaten)}. ` : ''}Série ${set.index + 1} validée.${
+            prescription.restSeconds > 0
+              ? ` Repos de ${formatSeconds(prescription.restSeconds)}.`
+              : ''
+          }`,
         );
       } else {
         setAnnouncement(`Série ${set.index + 1} décochée.`);
@@ -432,12 +457,16 @@ function ActiveSession({ initial, body }: ActiveSessionProps) {
     });
   };
 
+  // Séance express ou mouvement doux : « garde la même charge » n'a pas de sens sans charge.
   const loadAdvice =
     step.phase === 'main'
       ? prescription.loadKg !== undefined
         ? `Charge conseillée : ${formatKg(prescription.loadKg)}`
-        : PROGRESSION_ADVICE_LABELS[prescription.advice]
+        : prescription.advice === 'maintiens' && (!exercise || !isLoadedExercise(exercise))
+          ? undefined
+          : PROGRESSION_ADVICE_LABELS[prescription.advice]
       : undefined;
+  const withRest = step.phase === 'main' && prescription.restSeconds > 0;
 
   const showRest = step.phase === 'main' && rest.running;
   const doneSteps = steps.map((s, i) =>
@@ -582,11 +611,11 @@ function ActiveSession({ initial, body }: ActiveSessionProps) {
               <p className={styles.meta}>
                 <span aria-hidden="true">
                   <strong>{setsText(prescription, step.item.unilateral)}</strong>
-                  {step.phase === 'main' && ` · repos ${formatSeconds(prescription.restSeconds)}`}
+                  {withRest && ` · repos ${formatSeconds(prescription.restSeconds)}`}
                 </span>
                 <span className="visually-hidden">
                   {setsSpoken(prescription, step.item.unilateral)}
-                  {step.phase === 'main' && `, repos de ${formatSeconds(prescription.restSeconds)}`}
+                  {withRest && `, repos de ${formatSeconds(prescription.restSeconds)}`}
                 </span>
               </p>
               {loadAdvice !== undefined && <p className={styles.advice}>{loadAdvice}</p>}
@@ -640,6 +669,7 @@ function ActiveSession({ initial, body }: ActiveSessionProps) {
               exercise={exercise}
               planned={step.item}
               log={exerciseLog}
+              lastLoadKg={view.lastLoads[exerciseId]}
               busy={busy}
               onLogSet={onLogSet}
               onAllDone={onAllDone}
@@ -662,9 +692,22 @@ function ActiveSession({ initial, body }: ActiveSessionProps) {
                   </p>
                 )}
               </div>
-              <Button className={styles.timerSkip} onClick={rest.skip}>
-                Passer
-              </Button>
+              <div className={styles.timerActions}>
+                <Button
+                  variant="ghost"
+                  small
+                  className={styles.timerMore}
+                  aria-label="+15 s de repos"
+                  onClick={() => {
+                    rest.add(15);
+                  }}
+                >
+                  +15 s
+                </Button>
+                <Button className={styles.timerSkip} onClick={rest.skip}>
+                  Passer
+                </Button>
+              </div>
             </section>
           )}
 
@@ -712,6 +755,16 @@ function ActiveSession({ initial, body }: ActiveSessionProps) {
       <p className="visually-hidden" aria-live="polite">
         {announcement}
       </p>
+
+      {record && (
+        <div className={styles.record} data-testid="record" aria-hidden="true">
+          {nutry && <Nutry look={nutry.look} mood="joyeux" size="s" />}
+          <p className={styles.recordText}>
+            <strong>Nouveau record{'\u202f'}!</strong>
+            <span>{recordText(record).replace(/^Nouveau record ! /, '')}</span>
+          </p>
+        </div>
+      )}
 
       <TutoSheet exercise={tuto.current} body={body} onClose={tuto.close} />
 

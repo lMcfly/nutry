@@ -1,4 +1,7 @@
 export {
+  ADDED_SESSION_KINDS,
+  EXPRESS_IDS,
+  PROGRAM_IDS,
   ACCESSORY_REP_BONUS,
   ACCESSORY_REST_REDUCTION_SECONDS,
   ACTIVITY_FLOOR_BY_WEEKLY_MINUTES,
@@ -31,6 +34,7 @@ export {
   LIBRARY_GROUPS,
   LOAD_DECREASE_RATIO,
   LOAD_INCREMENT_KG,
+  LOAD_INPUT_STEP_KG,
   MAX_STRENGTH_SESSIONS,
   MAX_STRENGTH_SESSIONS_PROTECTED,
   MIN_RECOVERY_DAYS,
@@ -70,6 +74,8 @@ export type {
   Equipment,
   EquipmentFamily,
   EquipmentSetting,
+  ExpressId,
+  ProgramId,
   ExerciseKind,
   ExerciseMeasure,
   ExerciseTag,
@@ -89,6 +95,8 @@ export type {
   TrainingLevel,
 } from './training.constants';
 export type {
+  ActiveProgram,
+  CompletedProgram,
   CycleInfo,
   Exercise,
   ExerciseLog,
@@ -199,6 +207,7 @@ export {
   cyclicDayGap,
   patternSets,
   sessionsConflict,
+  isTemplateKind,
   templateHeavyGroups,
   templateSlots,
 } from './templates';
@@ -230,5 +239,64 @@ export {
   unlockedSportAccessories,
 } from './rewards';
 export { replaceInPlan } from './replace';
-export type { SessionHistoryEntry } from './history';
+export type { SessionHistoryEntry, SessionHistoryExercise } from './history';
 export { sessionHistory } from './history';
+export type {
+  DoneSet,
+  ExerciseProgress,
+  ExerciseProgressPoint,
+  ExerciseProgressSummary,
+  PersonalRecord,
+  ProgressMetric,
+} from './exerciseProgress';
+export {
+  PROGRESS_RULES,
+  bestSetOf,
+  compareSets,
+  exerciseProgress,
+  mostPracticedExercises,
+  personalRecord,
+  summarizeProgress,
+} from './exerciseProgress';
+export type {
+  PlanProgramWeekInput,
+  ProgramAvailability,
+  ProgramLockReason,
+  ProgramSessionDef,
+  ProgramSlot,
+  ProgramWeek,
+  SlotContext,
+  TrainingProgram,
+} from './programs';
+export {
+  POST_PARTUM_REMINDER,
+  PROGRAM_TEXTS,
+  TRAINING_PROGRAMS,
+  heavyGroupsOf,
+  planProgramWeek,
+  programAvailability,
+  programById,
+  programDays,
+  programExcludedTags,
+  programPrescription,
+  programSafety,
+  programWeekOf,
+  programWeeks,
+  resolveProgramSlot,
+} from './programs';
+export type {
+  ExpressAvailability,
+  ExpressContext,
+  ExpressItem,
+  ExpressSessionDef,
+} from './express';
+export {
+  EXPRESS_SESSIONS,
+  EXPRESS_TEXTS,
+  MAX_EXPRESS_PER_WEEK,
+  buildExpressSession,
+  expressAvailability,
+  expressById,
+  expressMinutes,
+  resolveExpressItems,
+} from './express';

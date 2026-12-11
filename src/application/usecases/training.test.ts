@@ -590,7 +590,11 @@ describe('terminer la séance', () => {
 describe('historique, fiches et crédits', () => {
   it('historique : la séance terminée avec son titre, la plus récente d’abord', async () => {
     const env = await setup();
-    expect(await env.uc.getTrainingHistory()).toEqual({ entries: [], sessionsCompleted: 0 });
+    expect(await env.uc.getTrainingHistory()).toEqual({
+      entries: [],
+      sessionsCompleted: 0,
+      exerciseNames: {},
+    });
     const s = await started(env);
     await env.uc.markExerciseDone({ ...s.ref, slotId: s.slot.slotId });
     await env.uc.completeSession({ ...s.ref, effort: 'correct' });
