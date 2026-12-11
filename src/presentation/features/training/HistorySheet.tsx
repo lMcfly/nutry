@@ -1,7 +1,13 @@
-import { useCallback, useEffect } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import type { ProgressExerciseView } from '@application/usecases';
 import type { SessionHistoryEntry } from '@domain/training';
 import { useDependencies } from '../../app/dependencies';
-import { CheckCircleIcon, TimerIcon } from '../../components/icons';
+import {
+  CheckCircleIcon,
+  ChevronDownIcon,
+  ChevronRightIcon,
+  TimerIcon,
+} from '../../components/icons';
 import { Sheet } from '../../components/Sheet';
 import { useAsync } from '../../hooks/useAsync';
 import {
@@ -13,6 +19,8 @@ import {
   formatDayShort,
   plural,
 } from '../../i18n/labels';
+import { ProgressChart, Sparkline } from './ProgressChart';
+import { setsLine, summaryText } from './progressFormat';
 import styles from './HistorySheet.module.css';
 
 /** Semaines montrées dans la progression (les plus récentes). */
@@ -25,11 +33,17 @@ interface HistorySheetProps {
 
 /** Séances faites, de la plus récente à la plus ancienne, et une progression simple par semaine. */
 export function HistorySheet({ open, onClose }: HistorySheetProps) {
-  const { getTrainingHistory, getSportRewards } = useDependencies();
+  const { getTrainingHistory, getSportRewards, getTrainingProgress } = useDependencies();
   const load = useCallback(async () => {
-    const [history, rewards] = await Promise.all([getTrainingHistory(), getSportRewards()]);
-    return { history, rewards };
-  }, [getTrainingHistory, getSportRewards]);
+    const [history, rewards, progress] = await Promise.all([
+      getTrainingHistory(),
+      getSportRewards(),
+      getTrainingProgress(),
+    ]);
+    return { history, rewards, progress };
+  }, [getTrainingHistory, getSportRewards, getTrainingProgress]);
+  const [curve, setCurve] = useState<ProgressExerciseView | undefined>();
+  const [expanded, setExpanded] = useState<string | undefined>();
   const { state, reload } = useAsync(load);
   useEffect(() => {
     if (open) reload();
@@ -64,6 +78,35 @@ export function HistorySheet({ open, onClose }: HistorySheetProps) {
               <p className={styles.next}>Nutry a tous ses accessoires sportifs, bravo !</p>
             )}
           </section>
+
+          {data.progress.exercises.length > 0 && (
+            <section aria-labelledby="history-progress" className={styles.section}>
+              <h3 id="history-progress" className={styles.heading}>
+                Ma progression
+              </h3>
+              <ul className={styles.list} aria-label="Exercices les plus pratiqués">
+                {data.progress.exercises.map((item) => (
+                  <li key={item.exerciseId} className={styles.progressItem}>
+                    <button
+                      type="button"
+                      className={styles.progressRow}
+                      aria-label={`${item.exercise.name} : ${summaryText(item.summary)}. Voir la courbe`}
+                      onClick={() => {
+                        setCurve(item);
+                      }}
+                    >
+                      <span className={styles.entryText}>
+                        <span className={styles.entryTitle}>{item.exercise.name}</span>
+                        <span className={styles.entryMeta}>{summaryText(item.summary)}</span>
+                      </span>
+                      <Sparkline curve={item} />
+                      <ChevronRightIcon size={18} />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
 
           {weeks.length > 0 && (
             <section aria-labelledby="history-weeks" className={styles.section}>
@@ -100,28 +143,56 @@ export function HistorySheet({ open, onClose }: HistorySheetProps) {
             ) : (
               <ul className={styles.list}>
                 {data.history.entries.map((entry) => (
-                  <li key={entry.id} className={styles.entry}>
-                    <span className={styles.entryIcon} aria-hidden="true">
-                      {entry.status === 'terminee' ? (
-                        <CheckCircleIcon size={22} />
-                      ) : (
-                        <TimerIcon size={22} />
-                      )}
-                    </span>
-                    <span className={styles.entryText}>
-                      <span className={styles.entryTitle}>{entry.title ?? 'Séance'}</span>
-                      <span className={styles.entryMeta}>
-                        {formatDayLong(entry.date)} · {plural(entry.doneSets, 'série')}
-                        {entry.status === 'en-cours' ? ' · en cours' : ''}
+                  <li key={entry.id} className={styles.entryItem}>
+                    <div className={styles.entry}>
+                      <span className={styles.entryIcon} aria-hidden="true">
+                        {entry.status === 'terminee' ? (
+                          <CheckCircleIcon size={22} />
+                        ) : (
+                          <TimerIcon size={22} />
+                        )}
                       </span>
-                    </span>
-                    {entry.effort && (
-                      <span className={styles.effort} title={EFFORT_LABELS[entry.effort]}>
-                        <span aria-hidden="true">{EFFORT_EMOJIS[entry.effort]}</span>
-                        <span className="visually-hidden">
-                          Ressenti : {EFFORT_LABELS[entry.effort]}
+                      <span className={styles.entryText}>
+                        <span className={styles.entryTitle}>{entry.title ?? 'Séance'}</span>
+                        <span className={styles.entryMeta}>
+                          {formatDayLong(entry.date)} · {plural(entry.doneSets, 'série')}
+                          {entry.status === 'en-cours' ? ' · en cours' : ''}
                         </span>
                       </span>
+                      {entry.effort && (
+                        <span className={styles.effort} title={EFFORT_LABELS[entry.effort]}>
+                          <span aria-hidden="true">{EFFORT_EMOJIS[entry.effort]}</span>
+                          <span className="visually-hidden">
+                            Ressenti : {EFFORT_LABELS[entry.effort]}
+                          </span>
+                        </span>
+                      )}
+                      {entry.exercises.length > 0 && (
+                        <button
+                          type="button"
+                          className={styles.expand}
+                          aria-expanded={expanded === entry.id}
+                          aria-controls={`series-${entry.id}`}
+                          aria-label={`Séries de la séance du ${formatDayLong(entry.date)}`}
+                          onClick={() => {
+                            setExpanded((current) => (current === entry.id ? undefined : entry.id));
+                          }}
+                        >
+                          <ChevronDownIcon size={18} />
+                        </button>
+                      )}
+                    </div>
+                    {expanded === entry.id && (
+                      <ul id={`series-${entry.id}`} className={styles.sets} aria-label="Séries">
+                        {entry.exercises.map((exercise) => (
+                          <li key={exercise.exerciseId}>
+                            <span className={styles.setsName}>
+                              {data.history.exerciseNames[exercise.exerciseId] ?? 'Exercice'}
+                            </span>
+                            <span className={styles.setsLine}>{setsLine(exercise.sets)}</span>
+                          </li>
+                        ))}
+                      </ul>
                     )}
                   </li>
                 ))}
@@ -130,6 +201,16 @@ export function HistorySheet({ open, onClose }: HistorySheetProps) {
           </section>
         </div>
       )}
+      <Sheet
+        open={curve !== undefined}
+        variant="dialog"
+        title={curve ? `Progression : ${curve.exercise.name}` : 'Progression'}
+        onClose={() => {
+          setCurve(undefined);
+        }}
+      >
+        {curve && <ProgressChart curve={curve} name={curve.exercise.name} />}
+      </Sheet>
     </Sheet>
   );
 }

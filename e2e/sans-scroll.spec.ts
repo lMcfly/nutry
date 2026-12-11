@@ -363,6 +363,25 @@ for (const viewport of VIEWPORTS) {
       const sheet = page.getByRole('dialog', { name: 'Créer ma séance' });
       await expectFits(page, 'Créer ma séance');
       await expectReachable(sheet.getByRole('button', { name: 'Créer ma séance' }));
+      await page.keyboard.press('Escape');
+
+      // Programmes : séances express et programmes guidés, fiche, puis le bandeau de « Ma semaine ».
+      await showSportSpace(page, 'Programmes');
+      await expect(page.getByRole('region', { name: 'Liste des programmes guidés' })).toBeVisible();
+      await expectFits(page, 'Programmes');
+      await expectReachable(
+        page.getByRole('region', { name: 'Liste des séances express' }).getByRole('button').first(),
+      );
+      await page
+        .getByRole('region', { name: 'Liste des programmes guidés' })
+        .getByRole('button', { name: /^Débuter en 4 semaines/ })
+        .click();
+      const fiche = page.getByRole('dialog', { name: 'Débuter en 4 semaines' });
+      await expectFits(page, 'Fiche programme');
+      await expectReachable(fiche.getByRole('button', { name: 'Commencer', exact: true }));
+      await fiche.getByRole('button', { name: 'Commencer', exact: true }).click();
+      await expect(page.getByTestId('program-banner')).toBeVisible();
+      await expectFits(page, 'Ma semaine avec un programme');
     });
 
     test('Moi avec la suggestion de niveau d’activité et Personnaliser Nutry (onglet Sport) tiennent sans scroll de page', async ({

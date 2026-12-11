@@ -1,0 +1,118 @@
+/* Courbe de progression : une seule série, trait fin, grille discrète, dernier point mis en valeur. */
+.chart {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.caption {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.summary {
+  color: var(--color-text);
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-bold);
+}
+
+.metric {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+}
+
+.svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 12rem;
+  overflow: visible;
+}
+
+.grid {
+  stroke: var(--color-border);
+  stroke-width: 1;
+  stroke-dasharray: 3 4;
+}
+
+.tick {
+  fill: var(--color-text-muted);
+  font-size: 10px;
+}
+
+.line {
+  fill: none;
+  stroke: var(--color-primary);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.pointHit {
+  cursor: pointer;
+  outline: none;
+}
+
+.hit {
+  fill: transparent;
+}
+
+.point {
+  fill: var(--color-surface);
+  stroke: var(--color-primary);
+  stroke-width: 2;
+}
+
+.last {
+  fill: var(--color-primary);
+}
+
+.chosen {
+  stroke: var(--color-text);
+  stroke-width: 2.5;
+}
+
+.pointHit:focus-visible .hit {
+  stroke: var(--color-focus);
+  stroke-width: 2;
+}
+
+.lastLabel {
+  fill: var(--color-text);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.detail {
+  min-height: 2.6em;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+  line-height: 1.35;
+}
+
+.detail strong {
+  color: var(--color-text);
+}
+
+.spark {
+  display: block;
+  width: 5.5rem;
+  height: 2rem;
+  flex: none;
+}
+
+.sparkLine {
+  fill: none;
+  stroke: var(--color-primary);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.sparkDot {
+  fill: var(--color-primary);
+  stroke: var(--color-surface);
+  stroke-width: 1.5;
+}

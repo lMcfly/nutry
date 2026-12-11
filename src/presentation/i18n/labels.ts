@@ -370,6 +370,17 @@ const DATE_FULL = new Intl.DateTimeFormat('fr-FR', {
   timeZone: 'UTC',
 });
 
+const DATE_DAY_MONTH = new Intl.DateTimeFormat('fr-FR', {
+  day: 'numeric',
+  month: 'long',
+  timeZone: 'UTC',
+});
+
+/** « 3 novembre ». */
+export function formatDayMonth(iso: string): string {
+  return DATE_DAY_MONTH.format(toDate(iso));
+}
+
 const toDate = (iso: string): Date => new Date(`${iso.slice(0, 10)}T00:00:00Z`);
 const capitalize = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
 
