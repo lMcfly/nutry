@@ -20,6 +20,8 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: !!process.env['CI'],
   retries: process.env['CI'] ? 2 : 0,
+  // Runner GitHub à 4 cœurs : un worker par cœur (la suite a beaucoup grandi).
+  ...(process.env['CI'] ? { workers: 4 } : {}),
   // En CI : annotations GitHub + rapport HTML (publié comme artefact si un test échoue).
   reporter: process.env['CI'] ? [['github'], ['html', { open: 'never' }]] : 'list',
   use: {
