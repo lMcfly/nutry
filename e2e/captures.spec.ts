@@ -409,14 +409,15 @@ test('captures Sport : bibliothèque, silhouette, muscle, créer une séance', a
 });
 
 /**
- * Maison décorée pour les captures de Chez Nutry (ADR 0016) : niveau 4, objets achetés et
- * placés, quelques succès. Écrite directement dans IndexedDB (table `home`), puis rechargée.
+ * Maison décorée pour les captures de Chez Nutry (ADR 0016) : niveau 6 (la chambre est
+ * ouverte, la salle de bain encore fermée), objets achetés et placés, quelques succès, deux
+ * objets de Noël. Écrite directement dans IndexedDB (table `home`), puis rechargée.
  */
 const DECORATED_HOME = {
-  seeds: 135,
-  lifetimeSeeds: 620,
-  xp: 210,
-  totals: { gestures: 48, quizCorrect: 12, missions: 21, recipesTried: 9 },
+  seeds: 235,
+  lifetimeSeeds: 880,
+  xp: 430,
+  totals: { gestures: 64, quizCorrect: 12, missions: 30, recipesTried: 9 },
   owned: [
     'canape',
     'monstera',
@@ -431,6 +432,9 @@ const DECORATED_HOME = {
     'fauteuil',
     'theiere',
     'chapeau-de-paille',
+    'veilleuse-lune',
+    'couronne-noel',
+    'chaussettes-noel',
   ],
   rooms: {
     salon: {
@@ -443,8 +447,10 @@ const DECORATED_HOME = {
       murs: 'papier-rayures',
       tapis: 'tapis-berbere',
       fenetre: 'fenetre-arrondie',
+      porte: 'couronne-noel',
     },
     cuisine: { etagere: 'theiere', animal: 'chat-plante', 'sol-gauche': 'fauteuil' },
+    chambre: { 'sol-gauche': 'lit-douillet', etagere: 'veilleuse-lune', mur: 'chaussettes-noel' },
   },
   achievements: [
     { id: 'premier-pas', on: '2026-11-20' },
@@ -454,7 +460,7 @@ const DECORATED_HOME = {
     { id: 'quiz-10', on: '2026-11-27' },
     { id: 'niveau-3', on: '2026-11-28' },
   ],
-  seen: { seeds: 620, level: 4, achievements: 6 },
+  seen: { seeds: 880, level: 6, achievements: 6 },
 };
 
 async function decorateHome(page: Page): Promise<void> {
@@ -479,26 +485,54 @@ async function decorateHome(page: Page): Promise<void> {
   );
   await page.reload();
   await dismissQuiz(page);
-  await expect(page.getByTestId('home-room')).toBeVisible();
+  await expect(page.getByTestId('apartment-plan')).toBeVisible();
   await page.waitForTimeout(600);
 }
 
-test('captures Chez Nutry : appartement, boutique, missions, succès, sombre, tablette et ordinateur', async ({
-  page,
-}) => {
-  test.setTimeout(120_000);
+/** Ouvre Chez Nutry (plan) à une heure donnée, en décembre (édition Noël). */
+async function openDecoratedHome(page: Page, time: string): Promise<void> {
+  await page.clock.install({ time: new Date(time) });
   await page.goto('./');
   await completeOnboarding(page);
   await dismissQuiz(page);
   await page.getByRole('link', { name: 'Moi' }).click();
-  await expect(page.getByTestId('home-room')).toBeVisible();
+  await expect(page.getByTestId('apartment-plan')).toBeVisible();
   await page.waitForTimeout(500);
+}
+
+async function enterRoom(page: Page, room: string): Promise<void> {
+  await page.getByRole('button', { name: `${room}, entrer` }).click();
+  await expect(page.getByTestId('home-room')).toBeVisible();
+  await page.waitForTimeout(600);
+}
+
+async function backToPlan(page: Page): Promise<void> {
+  await page.getByTestId('plan-button').click();
+  await expect(page.getByTestId('apartment-plan')).toBeVisible();
+  await page.waitForTimeout(600);
+}
+
+test('captures Chez Nutry : plan, pièces, boutique, missions, succès, Noël, sombre, tablette et ordinateur', async ({
+  page,
+}) => {
+  test.setTimeout(180_000);
+  await openDecoratedHome(page, '2026-12-09T15:00:00');
   await page.screenshot({ path: 'docs/captures/chez-nutry-depart.png' });
   await decorateHome(page);
+  await page.screenshot({ path: 'docs/captures/chez-nutry-plan.png' });
+  await page.getByRole('button', { name: 'Salle de bain, verrouillée, niveau 8' }).click();
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: 'docs/captures/chez-nutry-verrouillee.png' });
+
+  await enterRoom(page, 'Salon');
   await page.screenshot({ path: 'docs/captures/chez-nutry.png' });
 
   await page.getByRole('button', { name: 'Boutique' }).click();
   const shop = page.getByRole('dialog', { name: 'Boutique' });
+  await shop.getByRole('button', { name: /^Sapin de Noël/ }).click();
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: 'docs/captures/chez-nutry-boutique-noel.png' });
+  await shop.getByRole('button', { name: 'Meubles' }).click();
   await shop.getByRole('button', { name: /^Commode en bois/ }).click();
   await page.waitForTimeout(500);
   await page.screenshot({ path: 'docs/captures/chez-nutry-boutique.png' });
@@ -521,44 +555,84 @@ test('captures Chez Nutry : appartement, boutique, missions, succès, sombre, ta
   await page.screenshot({ path: 'docs/captures/chez-nutry-succes.png' });
   await page.keyboard.press('Escape');
 
-  // Pièces : les points de pagination (on peut aussi glisser d'une pièce à l'autre).
-  const rooms = page.getByRole('group', { name: 'Pièces' });
-  await rooms.getByRole('button', { name: 'Cuisine' }).click();
-  await page.waitForTimeout(700);
-  await page.screenshot({ path: 'docs/captures/chez-nutry-cuisine.png' });
-  await rooms.getByRole('button', { name: 'Balcon' }).click();
-  await page.waitForTimeout(700);
-  await page.screenshot({ path: 'docs/captures/chez-nutry-balcon.png' });
-  await rooms.getByRole('button', { name: 'Sport' }).click();
-  await page.waitForTimeout(700);
-  await page.screenshot({ path: 'docs/captures/chez-nutry-salle-de-sport.png' });
-  await rooms.getByRole('button', { name: 'Salon' }).click();
-  await page.waitForTimeout(700);
+  // Pièces voisines : on glisse, ou on repasse par le plan.
+  for (const [room, file] of [
+    ['Cuisine', 'cuisine'],
+    ['Balcon', 'balcon'],
+    ['Salle de sport', 'salle-de-sport'],
+    ['Chambre', 'chambre'],
+  ] as const) {
+    await backToPlan(page);
+    await enterRoom(page, room);
+    await page.screenshot({ path: `docs/captures/chez-nutry-${file}.png` });
+  }
+  await backToPlan(page);
+
+  // Édition Noël : la feuille de l'événement.
+  await page.getByTestId('event-chip').click();
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: 'docs/captures/chez-nutry-noel.png' });
+  await page.keyboard.press('Escape');
 
   await page.emulateMedia({ colorScheme: 'dark' });
   await page.waitForTimeout(400);
+  await page.screenshot({ path: 'docs/captures/chez-nutry-plan-sombre.png' });
+  await enterRoom(page, 'Salon');
   await page.screenshot({ path: 'docs/captures/chez-nutry-sombre.png' });
   await page.emulateMedia({ colorScheme: 'light' });
+  await backToPlan(page);
 
+  await page.setViewportSize({ width: 360, height: 640 });
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: 'docs/captures/chez-nutry-plan-360.png' });
   await page.setViewportSize({ width: 820, height: 1180 });
   await page.waitForTimeout(500);
   await page.screenshot({ path: 'docs/captures/chez-nutry-tablette.png' });
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.waitForTimeout(500);
   await page.screenshot({ path: 'docs/captures/chez-nutry-ordinateur.png' });
+  await enterRoom(page, 'Salon');
+  await page.screenshot({ path: 'docs/captures/chez-nutry-ordinateur-salon.png' });
 });
 
-test('capture Chez Nutry la nuit : Nutry dort, lumières allumées', async ({ page }) => {
-  await page.clock.install({ time: new Date('2026-11-30T23:15:00') });
-  await page.goto('./');
-  await completeOnboarding(page);
-  await dismissQuiz(page);
-  await page.getByRole('link', { name: 'Moi' }).click();
-  await expect(page.getByTestId('home-room')).toBeVisible();
-  await page.waitForTimeout(500);
+test('captures Chez Nutry la nuit : la maison illuminée, Nutry dort', async ({ page }) => {
+  await openDecoratedHome(page, '2026-12-09T23:15:00');
   await decorateHome(page);
+  await page.screenshot({ path: 'docs/captures/chez-nutry-plan-nuit.png' });
+  await enterRoom(page, 'Salon');
   await expect(page.getByRole('button', { name: 'Nutry dort' })).toBeVisible();
   await page.screenshot({ path: 'docs/captures/chez-nutry-nuit.png' });
+});
+
+test('captures Chez Nutry : entrée dans une pièce, en quatre images (zoom de la case)', async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await openDecoratedHome(page, '2026-12-09T17:30:00');
+  await decorateHome(page);
+  await page.screenshot({ path: 'docs/captures/chez-nutry-entree-1.png' });
+  await page.getByRole('button', { name: 'Salon, entrer' }).click();
+  // Le zoom est figé à 30 % puis 65 % de sa durée (520 ms) pour la capture.
+  const freeze = (ms: number) =>
+    page.evaluate((t) => {
+      for (const a of document.getAnimations()) {
+        if (a.effect?.getComputedTiming().iterations === Infinity) continue;
+        a.pause();
+        a.currentTime = t;
+      }
+    }, ms);
+  await freeze(160);
+  await page.waitForTimeout(150);
+  await page.screenshot({ path: 'docs/captures/chez-nutry-entree-2.png' });
+  await freeze(340);
+  await page.waitForTimeout(150);
+  await page.screenshot({ path: 'docs/captures/chez-nutry-entree-3.png' });
+  await page.evaluate(() => {
+    for (const a of document.getAnimations()) a.play();
+  });
+  await expect(page.getByTestId('home-room')).toBeVisible();
+  await page.waitForTimeout(700);
+  await page.screenshot({ path: 'docs/captures/chez-nutry-entree-4.png' });
 });
 
 /** Courses sur quatre tailles : nombre d'articles entièrement visibles et capture. */

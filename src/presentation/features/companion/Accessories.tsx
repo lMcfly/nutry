@@ -325,6 +325,29 @@ function Sweater({ clipId }: AccessoryProps) {
   );
 }
 
+/** Pull de Noël : rouge baie, frise de flocons et petit sapin brodé. */
+function ChristmasSweater({ clipId }: AccessoryProps) {
+  return (
+    <g clipPath={`url(#${clipId})`}>
+      <path d="M10 98 Q60 88 110 98 V130 H10 Z" fill="#c8524a" />
+      <path d="M10 98 Q60 88 110 98 V104 Q60 94 10 104 Z" fill="#f4ede0" />
+      <path d="M10 103 Q60 93 110 103" stroke="#3f7a57" strokeWidth="2" fill="none" />
+      {[24, 42, 78, 96].map((x) => (
+        <path
+          key={x}
+          d={`M${x} 110 v8 M${x - 4} 114 h8 M${x - 3} 111 l6 6 M${x + 3} 111 l-6 6`}
+          stroke="#fff4e6"
+          strokeWidth="1.4"
+          strokeLinecap="round"
+        />
+      ))}
+      <path d="M60 106 L67 118 H53 Z" fill="#4f9a66" />
+      <path d="M60 111 L66 122 H54 Z" fill="#3f7a57" />
+      <circle cx="60" cy="105" r="1.8" fill="#f8dc7a" />
+    </g>
+  );
+}
+
 /** Calque d'un accessoire (dessin dans le repère de Nutry). */
 export function AccessoryLayer({
   id,
@@ -366,5 +389,7 @@ export function AccessoryLayer({
       return <BowTie />;
     case 'pull-tricot':
       return <Sweater clipId={clipId} />;
+    case 'pull-de-noel':
+      return <ChristmasSweater clipId={clipId} />;
   }
 }

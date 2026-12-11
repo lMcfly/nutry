@@ -23,12 +23,14 @@ import type { CompanionState } from '@domain/companion';
 import {
   ACHIEVEMENT_IDS,
   DAILY_MISSION_IDS,
+  EVENT_MISSION_IDS,
   GESTURE_KINDS,
   HOME_ITEM_IDS,
   HOME_MAX_VALUE,
   INITIAL_HOME_STATE,
   OUTFIT_IDS,
   ROOM_IDS,
+  SEASONAL_EVENT_IDS,
   SEED_SOURCES,
   SHOP_ITEMS,
   SLOT_IDS,
@@ -360,6 +362,8 @@ const countsOf = <const T extends readonly [string, ...string[]]>(keys: T) =>
 const SHOP_ITEM_IDS = [...HOME_ITEM_IDS, ...OUTFIT_IDS] as const;
 const roomLayoutSchema = z.partialRecord(z.enum(SLOT_IDS), z.enum(HOME_ITEM_IDS));
 
+const eventYear = z.number().int().min(2000).max(9999);
+
 const homeSchema = z.object({
   seeds: homeValue,
   lifetimeSeeds: homeValue,
@@ -398,6 +402,24 @@ const homeSchema = z.object({
     level: z.number().int().min(1).max(99),
     achievements: homeValue,
   }),
+  // Événements de saison (ADR 0016, section 13) : champs facultatifs, ajoutés sans changer de
+  // version (un fichier v5 plus ancien reste valide tel quel).
+  event: z
+    .object({
+      id: z.enum(SEASONAL_EVENT_IDS),
+      year: eventYear,
+      missions: list(z.enum(EVENT_MISSION_IDS), 3).superRefine(unique((id) => id, 'mission')),
+      done: list(z.enum(EVENT_MISSION_IDS), 3).superRefine(unique((id) => id, 'mission')),
+      counts: countsOf(GESTURE_KINDS),
+    })
+    .optional(),
+  badges: list(
+    z.object({ event: z.enum(SEASONAL_EVENT_IDS), year: eventYear, on: isoDate }),
+    BACKUP_LIMITS.list,
+  )
+    .superRefine(unique((b) => `${b.event}:${b.year}`, 'badge'))
+    .optional(),
+  seasonal: z.object({ decor: z.boolean(), hat: z.boolean() }).optional(),
 });
 
 // ---------------------------------------------------------------------------- Sport
@@ -671,6 +693,9 @@ function checkHome(backup: ParsedBackup, ctx: z.RefinementCtx): void {
   if (home.seen.achievements > home.achievements.length) {
     issue(['seen', 'achievements'], 'succès célébrés en trop');
   }
+  if (home.event && home.event.done.some((id) => !home.event?.missions.includes(id))) {
+    issue(['event', 'done'], 'mission faite hors programme');
+  }
   for (const scope of ['day', 'week'] as const) {
     const ledger = home[scope];
     if (ledger && ledger.done.some((id) => !(ledger.missions as readonly string[]).includes(id))) {
@@ -842,6 +867,9 @@ function checkCoherence(backup: ParsedBackup, ctx: z.RefinementCtx): void {
   checkHome(backup, ctx);
   day(backup.home.day?.day, ['home', 'day', 'day']);
   day(backup.home.week?.weekStart, ['home', 'week', 'weekStart']);
+  backup.home.badges?.forEach((b, i) => {
+    day(b.on, ['home', 'badges', i, 'on']);
+  });
   backup.home.achievements.forEach((a, i) => {
     day(a.on, ['home', 'achievements', i, 'on']);
   });

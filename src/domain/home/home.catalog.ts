@@ -1,5 +1,7 @@
 import type {
   HomeAcquisition,
+  RoomLayout,
+  SeasonalEventId,
   HomeItem,
   HomeItemId,
   ItemCategory,
@@ -42,6 +44,7 @@ function deco(
   acquisition: HomeAcquisition,
   line: string,
   plant = false,
+  extra: { readonly rooms?: readonly RoomId[]; readonly event?: SeasonalEventId } = {},
 ): HomeItem {
   return {
     kind: 'deco',
@@ -53,8 +56,19 @@ function deco(
     acquisition,
     line,
     ...(plant ? { plant: true } : {}),
+    ...extra,
   };
 }
+
+/** Objet de l'édition Noël : prix en graines, achetable en décembre, gardé pour toujours. */
+const noel = (
+  id: HomeItemId,
+  label: string,
+  emoji: string,
+  slots: readonly SlotId[],
+  seeds: number,
+  line: string,
+): HomeItem => deco(id, 'noel', label, emoji, slots, prix(seeds), line, false, { event: 'noel' });
 
 /**
  * Objets de décoration (ADR 0016, section 3) : prix en graines OU palier. Les prix vont de 15 à
@@ -382,6 +396,54 @@ export const HOME_ITEMS: readonly HomeItem[] = [
     prix(80),
     'Cui-cui ! Il chante le matin.',
   ),
+  // Chambre et salle de bain (section 12) : le lit et la baignoire sont les cadeaux d'ouverture.
+  deco(
+    'lit-douillet',
+    'meubles',
+    'Lit douillet',
+    '🛏️',
+    ['sol-gauche'],
+    niveau(6),
+    'Un vrai lit, avec une couette toute gonflée !',
+    false,
+    { rooms: ['chambre'] },
+  ),
+  deco(
+    'veilleuse-lune',
+    'lumieres',
+    'Veilleuse lune',
+    '🌙',
+    ['etagere'],
+    prix(30),
+    'Une petite lune pour faire de beaux rêves.',
+  ),
+  deco(
+    'baignoire',
+    'meubles',
+    'Baignoire à pieds',
+    '🛁',
+    ['sol-gauche'],
+    niveau(8),
+    'Plein de mousse, et hop, au bain !',
+    false,
+    { rooms: ['salle-de-bain'] },
+  ),
+  deco('canard', 'animaux', 'Canard de bain', '🦆', ['etagere'], prix(15), 'Coin coin !'),
+  // Édition Noël (section 13) : huit objets limités, dont le pull de Nutry (tenues).
+  noel('sapin-noel', 'Sapin de Noël', '🎄', SOL, 60, 'Il sent bon la forêt !'),
+  noel('boules-noel', 'Boules de Noël', '🔴', ['plafond'], 25, 'Elles brillent comme des bonbons.'),
+  noel('chaussettes-noel', 'Chaussettes au mur', '🧦', ['mur'], 30, 'Une pour toi, une pour moi.'),
+  noel('couronne-noel', 'Couronne de porte', '💚', ['porte'], 35, 'Bienvenue chez nous !'),
+  noel('lampe-flocon', 'Lampe flocon', '❄️', ['etagere'], 30, 'Un flocon qui ne fond jamais.'),
+  noel('bonhomme-neige', 'Bonhomme de neige', '⛄', SOL, 45, 'Il a une carotte en guise de nez !'),
+  noel(
+    'chocolat-chaud',
+    'Chocolat chaud',
+    '☕',
+    ['etagere'],
+    15,
+    'Tout chaud, avec de la cannelle.',
+  ),
 ];
 
 /** Tenues de Nutry vendues en boutique (portées via « Personnaliser Nutry »). */
@@ -431,6 +493,16 @@ export const OUTFIT_ITEMS: readonly OutfitItem[] = [
     acquisition: prix(80),
     line: 'Tout chaud pour l’hiver.',
   },
+  {
+    kind: 'tenue',
+    id: 'pull-de-noel',
+    category: 'noel',
+    label: 'Pull de Noël',
+    emoji: '🧥',
+    acquisition: prix(50),
+    line: 'Avec des flocons et un sapin !',
+    event: 'noel',
+  },
 ];
 
 export const SHOP_ITEMS: readonly ShopItem[] = [...HOME_ITEMS, ...OUTFIT_ITEMS];
@@ -446,6 +518,7 @@ export const CATEGORY_LABELS: Readonly<Record<ItemCategory, string>> = {
   sport: 'Sport',
   animaux: 'Animaux',
   tenues: 'Tenues',
+  noel: 'Édition Noël',
 };
 
 export const ROOM_LABELS: Readonly<Record<RoomId, string>> = {
@@ -453,6 +526,8 @@ export const ROOM_LABELS: Readonly<Record<RoomId, string>> = {
   cuisine: 'Cuisine',
   balcon: 'Balcon',
   'salle-de-sport': 'Salle de sport',
+  chambre: 'Chambre',
+  'salle-de-bain': 'Salle de bain',
 };
 
 export const SLOT_LABELS: Readonly<Record<SlotId, string>> = {
@@ -466,6 +541,7 @@ export const SLOT_LABELS: Readonly<Record<SlotId, string>> = {
   'sol-droit': 'le sol, à droite',
   tapis: 'le tapis',
   animal: 'le coin des animaux',
+  porte: 'la porte',
 };
 
 /** Niveau de maison qui ouvre chaque pièce (le salon dès le niveau 1). */
@@ -474,45 +550,40 @@ export const ROOM_LEVELS: Readonly<Record<RoomId, number>> = {
   cuisine: 2,
   balcon: 3,
   'salle-de-sport': 4,
+  chambre: 6,
+  'salle-de-bain': 8,
 };
 
-/** Emplacements de chaque pièce (le balcon n'a ni murs, ni fenêtre, ni mur à décorer). */
+/** Emplacements d'une pièce intérieure (la porte reçoit une couronne). */
+const INDOOR_SLOTS: readonly SlotId[] = [
+  'murs',
+  'sol',
+  'fenetre',
+  'plafond',
+  'mur',
+  'etagere',
+  'sol-gauche',
+  'sol-droit',
+  'tapis',
+  'animal',
+  'porte',
+];
+
+/** Emplacements de chaque pièce (le balcon n'a ni murs, ni fenêtre, ni mur, ni porte à décorer). */
 export const ROOM_SLOTS: Readonly<Record<RoomId, readonly SlotId[]>> = {
-  salon: [
-    'murs',
-    'sol',
-    'fenetre',
-    'plafond',
-    'mur',
-    'etagere',
-    'sol-gauche',
-    'sol-droit',
-    'tapis',
-    'animal',
-  ],
-  cuisine: [
-    'murs',
-    'sol',
-    'fenetre',
-    'plafond',
-    'mur',
-    'etagere',
-    'sol-gauche',
-    'sol-droit',
-    'tapis',
-    'animal',
-  ],
+  salon: INDOOR_SLOTS,
+  cuisine: INDOOR_SLOTS,
   balcon: ['sol', 'plafond', 'etagere', 'sol-gauche', 'sol-droit', 'tapis', 'animal'],
-  'salle-de-sport': [
-    'murs',
-    'sol',
-    'fenetre',
-    'plafond',
-    'mur',
-    'etagere',
-    'sol-gauche',
-    'sol-droit',
-    'tapis',
-    'animal',
-  ],
+  'salle-de-sport': INDOOR_SLOTS,
+  chambre: INDOOR_SLOTS,
+  'salle-de-bain': INDOOR_SLOTS,
+};
+
+/**
+ * Agencement d'une pièce à son ouverture, si elle n'a jamais été touchée : la chambre reçoit son
+ * lit, la salle de bain sa baignoire (cadeaux du niveau qui les ouvre).
+ */
+export const ROOM_OPENING_LAYOUTS: Readonly<Partial<Record<RoomId, RoomLayout>>> = {
+  chambre: { 'sol-gauche': 'lit-douillet' },
+  'salle-de-bain': { 'sol-gauche': 'baignoire' },
 };

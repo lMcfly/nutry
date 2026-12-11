@@ -51,7 +51,7 @@ describe('catalogue', () => {
     expect(ids(COMPANION_COLORS)).toEqual([...COLOR_IDS]);
     expect(ids(COMPANION_EYES)).toEqual([...EYE_IDS]);
     expect([...ids(COMPANION_ACCESSORIES)].sort()).toEqual([...ACCESSORY_IDS].sort());
-    expect(new Set(ids(COMPANION_CATALOG.filter((i) => i.kind === 'accessory'))).size).toBe(16);
+    expect(new Set(ids(COMPANION_CATALOG.filter((i) => i.kind === 'accessory'))).size).toBe(17);
   });
 
   it('6 teintes de base, 3 spéciales, 5 yeux ; libellés et emoji renseignés', () => {
@@ -83,6 +83,7 @@ describe('catalogue', () => {
       ['lunettes-de-soleil', { kind: 'boutique' }],
       ['noeud-papillon', { kind: 'boutique' }],
       ['pull-tricot', { kind: 'boutique' }],
+      ['pull-de-noel', { kind: 'boutique' }],
     ]);
   });
 
@@ -205,11 +206,12 @@ describe('unlockedItems', () => {
       'lunettes-de-soleil',
       'noeud-papillon',
       'pull-tricot',
+      'pull-de-noel',
     ];
     expect(unlockedItems(run(45), 20, outfits)).toHaveLength(COMPANION_CATALOG.length);
-    expect(unlockedItems(run(45), 20)).toHaveLength(COMPANION_CATALOG.length - 5);
+    expect(unlockedItems(run(45), 20)).toHaveLength(COMPANION_CATALOG.length - 6);
     // La série seule ne débloque pas les accessoires de sport.
-    expect(unlockedItems(run(45))).toHaveLength(COMPANION_CATALOG.length - 9);
+    expect(unlockedItems(run(45))).toHaveLength(COMPANION_CATALOG.length - 10);
   });
 
   it.each([

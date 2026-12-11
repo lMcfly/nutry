@@ -14,7 +14,7 @@ import { unlockHint } from '../../i18n/labels';
 import { useCelebrationCheck } from '../companion/Celebration';
 import { Nutry } from '../companion/Nutry';
 import { ItemThumb } from './drawings';
-import { unlockText } from './homeLabels';
+import { daysLeftText, unlockText } from './homeLabels';
 import { Room } from './Room';
 import { useSceneView } from './useSceneView';
 import styles from './ShopSheet.module.css';
@@ -44,6 +44,7 @@ function tryOn(look: CompanionLook, id: string): CompanionLook {
 
 function priceLabel(entry: ShopEntry): string {
   if (entry.status === 'owned') return 'À toi';
+  if (entry.status === 'hors-saison') return 'Hors saison';
   if (entry.unlock) return unlockText(entry.unlock);
   return entry.item.acquisition.kind === 'prix' ? `${entry.item.acquisition.seeds}` : '';
 }
@@ -66,7 +67,8 @@ export function ShopSheet({
   const toast = useToast();
   const celebrate = useCelebrationCheck();
   const uid = useId().replace(/[^a-zA-Z0-9]/g, '');
-  const [category, setCategory] = useState<ItemCategory>('meubles');
+  const seasonal = home.event !== undefined;
+  const [category, setCategory] = useState<ItemCategory>(seasonal ? 'noel' : 'meubles');
   const [selected, setSelected] = useState<ShopItemId | undefined>();
   const [busy, setBusy] = useState(false);
   const [previewRef, previewView] = useSceneView<HTMLDivElement>();
@@ -74,6 +76,13 @@ export function ShopSheet({
   useEffect(() => {
     if (open) setSelected(undefined);
   }, [open]);
+
+  // Édition de saison : en tête pendant l'événement ; ensuite, seulement si on en possède un objet.
+  const categories = useMemo(() => {
+    const ownsSeasonal = home.shop.some((e) => e.item.category === 'noel' && e.status === 'owned');
+    const list = ITEM_CATEGORIES.filter((c) => c !== 'noel' || seasonal || ownsSeasonal);
+    return seasonal ? ['noel' as const, ...list.filter((c) => c !== 'noel')] : list;
+  }, [home.shop, seasonal]);
 
   const entries = useMemo(
     () => home.shop.filter((entry) => entry.item.category === category),
@@ -83,8 +92,15 @@ export function ShopSheet({
   const item = entry?.item;
 
   // Aperçu : l'objet dans son premier emplacement compatible de la pièce affichée.
-  const previewRoom: RoomId =
-    item?.kind === 'deco' && !item.slots.some((s) => ROOM_SLOTS[room].includes(s)) ? 'salon' : room;
+  const fitsRoom = (r: RoomId) =>
+    item?.kind !== 'deco' ||
+    (item.slots.some((s) => ROOM_SLOTS[r].includes(s)) &&
+      (item.rooms === undefined || item.rooms.includes(r)));
+  const previewRoom: RoomId = fitsRoom(room)
+    ? room
+    : item?.kind === 'deco' && item.rooms?.[0]
+      ? item.rooms[0]
+      : 'salon';
   const layout = home.rooms.find((r) => r.id === previewRoom)?.layout ?? {};
   const previewSlot =
     item?.kind === 'deco' ? item.slots.find((s) => ROOM_SLOTS[previewRoom].includes(s)) : undefined;
@@ -145,6 +161,13 @@ export function ShopSheet({
         </Button>
       );
     }
+    if (entry.status === 'hors-saison') {
+      return (
+        <Button block disabled>
+          Revient avec sa saison : {item.label}
+        </Button>
+      );
+    }
     if (entry.status === 'locked') {
       return (
         <Button block disabled>
@@ -175,7 +198,7 @@ export function ShopSheet({
     >
       <div className={styles.layout}>
         <div ref={previewRef} className={styles.preview} data-testid="shop-preview">
-          {item?.kind === 'tenue' || category === 'tenues' ? (
+          {item?.kind === 'tenue' || (category === 'tenues' && !item) ? (
             <div className={styles.nutryPreview}>
               <Nutry
                 look={item ? tryOn(companion.look, item.id) : companion.look}
@@ -190,12 +213,13 @@ export function ShopSheet({
               period={home.period === 'nuit' ? 'soir' : home.period}
               season={home.season}
               view={previewView}
+              festive={home.event !== undefined && home.seasonal.decor}
               className={styles.previewRoom}
             />
           )}
         </div>
         <ScrollArea label="Catégories" axis="x" className={styles.categories}>
-          {ITEM_CATEGORIES.map((c) => (
+          {categories.map((c) => (
             <button
               key={c}
               type="button"
@@ -206,11 +230,22 @@ export function ShopSheet({
                 setSelected(undefined);
               }}
             >
+              {c === 'noel' && home.event ? `${home.event.emoji} ` : ''}
               {CATEGORY_LABELS[c]}
             </button>
           ))}
         </ScrollArea>
         <ScrollArea label={`Objets : ${CATEGORY_LABELS[category]}`} className={styles.gridArea}>
+          {category === 'noel' && (
+            <p className={styles.edition} data-testid="edition-noel">
+              <span className={styles.editionTag}>Édition Noël</span>
+              <span>
+                {home.event
+                  ? `${daysLeftText(home.event.daysLeft)}. Ce que tu achètes reste à toi pour toujours.`
+                  : 'Tes objets de Noël restent à toi pour toujours. Les autres reviendront avec la saison.'}
+              </span>
+            </p>
+          )}
           <ul className={styles.grid}>
             {entries.map((e) => (
               <li key={e.item.id}>
@@ -221,9 +256,11 @@ export function ShopSheet({
                   aria-label={`${e.item.label}, ${
                     e.status === 'owned'
                       ? 'à toi'
-                      : e.unlock
-                        ? `se débloque ${unlockText(e.unlock)}`
-                        : `${priceLabel(e)} graines`
+                      : e.status === 'hors-saison'
+                        ? 'hors saison'
+                        : e.unlock
+                          ? `se débloque ${unlockText(e.unlock)}`
+                          : `${priceLabel(e)} graines`
                   }`}
                   data-status={e.status}
                   onClick={() => {
@@ -245,7 +282,7 @@ export function ShopSheet({
                   <span className={styles.price} aria-hidden="true">
                     {e.status === 'locked' && <LockIcon size={12} />}
                     {priceLabel(e)}
-                    {e.status !== 'owned' && !e.unlock && ' 🌱'}
+                    {e.status !== 'owned' && e.status !== 'hors-saison' && !e.unlock && ' 🌱'}
                   </span>
                 </button>
               </li>

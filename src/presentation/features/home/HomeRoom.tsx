@@ -8,6 +8,7 @@ import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { plural } from '../../i18n/labels';
 import { Nutry } from '../companion/Nutry';
 import { placement } from './drawings';
+import { ChristmasHat } from './drawings/seasonal';
 import { FIXTURES, FRONT_Z, pointStyle, slotTarget, spotsFor, zoneStyle } from './geometry';
 import type { FixtureId, Insets, Spot } from './geometry';
 import { Room } from './Room';
@@ -15,7 +16,7 @@ import { useSceneView } from './useSceneView';
 import styles from './HomeRoom.module.css';
 
 /** Meubles où Nutry aime s'asseoir ou dormir (emplacement « sol, à gauche »). */
-const SEATS: readonly HomeItemId[] = ['pouf', 'canape', 'fauteuil', 'panier-dodo'];
+const SEATS: readonly HomeItemId[] = ['pouf', 'canape', 'fauteuil', 'panier-dodo', 'lit-douillet'];
 const PLANTS: readonly HomeItemId[] = ['monstera', 'olivier'];
 
 const NO_INSETS: Insets = { top: 0, bottom: 0 };
@@ -29,6 +30,7 @@ const TOUCHABLE: readonly SlotId[] = [
   'sol-droit',
   'tapis',
   'animal',
+  'porte',
 ];
 
 interface HomeRoomProps {
@@ -43,6 +45,10 @@ interface HomeRoomProps {
   readonly active?: boolean;
   /** Marges recouvertes par l'interface flottante : la pièce s'y prolonge sans s'y cacher. */
   readonly insets?: Insets;
+  /** Décor de saison (neige, guirlande, petit sapin). */
+  readonly festive?: boolean;
+  /** Nutry porte le bonnet de Noël chez lui (à la place de son chapeau). */
+  readonly hat?: boolean;
   /** Mode placement : emplacements proposés pour l'objet acheté. */
   readonly placing?: { readonly itemId: HomeItemId; readonly slots: readonly SlotId[] } | undefined;
   readonly onPlace?: (slot: SlotId) => void;
@@ -80,6 +86,8 @@ export function HomeRoom({
   onFixture,
   active = true,
   insets = NO_INSETS,
+  festive = false,
+  hat = false,
   placing,
   onPlace,
 }: HomeRoomProps) {
@@ -196,6 +204,7 @@ export function HomeRoom({
         fixtures={fixtures}
         wiggle={wiggle}
         view={view}
+        festive={festive}
         className={styles.svg}
       />
       {active && (
@@ -267,6 +276,7 @@ export function HomeRoom({
               <span key={hop} className={[styles.body, hop > 0 ? styles.hop : ''].join(' ')}>
                 <Nutry
                   look={companion.look}
+                  headwear={hat ? <ChristmasHat /> : undefined}
                   mood={mood}
                   size="s"
                   gaze={gaze}

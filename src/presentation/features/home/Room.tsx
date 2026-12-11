@@ -20,6 +20,7 @@ import type { FloorCtx, FloorRender, WindowDrawing } from './drawings';
 import { Books } from './drawings/floor';
 import { Contact, SceneDefs, Vol, WallShadow, ell, fx, outline, rr } from './drawings/kit';
 import { BalconyLandscape } from './drawings/landscape';
+import { Fir, XMAS } from './drawings/seasonal';
 import {
   BACK,
   CEILING,
@@ -46,6 +47,10 @@ interface RoomProps {
   readonly wiggle?: { readonly slot: SlotId; readonly n: number } | undefined;
   /** Portion visible de la scène (le cœur élargi au format de l'écran). */
   readonly view?: ViewBox | undefined;
+  /** Décor de saison (Noël) : neige à la fenêtre, guirlande, petit sapin au salon. */
+  readonly festive?: boolean | undefined;
+  /** Cadrage du SVG (`slice` : la miniature du plan remplit sa case). */
+  readonly fit?: 'meet' | 'slice' | undefined;
   readonly className?: string | undefined;
 }
 
@@ -76,6 +81,18 @@ const NATIVE: Readonly<
     side: '#d5e2e5',
     ceiling: '#f1f5f5',
     floor: planks('#c7cfc5', '#bcc5ba', '#a8b2a6'),
+  },
+  chambre: {
+    wall: '#f3e2da',
+    side: '#e8d3c8',
+    ceiling: '#f8efe8',
+    floor: planks('#dcb68e', '#d4ab82', '#bc9068'),
+  },
+  'salle-de-bain': {
+    wall: '#e6f0ef',
+    side: '#d6e4e3',
+    ceiling: '#f4f8f7',
+    floor: checker('#f6f7f3', '#cfe2e6', 22, '#e3ecec'),
   },
 };
 
@@ -233,12 +250,14 @@ function Window({
   period,
   uid,
   scene,
+  festive,
 }: {
   drawing: WindowDrawing;
   season: Season;
   period: DayPeriod;
   uid: string;
   scene: string;
+  festive: boolean;
 }) {
   const clip = `room-window-${uid}`;
   const y = BACK.floor - WINDOW.H;
@@ -249,6 +268,7 @@ function Window({
         <clipPath id={clip}>{drawing.glass}</clipPath>
         <g clipPath={`url(#${clip})`}>
           <WindowView season={season} period={period} w={120} h={130} uid={`${uid}-v`} />
+          {festive && <WindowSnow />}
         </g>
         {drawing.frame(o)}
       </g>
@@ -369,6 +389,165 @@ function Outlet({ x }: { x: number }) {
       />
       <circle cx="-2" cy="0" r="1" fill={P.inkSoft} />
       <circle cx="2" cy="0" r="1" fill={P.inkSoft} />
+    </g>
+  );
+}
+
+/** Neige de Noël à la fenêtre : flocons qui tombent, congère et givre dans les coins. */
+function WindowSnow() {
+  const flakes = [
+    [-44, 18, 2.2],
+    [-20, 34, 1.6],
+    [6, 12, 2.4],
+    [30, 40, 1.8],
+    [46, 20, 2],
+    [-36, 62, 2],
+    [-8, 70, 1.6],
+    [20, 84, 2.2],
+    [44, 66, 1.6],
+    [-48, 96, 1.8],
+  ] as const;
+  return (
+    <g data-testid="festive-snow">
+      <g fill={XMAS.snow} className="home-snow">
+        {flakes.map(([x, y, r]) => (
+          <circle key={`${x}${y}`} cx={x} cy={y} r={r} />
+        ))}
+      </g>
+      <path
+        d="M-70 132 V114 Q-40 102 -12 112 Q14 100 40 110 Q58 104 70 112 V132 Z"
+        fill={XMAS.snow}
+      />
+      <path
+        d="M-70 114 Q-40 102 -12 112 Q14 100 40 110"
+        stroke={XMAS.snowShade}
+        strokeWidth="2"
+        fill="none"
+      />
+      <path d="M-70 -4 Q-50 -2 -58 14 Q-64 24 -70 22 Z" fill="#fff" opacity=".55" />
+      <path d="M70 -4 Q50 -2 58 14 Q64 24 70 22 Z" fill="#fff" opacity=".55" />
+    </g>
+  );
+}
+
+/** Guirlande lumineuse de Noël le long de la corniche (ampoules allumées le soir). */
+function FestiveGarland({
+  y,
+  x0,
+  x1,
+  lit,
+  scene,
+}: {
+  y: number;
+  x0: number;
+  x1: number;
+  lit: boolean;
+  scene: string;
+}) {
+  const span = x1 - x0;
+  const loops = Math.max(2, Math.round(span / 84));
+  const step = span / loops;
+  let d = `M${x0} ${y}`;
+  for (let i = 0; i < loops; i += 1) {
+    d += ` Q${x0 + step * (i + 0.5)} ${y + 22} ${x0 + step * (i + 1)} ${y}`;
+  }
+  const bulbs: { x: number; y: number }[] = [];
+  for (let i = 0; i < loops; i += 1) {
+    for (const t of [0.2, 0.5, 0.8]) {
+      bulbs.push({ x: x0 + step * (i + t), y: y + 22 * 2 * t * (1 - t) });
+    }
+  }
+  const colors = [XMAS.red, XMAS.gold, P.sage, P.blue];
+  return (
+    <g data-testid="festive-garland">
+      <path d={d} stroke={XMAS.firDark} strokeWidth="1.4" fill="none" />
+      {bulbs.map((b, i) => (
+        <g key={b.x.toFixed(1)}>
+          {lit && <circle cx={b.x} cy={b.y + 5} r="11" fill={`url(#glow-${scene})`} />}
+          <ellipse
+            cx={b.x}
+            cy={b.y + 4}
+            rx="2.6"
+            ry="3.8"
+            fill={lit ? '#fff1c2' : (colors[i % colors.length] ?? XMAS.red)}
+            {...outline}
+            strokeWidth=".9"
+          />
+        </g>
+      ))}
+    </g>
+  );
+}
+
+/** Petit sapin de Noël du salon, dans le coin près de la fenêtre (décor de saison). */
+function FestiveTree({ o }: { o: { lit: boolean; uid: string; scene: string } }) {
+  const p = project(364, 0, 0.99);
+  return (
+    <g transform={`translate(${p.x.toFixed(1)} ${p.y.toFixed(1)})`} data-testid="festive-tree">
+      <Fir o={o} h={92} />
+    </g>
+  );
+}
+
+/** Chambre : table de chevet et sa lampe, à côté du lit (décor fixe). */
+function BedroomDecor({ o }: { o: { lit: boolean; uid: string; scene: string } }) {
+  const p = project(246, 0, 0.985);
+  return (
+    <g transform={`translate(${p.x.toFixed(1)} ${p.y.toFixed(1)})`}>
+      {o.lit && <circle cx="0" cy="-66" r="40" fill={fx(o, 'glow')} />}
+      <Contact w={40} o={o} />
+      <Vol o={o} fill={P.woodLight} d={rr(-17, -44, 34, 42, 3)} />
+      <path d="M-17 -24 H17" stroke={P.woodDark} strokeOpacity=".6" strokeWidth="1.2" />
+      <circle cx="0" cy="-33" r="1.8" fill={P.woodDeep} />
+      <circle cx="0" cy="-13" r="1.8" fill={P.woodDeep} />
+      <Vol o={o} fill={P.sageDark} d={rr(-4, -58, 8, 14, 2)} />
+      <Vol o={o} fill={o.lit ? '#fff1c2' : P.peachLight} d="M-12 -56 L-8 -72 H8 L12 -56 Z" />
+      <Vol o={o} fill={P.coral} d={rr(6, -50, 8, 6, 1.5)} />
+    </g>
+  );
+}
+
+/** Salle de bain : faïence à mi-hauteur, lavabo et miroir rond près de la porte (décor fixe). */
+function BathroomDecor({ o }: { o: { lit: boolean; uid: string; scene: string } }) {
+  const tileTop = BACK.floor - 112;
+  const sink = project(350, 0, 1);
+  return (
+    <g>
+      <rect
+        x={BACK.left}
+        y={tileTop}
+        width={BACK.right - BACK.left}
+        height={112}
+        fill="#f7fbfa"
+        opacity=".85"
+      />
+      <g stroke="#cfe0e1" strokeWidth="1">
+        {Array.from({ length: 7 }, (_, i) => (
+          <path key={`h${i}`} d={`M${BACK.left} ${tileTop + i * 16} H${BACK.right}`} />
+        ))}
+        {Array.from({ length: 22 }, (_, i) => (
+          <path key={`v${i}`} d={`M${BACK.left + i * 16} ${tileTop} V${BACK.floor - 10}`} />
+        ))}
+      </g>
+      <path d={`M${BACK.left} ${tileTop} H${BACK.right}`} stroke="#9fc3c8" strokeWidth="3" />
+      <g transform={`translate(${sink.x.toFixed(1)} ${sink.y.toFixed(1)})`}>
+        <WallShadow d={ell(0, -150, 18, 22)} o={o} />
+        <Vol o={o} fill={P.white} round d={ell(0, -150, 18, 22)} />
+        <ellipse cx="0" cy="-150" rx="14" ry="18" fill="#d6e9ef" />
+        <path
+          d="M-7 -160 L4 -146 M-2 -164 L8 -152"
+          stroke="#fff"
+          strokeWidth="2.4"
+          strokeLinecap="round"
+          opacity=".8"
+        />
+        <Contact w={30} o={o} />
+        <Vol o={o} fill={P.white} d="M-6 -64 H6 L8 -1 Q0 1 -8 -1 Z" />
+        <Vol o={o} fill={P.white} d="M-22 -80 H22 Q22 -64 0 -62 Q-22 -64 -22 -80 Z" />
+        <Vol o={o} fill={P.steel} d={rr(-2, -92, 4, 12, 1.5)} />
+        <path d="M0 -90 Q6 -92 8 -86" stroke={P.steel} strokeWidth="2.4" fill="none" />
+        <Vol o={o} fill={P.pink} d={rr(-18, -88, 7, 8, 2)} />
+      </g>
     </g>
   );
 }
@@ -1105,6 +1284,10 @@ function LightPools({ room, layout, uid }: { room: RoomId; layout: RoomLayout; u
   );
 }
 
+/** Un sapin est déjà posé dans la pièce (le petit sapin de saison s'efface). */
+const hasFir = (layout: RoomLayout): boolean =>
+  layout['sol-gauche'] === 'sapin-noel' || layout['sol-droit'] === 'sapin-noel';
+
 /** Place le dessin d'un objet dans son emplacement (perspective, encombrement borné). */
 function Placed({
   room,
@@ -1149,6 +1332,8 @@ export function Room({
   fixtures,
   wiggle,
   view = CORE_VIEW,
+  festive = false,
+  fit = 'meet',
   className,
 }: RoomProps) {
   const uid = useId().replace(/[^a-zA-Z0-9]/g, '');
@@ -1172,11 +1357,13 @@ export function Room({
   return (
     <svg
       viewBox={`${view.x.toFixed(1)} ${view.y.toFixed(1)} ${view.w.toFixed(1)} ${view.h.toFixed(1)}`}
+      preserveAspectRatio={fit === 'slice' ? 'xMidYMid slice' : 'xMidYMid meet'}
       className={[styles.room, className ?? ''].join(' ')}
       aria-hidden="true"
       focusable="false"
       data-room={room}
       data-period={period}
+      data-festive={festive ? 'oui' : undefined}
     >
       <SceneDefs id={scene} />
       <defs>
@@ -1200,7 +1387,14 @@ export function Room({
         <Balcony season={season} period={period} layout={layout} uid={uid} scene={scene} />
       )}
       {indoor && (
-        <Window drawing={windowDrawing} season={season} period={period} uid={uid} scene={scene} />
+        <Window
+          drawing={windowDrawing}
+          season={season}
+          period={period}
+          uid={uid}
+          scene={scene}
+          festive={festive}
+        />
       )}
       {indoor && <Door o={o} lit={lit} />}
       {indoor && <Outlet x={226} />}
@@ -1209,7 +1403,22 @@ export function Room({
       {room === 'salon' && fixtures && <Calendar streak={fixtures.streak} o={o} />}
       {room === 'cuisine' && <KitchenCounter o={o} />}
       {room === 'salle-de-sport' && <GymDecor o={o} />}
-      {(room === 'cuisine' || room === 'salle-de-sport') && <PlainShelf o={o} />}
+      {room === 'salle-de-bain' && <BathroomDecor o={o} />}
+      {room === 'chambre' && <BedroomDecor o={o} />}
+      {room !== 'salon' && room !== 'balcon' && <PlainShelf o={o} />}
+      {festive && indoor && (
+        <FestiveGarland
+          y={BACK.top + 7}
+          x0={BACK.left + 4}
+          x1={BACK.right - 4}
+          lit={lit}
+          scene={scene}
+        />
+      )}
+      {festive && !indoor && (
+        <FestiveGarland y={BACK.floor - 106} x0={60} x1={380} lit={lit} scene={scene} />
+      )}
+      {festive && room === 'salon' && !hasFir(layout) && <FestiveTree o={o} />}
       {place('mur')}
       {place('etagere')}
       {place('tapis')}
@@ -1227,6 +1436,7 @@ export function Room({
       {room === 'salon' && fixtures && <SportCorner fixtures={fixtures} o={o} />}
       {room === 'salon' && fixtures?.weightTracking && <Scale o={o} />}
       {place('animal')}
+      {indoor && place('porte')}
       {place('plafond')}
       {!indoor && <Awning view={view} />}
       <rect x={view.x} y={view.y} width={view.w} height={view.h} fill={`url(#${vignette})`} />

@@ -1,9 +1,10 @@
 import { startOfWeek } from '../shared';
 import type { IsoDate } from '../shared';
-import { DAILY_MISSIONS, WEEKLY_MISSIONS } from './home.constants';
+import { DAILY_MISSIONS, EVENT_MISSIONS, WEEKLY_MISSIONS } from './home.constants';
 import type {
   DailyMissionId,
   DayLedger,
+  MissionId,
   GestureCounts,
   MissionContext,
   MissionDef,
@@ -79,8 +80,11 @@ export function weeklyMissions(
   return chosen;
 }
 
-export function missionDef(id: DailyMissionId | WeeklyMissionId): MissionDef {
-  const found = DAILY_MISSIONS.find((m) => m.id === id) ?? WEEKLY_MISSIONS.find((m) => m.id === id);
+export function missionDef(id: MissionId): MissionDef {
+  const found =
+    DAILY_MISSIONS.find((m) => m.id === id) ??
+    WEEKLY_MISSIONS.find((m) => m.id === id) ??
+    EVENT_MISSIONS.find((m) => m.id === id);
   // Les identifiants sont fermés (types) : un manque est une erreur de catalogue.
   if (!found) throw new RangeError(`Mission inconnue : ${id}`);
   return found;

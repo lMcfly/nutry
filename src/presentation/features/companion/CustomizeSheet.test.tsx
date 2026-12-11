@@ -129,6 +129,8 @@ describe('Personnaliser Nutry', () => {
       });
     });
     expect(screen.queryByRole('dialog', { name: 'Personnaliser Nutry' })).toBeNull();
+    // Chez Nutry s'ouvre sur le plan : on entre au salon pour retrouver Nutry.
+    await user.click(await screen.findByRole('button', { name: 'Salon, entrer' }));
     expect(await screen.findByRole('img', { name: /couleur framboise.*écharpe/ })).toBeVisible();
   });
 

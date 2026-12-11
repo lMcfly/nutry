@@ -1,21 +1,34 @@
 import type { IsoDate } from '../shared';
 import { newAchievements } from './achievements';
-import { ACHIEVEMENT_SEEDS, HOME_MAX_VALUE, HOME_TEXTS, SEED_RULES } from './home.constants';
-import { levelOf } from './levels';
+import { activeEvent, ensureEvent } from './events';
+import { ROOM_OPENING_LAYOUTS } from './home.catalog';
+import {
+  ACHIEVEMENT_SEEDS,
+  EVENT_BADGE_SEEDS,
+  HOME_MAX_VALUE,
+  HOME_TEXTS,
+  SEED_RULES,
+} from './home.constants';
+import { isRoomUnlocked, levelOf } from './levels';
 import { ensureDay, ensureWeek, missionDef, missionProgress } from './missions';
 import type {
   AchievementStats,
   DailyMissionId,
   DayLedger,
   EarnedAchievement,
+  EventLedger,
+  EventMissionId,
   GestureCounts,
   GestureKind,
   HomeGesture,
   HomeState,
   MissionContext,
+  RoomId,
+  SeasonalPrefs,
   SeedSource,
   WeekLedger,
 } from './home.types';
+import { EVENT_MISSION_IDS } from './home.types';
 
 const cap = (value: number) => Math.min(HOME_MAX_VALUE, value);
 
@@ -33,8 +46,11 @@ export function addSeeds(state: HomeState, seeds: number): HomeState {
 export function refreshLedgers(state: HomeState, day: IsoDate, context: MissionContext): HomeState {
   const dayLedger = ensureDay(state.day, day, context);
   const week = ensureWeek(state.week, day, context);
-  if (dayLedger === state.day && week === state.week) return state;
-  return { ...state, day: dayLedger, week };
+  const event = ensureEvent(state.event, day);
+  if (dayLedger === state.day && week === state.week && event === state.event) return state;
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const { event: _old, ...rest } = state;
+  return { ...rest, day: dayLedger, week, ...(event ? { event } : {}) };
 }
 
 /** Graines restantes aujourd'hui pour une source (plafond quotidien). */
@@ -67,11 +83,12 @@ const bump = (counts: GestureCounts, kind: GestureKind): GestureCounts => ({
 });
 
 function count(state: HomeState, kind: GestureKind): HomeState {
-  const { day, week } = state;
+  const { day, week, event } = state;
   return {
     ...state,
     ...(day ? { day: { ...day, counts: bump(day.counts, kind) } } : {}),
     ...(week ? { week: { ...week, counts: bump(week.counts, kind) } } : {}),
+    ...(event ? { event: { ...event, counts: bump(event.counts, kind) } } : {}),
   };
 }
 
@@ -119,7 +136,37 @@ export function settleMissions(state: HomeState): HomeState {
       );
     }
   }
+  const event = next.event;
+  if (event) {
+    for (const id of event.missions) {
+      const current = next.event as EventLedger;
+      if (current.done.includes(id)) continue;
+      const def = missionDef(id);
+      if (missionProgress(def, current.counts, false) < def.target) continue;
+      next = reward(
+        { ...next, event: { ...current, done: [...current.done, id] } },
+        def.seeds,
+        def.xp,
+      );
+    }
+  }
   return next;
+}
+
+/**
+ * Badge de l'édition (« Noël 2026 ») : obtenu quand toutes ses missions sont accomplies, daté de
+ * `day`, gardé pour toujours, avec ses graines.
+ */
+export function settleEventBadge(state: HomeState, day: IsoDate): HomeState {
+  const event = state.event;
+  if (!event || event.missions.length === 0) return state;
+  if (!event.missions.every((id) => event.done.includes(id))) return state;
+  const badges = state.badges ?? [];
+  if (badges.some((b) => b.event === event.id && b.year === event.year)) return state;
+  return addSeeds(
+    { ...state, badges: [...badges, { event: event.id, year: event.year, on: day }] },
+    EVENT_BADGE_SEEDS,
+  );
 }
 
 export interface GestureInput {
@@ -178,7 +225,7 @@ export function recordGesture(
       break;
   }
   if (input.streakContinued) gain('serie');
-  return settleMissions(next);
+  return settleEventBadge(settleMissions(next), input.day);
 }
 
 export type DeclareResult =
@@ -196,6 +243,9 @@ export function declareMission(
   context: MissionContext,
 ): DeclareResult {
   const next = refreshLedgers(state, day, context);
+  if ((EVENT_MISSION_IDS as readonly string[]).includes(id)) {
+    return declareEventMission(next, id as EventMissionId, day);
+  }
   const ledger = next.day as DayLedger;
   const mission = ledger.missions.find((m) => m === id);
   if (mission === undefined || missionDef(mission).progress.kind !== 'declaree') {
@@ -210,6 +260,56 @@ export function declareMission(
   );
   done = count(done, 'mission-jour');
   return { ok: true, state: settleMissions(done) };
+}
+
+/** « C'est fait » sur une mission déclarée de l'événement en cours (journaux déjà ouverts). */
+function declareEventMission(state: HomeState, id: EventMissionId, day: IsoDate): DeclareResult {
+  const ledger = state.event;
+  if (!ledger?.missions.includes(id) || missionDef(id).progress.kind !== 'declaree') {
+    return { ok: false, message: HOME_TEXTS.missionUnknown };
+  }
+  if (ledger.done.includes(id)) return { ok: true, state };
+  const def = missionDef(id);
+  const done = reward(
+    { ...state, event: { ...ledger, done: [...ledger.done, id] } },
+    def.seeds,
+    def.xp,
+  );
+  return { ok: true, state: settleEventBadge(settleMissions(done), day) };
+}
+
+/**
+ * Meuble les pièces qui viennent de s'ouvrir et n'ont jamais été touchées (le lit de la chambre,
+ * la baignoire de la salle de bain : les cadeaux du niveau qui les ouvre).
+ */
+export function furnishOpenedRooms(state: HomeState): HomeState {
+  const level = levelOf(state.xp);
+  let next = state;
+  for (const [room, layout] of Object.entries(ROOM_OPENING_LAYOUTS) as [
+    RoomId,
+    NonNullable<HomeState['rooms'][RoomId]>,
+  ][]) {
+    if (next.rooms[room] !== undefined || !isRoomUnlocked(room, level)) continue;
+    next = { ...next, rooms: { ...next.rooms, [room]: layout } };
+  }
+  return next;
+}
+
+/** Réglages du décor de saison (absent : décor et bonnet activés). */
+export const DEFAULT_SEASONAL: SeasonalPrefs = { decor: true, hat: true };
+
+export function setSeasonalPrefs(state: HomeState, prefs: Partial<SeasonalPrefs>): HomeState {
+  const current = state.seasonal ?? DEFAULT_SEASONAL;
+  const seasonal = { ...current, ...prefs };
+  if (seasonal.decor === current.decor && seasonal.hat === current.hat) return state;
+  return { ...state, seasonal };
+}
+
+/** Événement en cours vu depuis l'état (journal de la bonne édition, ou rien). */
+export function liveEvent(state: HomeState, day: IsoDate): EventLedger | undefined {
+  const event = activeEvent(day);
+  const ledger = state.event;
+  return event && ledger?.id === event.id && ledger.year === event.year ? ledger : undefined;
 }
 
 /** Mémorise les succès nouvellement remplis et crédite leurs graines. */

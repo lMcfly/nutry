@@ -1,3 +1,5 @@
+import type { IsoDate } from '../shared';
+import { activeEvent } from './events';
 import { HOME_ITEMS, ROOM_SLOTS, SHOP_ITEMS } from './home.catalog';
 import { HOME_TEXTS, STARTER_ITEMS } from './home.constants';
 import { isRoomUnlocked } from './levels';
@@ -66,12 +68,28 @@ const refuseBuy = (reason: BuyRefusal): BuyResult => ({
   message: HOME_TEXTS.refused[reason],
 });
 
-/** Achète un objet à prix : solde suffisant, pas déjà possédé, pas un objet à palier. */
-export function buy(state: HomeState, id: string, progress: HomeProgress): BuyResult {
+/** Un objet limité est-il en vente le jour `day` (son événement est en cours) ? */
+export function isInSeason(item: ShopItem, day: IsoDate | undefined): boolean {
+  if (item.event === undefined) return true;
+  return day !== undefined && activeEvent(day)?.id === item.event;
+}
+
+/**
+ * Achète un objet à prix : solde suffisant, pas déjà possédé, pas un objet à palier ; un objet
+ * limité seulement pendant son événement (`day`, jour local). Une fois acheté, il est gardé pour
+ * toujours.
+ */
+export function buy(
+  state: HomeState,
+  id: string,
+  progress: HomeProgress,
+  day?: IsoDate,
+): BuyResult {
   const item = findShopItem(id);
   if (!item) return refuseBuy('inconnu');
   if (isOwned(item, state, progress)) return refuseBuy('deja-possede');
   if (item.acquisition.kind === 'palier') return refuseBuy('palier');
+  if (!isInSeason(item, day)) return refuseBuy('hors-saison');
   if (state.seeds < item.acquisition.seeds) return refuseBuy('graines');
   return {
     ok: true,
@@ -108,6 +126,7 @@ export function placementIssue(
   const item = findHomeItem(itemId);
   if (!item || !isOwned(item, state, progress)) return 'non-possede';
   if (!item.slots.includes(slot)) return 'incompatible';
+  if (item.rooms !== undefined && !item.rooms.includes(room)) return 'incompatible';
   return undefined;
 }
 

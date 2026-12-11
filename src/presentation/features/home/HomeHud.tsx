@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { HomeView, MissionView } from '@application/usecases';
-import { ROOM_UNLOCK_TEXT } from '@domain/home';
+import { ROOM_LABELS } from '@domain/home';
 import type { RoomId } from '@domain/home';
 import {
   BasketIcon,
@@ -12,7 +12,8 @@ import {
   TargetIcon,
 } from '../../components/icons';
 import { LevelBar, Segments } from './HomeSheets';
-import { roomLabel, seedsText, shortRoom } from './homeLabels';
+import { seedsText, shortRoom } from './homeLabels';
+import { PLAN_FLOORS } from './plan';
 import styles from './HomeHud.module.css';
 
 /** Pastilles flottantes du haut : niveau de la maison et graines. */
@@ -103,45 +104,75 @@ export function MissionBubble({
   );
 }
 
-/** Points de pagination des pièces (le nom de la pièce affichée, des points pour les autres). */
-export function RoomDots({
+/** Mini-plan de la maison (coin de la pièce) : la pièce où l'on est, en couleur. */
+export function MiniPlan({ home, current }: { readonly home: HomeView; readonly current: RoomId }) {
+  const unlocked = new Set(home.rooms.filter((r) => r.unlocked).map((r) => r.id));
+  return (
+    <svg viewBox="0 0 30 30" className={styles.miniPlan} aria-hidden="true" focusable="false">
+      <path d="M1.5 10.5 L15 2 L28.5 10.5 Z" fill="#d4866a" />
+      <rect x="3" y="10" width="24" height="18.5" rx="1" fill="#ecd7b8" />
+      <rect x="12.6" y="10.8" width="4.8" height="17" fill="#f3e7d4" />
+      {PLAN_FLOORS.map(([left, right], i) =>
+        [left, right].map((room, k) => (
+          <rect
+            key={room}
+            x={k === 0 ? 3.8 : 18.2}
+            y={10.8 + i * 5.8}
+            width="8"
+            height="5"
+            rx=".8"
+            data-current={room === current ? 'oui' : undefined}
+            className={
+              room === current
+                ? styles.miniHere
+                : unlocked.has(room)
+                  ? styles.miniOpen
+                  : styles.miniLocked
+            }
+          />
+        )),
+      )}
+    </svg>
+  );
+}
+
+/** Bouton « Plan » : ressortir de la pièce (dézoom vers la maison), avec le mini-plan. */
+export function PlanButton({
   home,
-  value,
-  onChange,
+  current,
+  onClick,
 }: {
   readonly home: HomeView;
-  readonly value: RoomId;
-  readonly onChange: (room: RoomId) => void;
+  readonly current: RoomId;
+  readonly onClick: () => void;
 }) {
   return (
-    <div className={styles.dots} role="group" aria-label="Pièces">
-      {home.rooms.map((r) => {
-        const current = r.id === value;
-        return (
-          <button
-            key={r.id}
-            type="button"
-            className={styles.dot}
-            aria-pressed={current}
-            aria-label={roomLabel(r)}
-            data-locked={r.unlocked ? 'non' : 'oui'}
-            onClick={() => {
-              onChange(r.id);
-            }}
-          >
-            <span className={styles.dotMark} aria-hidden="true">
-              {!r.unlocked && !current && <LockIcon size={9} />}
-              {current && (
-                <>
-                  {!r.unlocked && <LockIcon size={11} />}
-                  {shortRoom(r.id)}
-                </>
-              )}
-            </span>
-          </button>
-        );
-      })}
-    </div>
+    <button
+      type="button"
+      className={styles.planButton}
+      onClick={onClick}
+      aria-label={`Plan de l’appartement (tu es dans : ${ROOM_LABELS[current].toLowerCase()})`}
+      data-testid="plan-button"
+    >
+      <MiniPlan home={home} current={current} />
+      <span className={styles.planText} aria-hidden="true">
+        <strong>Plan</strong>
+        <span>{shortRoom(current)}</span>
+      </span>
+    </button>
+  );
+}
+
+/** Bulle d'information du plan (pièce fermée touchée), non modale. */
+export function PlanHint({ text }: { readonly text: string | undefined }) {
+  return (
+    <p className={styles.hint} role="status" data-visible={text ? 'oui' : 'non'}>
+      {text ? (
+        <>
+          <LockIcon size={14} /> {text}
+        </>
+      ) : null}
+    </p>
   );
 }
 
@@ -187,85 +218,6 @@ export function Dock({
           <span className={styles.dockLabel}>{item.label}</span>
         </button>
       ))}
-    </div>
-  );
-}
-
-/** Pièce encore fermée : une porte close et son niveau. */
-export function LockedRoom({ room }: { readonly room: HomeView['rooms'][number] }) {
-  return (
-    <div className={styles.locked} data-room={room.id}>
-      <svg viewBox="0 0 200 240" className={styles.lockedArt} aria-hidden="true" focusable="false">
-        <defs>
-          <linearGradient id={`locked-wall-${room.id}`} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stopColor="#efe1cd" />
-            <stop offset="1" stopColor="#e4d1b8" />
-          </linearGradient>
-          <linearGradient id={`locked-door-${room.id}`} x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0" stopColor="#c9a27a" />
-            <stop offset="1" stopColor="#a87c55" />
-          </linearGradient>
-        </defs>
-        <rect width="200" height="240" fill={`url(#locked-wall-${room.id})`} />
-        <rect x="0" y="206" width="200" height="34" fill="#d3ab80" />
-        <rect x="0" y="200" width="200" height="8" fill="#fbf6ec" />
-        <rect
-          x="52"
-          y="44"
-          width="96"
-          height="164"
-          rx="4"
-          fill="#fbf6ec"
-          stroke="#6b4f3e"
-          strokeOpacity=".5"
-          strokeWidth="1.6"
-        />
-        <rect x="60" y="52" width="80" height="156" rx="2" fill={`url(#locked-door-${room.id})`} />
-        <rect
-          x="70"
-          y="64"
-          width="60"
-          height="56"
-          rx="3"
-          fill="none"
-          stroke="#8d6343"
-          strokeOpacity=".5"
-          strokeWidth="1.6"
-        />
-        <rect
-          x="70"
-          y="132"
-          width="60"
-          height="62"
-          rx="3"
-          fill="none"
-          stroke="#8d6343"
-          strokeOpacity=".5"
-          strokeWidth="1.6"
-        />
-        <circle cx="128" cy="128" r="4" fill="#e6b450" stroke="#6b4f3e" strokeOpacity=".5" />
-        <path d="M100 30 L78 78 M100 30 L122 78" stroke="#8d6343" strokeWidth="1.4" />
-        <circle cx="100" cy="30" r="2.4" fill="#8d6343" />
-        <rect
-          x="70"
-          y="74"
-          width="60"
-          height="30"
-          rx="6"
-          fill="#fffdf8"
-          stroke="#6b4f3e"
-          strokeOpacity=".5"
-          strokeWidth="1.4"
-        />
-        <ellipse cx="100" cy="214" rx="50" ry="5" fill="#3a2416" opacity=".14" />
-      </svg>
-      <span className={styles.lockedSign} aria-hidden="true">
-        <LockIcon size={14} /> Niveau {room.level}
-      </span>
-      <p className={styles.lockedText}>
-        {ROOM_UNLOCK_TEXT[room.id].replace(/^./, (c) => c.toUpperCase())} s’ouvre au niveau{' '}
-        {room.level}.<span className={styles.lockedHint}> Les missions font monter la maison.</span>
-      </p>
     </div>
   );
 }

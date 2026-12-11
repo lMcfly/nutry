@@ -164,19 +164,34 @@ for (const viewport of VIEWPORTS) {
       await page.getByRole('button', { name: 'En magasin' }).click();
       await expectFits(page, 'Courses, en magasin');
 
-      // Moi : Chez Nutry, la pièce et ses objets de progrès, réglages dans le ⚙ (ADR 0016).
+      // Moi : Chez Nutry, d'abord le plan de l'appartement (toutes les pièces en cases), puis
+      // la pièce et ses objets de progrès ; réglages dans le ⚙ (ADR 0016).
       await page.getByRole('link', { name: 'Moi' }).click();
       await expect(page.getByRole('heading', { name: 'Chez Nutry', level: 1 })).toBeVisible();
-      await expect(page.getByRole('img', { name: /^Nutry, la petite boule/ })).toBeVisible();
-      await expect(page.getByRole('button', { name: 'Ma mesure de la semaine' })).toBeVisible();
+      await expect(page.getByTestId('apartment-plan')).toBeVisible();
       await expect(page.getByRole('note')).toContainText('ne remplace pas');
-      const moi = await expectFits(page, 'Moi');
+      const plan = await expectFits(page, 'Moi, plan');
       if (viewport.size?.height === 640) {
-        expect(moi.spare, `réserve sous Moi : ${JSON.stringify(moi)}`).toBeGreaterThanOrEqual(10);
+        expect(plan.spare, `réserve sous Moi : ${JSON.stringify(plan)}`).toBeGreaterThanOrEqual(10);
+      }
+      // Chaque case du plan est entièrement visible et assez grande pour le doigt (44 px).
+      const cells = page.getByRole('list', { name: 'Pièces de l’appartement' }).getByRole('button');
+      await expect(cells).toHaveCount(6);
+      for (const cell of await cells.all()) {
+        await expectReachable(cell);
+        const box = await cell.boundingBox();
+        expect(box?.width ?? 0, 'largeur d’une case').toBeGreaterThanOrEqual(44);
+        expect(box?.height ?? 0, 'hauteur d’une case').toBeGreaterThanOrEqual(44);
       }
       for (const action of ['Boutique', /^Missions/, 'Succès', 'Personnaliser Nutry']) {
         await expectReachable(page.getByRole('button', { name: action }));
       }
+      await page.getByRole('button', { name: 'Salon, entrer' }).click();
+      await expect(page.getByTestId('home-room')).toBeVisible();
+      await expect(page.getByRole('img', { name: /^Nutry, la petite boule/ })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Ma mesure de la semaine' })).toBeVisible();
+      await expectFits(page, 'Moi, salon');
+      await expectReachable(page.getByTestId('plan-button'));
       // La pièce est la vedette : grande sur téléphone, Nutry vers 20 % de sa hauteur.
       const stage = await page.getByTestId('home-room').boundingBox();
       const nutry = await page.getByRole('button', { name: /^Nutry/ }).boundingBox();
@@ -517,6 +532,7 @@ test.describe('Texte zoomé et clavier ouvert', () => {
 
     await page.getByRole('link', { name: 'Moi' }).click();
     await expect(page.getByRole('heading', { name: 'Chez Nutry', level: 1 })).toBeVisible();
+    await page.getByRole('button', { name: 'Salon, entrer' }).click();
     for (const name of [/équilibre/i, /favorites/, 'Ma série', 'Boutique', /^Missions/]) {
       await expectReachable(page.getByRole('button', { name }));
     }
@@ -538,6 +554,7 @@ test.describe('Texte zoomé et clavier ouvert', () => {
     await expectReachable(page.getByRole('button', { name: 'Ajouter', exact: true }));
 
     await page.getByRole('link', { name: 'Moi' }).click();
+    await page.getByRole('button', { name: 'Salon, entrer' }).click();
     await page.getByRole('button', { name: 'Ma mesure de la semaine' }).click();
     const measure = page.getByRole('dialog').last();
     await measure.getByLabel('Tour de taille').fill('80');

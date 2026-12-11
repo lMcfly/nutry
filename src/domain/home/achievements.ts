@@ -1,6 +1,10 @@
 import type { IsoDate } from '../shared';
+import { ROOM_LEVELS } from './home.catalog';
 import { ACHIEVEMENTS } from './home.constants';
 import type { AchievementId, AchievementStats, EarnedAchievement } from './home.types';
+
+/** Niveau qui ouvre la dernière pièce. */
+const LAST_ROOM_LEVEL = Math.max(...Object.values(ROOM_LEVELS));
 
 /** Condition de chaque succès (fonctions pures des statistiques). */
 const RULES: Readonly<Record<AchievementId, (s: AchievementStats) => boolean>> = {
@@ -21,7 +25,7 @@ const RULES: Readonly<Record<AchievementId, (s: AchievementStats) => boolean>> =
   decorateur: (s) => s.ownedItems >= 10,
   jardinier: (s) => s.plants >= 3,
   'niveau-3': (s) => s.level >= 3,
-  'toutes-les-pieces': (s) => s.level >= 4,
+  'toutes-les-pieces': (s) => s.level >= LAST_ROOM_LEVEL,
 };
 
 export function isAchievementMet(id: AchievementId, stats: AchievementStats): boolean {

@@ -4,7 +4,9 @@
  */
 .pills,
 .bubble,
-.dots,
+.planButton,
+.chip,
+.hint,
 .dock {
   --hud-bg: rgb(255 252 246 / 82%);
   --hud-border: rgb(255 255 255 / 70%);
@@ -15,7 +17,7 @@
 }
 
 @media (prefers-color-scheme: dark) {
-  :global(:root:not([data-theme='light'])) :is(.pills, .bubble, .dots, .dock) {
+  :global(:root:not([data-theme='light'])) :is(.pills, .bubble, .planButton, .chip, .hint, .dock) {
     --hud-bg: rgb(24 30 26 / 80%);
     --hud-border: rgb(255 255 255 / 12%);
     --hud-text: #eef1ea;
@@ -25,7 +27,7 @@
   }
 }
 
-:global(:root[data-theme='dark']) :is(.pills, .bubble, .dots, .dock) {
+:global(:root[data-theme='dark']) :is(.pills, .bubble, .planButton, .chip, .hint, .dock) {
   --hud-bg: rgb(24 30 26 / 80%);
   --hud-border: rgb(255 255 255 / 12%);
   --hud-text: #eef1ea;
@@ -129,7 +131,6 @@
 
 .bubbleToggle:focus-visible,
 .bubbleAction:focus-visible,
-.dot:focus-visible,
 .dockButton:focus-visible {
   outline: 3px solid var(--color-focus);
   outline-offset: 2px;
@@ -188,59 +189,113 @@
   cursor: pointer;
 }
 
-/* Points des pièces : la pièce affichée porte son nom. */
-.dots {
+/* Bouton « Plan » et mini-plan : où l'on est dans la maison. */
+.planButton {
   composes: glass;
   display: inline-flex;
   align-items: center;
-  height: var(--touch-small);
-  padding: 0 var(--space-1);
+  gap: var(--space-2);
+  min-height: var(--touch-small);
+  padding: 0 var(--space-4) 0 0.4rem;
   border-radius: var(--radius-pill);
+  font: inherit;
+  cursor: pointer;
+  pointer-events: auto;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.planButton:focus-visible,
+.chip:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.planButton:active {
+  transform: scale(0.97);
+}
+
+.miniPlan {
+  flex: none;
+  width: 2.1rem;
+  height: 2.1rem;
+}
+
+.miniOpen {
+  fill: #b9d4bf;
+}
+
+.miniLocked {
+  fill: #d7cfc3;
+  opacity: 0.7;
+}
+
+.miniHere {
+  fill: var(--color-primary);
+}
+
+.planText {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  line-height: 1.15;
+}
+
+.planText strong {
+  font-size: var(--font-size-xs);
+}
+
+.planText span {
+  color: var(--hud-muted);
+  font-size: 0.75rem;
+  font-weight: var(--font-weight-medium);
+}
+
+/* Pastille de l'événement de saison. */
+.chip {
+  composes: glass;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--touch-small);
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-pill);
+  font: inherit;
+  font-size: var(--font-size-xs);
+  cursor: pointer;
   pointer-events: auto;
 }
 
-.dot {
-  display: grid;
-  place-items: center;
-  min-width: 2rem;
-  height: var(--touch-small);
+.chip > span:first-child {
+  font-size: 1.1rem;
+  line-height: 1;
+}
+
+/* Bulle d'information du plan (pièce fermée), non modale, au-dessus du dock (hors flux). */
+.hint {
+  composes: glass;
+  position: absolute;
+  z-index: 1;
+  top: calc(100% + var(--space-1));
+  left: 0;
+  width: max-content;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  max-width: min(100%, 24rem);
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-lg);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-medium);
+  line-height: 1.35;
+  transition: opacity var(--duration-medium) ease;
+  pointer-events: none;
+}
+
+.hint[data-visible='non'] {
   padding: 0;
   border: 0;
-  background: transparent;
-  color: var(--hud-text);
-  cursor: pointer;
-}
-
-.dotMark {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 3px;
-  width: 0.625rem;
-  height: 0.625rem;
-  border-radius: var(--radius-pill);
-  background: color-mix(in srgb, var(--hud-text) 34%, transparent);
-  color: var(--hud-bg);
-  transition:
-    width var(--duration-medium) var(--ease-out),
-    background var(--duration-medium) ease;
-}
-
-.dot[data-locked='oui'] .dotMark {
-  width: 0.9rem;
-  height: 0.9rem;
-  background: color-mix(in srgb, var(--hud-text) 22%, transparent);
-  color: var(--hud-text);
-}
-
-.dot[aria-pressed='true'] .dotMark {
-  width: auto;
-  height: 1.75rem;
-  padding: 0 var(--space-3);
-  background: var(--color-primary);
-  color: var(--color-on-primary);
-  font-size: var(--font-size-xs);
-  font-weight: var(--font-weight-bold);
+  opacity: 0;
 }
 
 /* Dock : quatre boutons ronds, icône et libellé. */
@@ -316,55 +371,9 @@
   line-height: 1;
 }
 
-/* Pièce fermée : porte close, pancarte du niveau. */
-.locked {
-  position: relative;
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-3);
-  padding: var(--space-5) var(--space-4) 7rem;
-  background: linear-gradient(#efe1cd, #e4d1b8 78%, #d3ab80 78%);
-  color: #2a2f2b;
-  text-align: center;
-}
-
-.lockedArt {
-  width: min(70%, 16rem);
-  max-height: 52%;
-  border-radius: var(--radius-lg);
-}
-
-.lockedSign {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  padding: var(--space-1) var(--space-3);
-  border-radius: var(--radius-pill);
-  background: #fffdf8;
-  box-shadow: 0 4px 12px rgb(58 36 22 / 14%);
-  font-size: var(--font-size-sm);
-  font-weight: var(--font-weight-bold);
-}
-
-.lockedText {
-  max-width: 18rem;
-  font-size: var(--font-size-sm);
-  font-weight: var(--font-weight-medium);
-  line-height: 1.4;
-}
-
-.lockedHint {
-  display: block;
-  color: #4f5751;
-  font-weight: 400;
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .dotMark,
-  .dockIcon {
+  .dockIcon,
+  .hint {
     transition: none;
   }
 }
