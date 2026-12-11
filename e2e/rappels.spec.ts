@@ -145,6 +145,12 @@ test('notifications : demandées sur un clic, affichées une fois à l’ouvertu
 }) => {
   test.setTimeout(120_000);
   await context.grantPermissions(['notifications']);
+  // Le Chromium headless de la CI peut refuser les notifications malgré l'autorisation : on saute.
+  await page.goto('./');
+  const supported = await page.evaluate(
+    () => 'Notification' in window && Notification.permission === 'granted',
+  );
+  test.skip(!supported, 'notifications indisponibles dans ce navigateur');
   // Journal des notifications affichées par le service worker (survit au rechargement).
   await page.addInitScript(() => {
     type Show = (

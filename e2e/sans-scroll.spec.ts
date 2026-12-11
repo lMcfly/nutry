@@ -263,7 +263,9 @@ for (const viewport of VIEWPORTS) {
       await dialog.getByLabel('Jour des courses').selectOption({ label: 'mercredi' });
       await expectFits(page, 'Rappels, réglages activés');
       await expectReachable(dialog.getByRole('button', { name: 'Ajouter à mon agenda' }));
-      await expectReachable(dialog.getByRole('button', { name: 'Activer les notifications' }));
+      // Le bouton n'existe que si le navigateur gère les notifications (pas le Chromium headless de la CI).
+      const notify = dialog.getByRole('button', { name: 'Activer les notifications' });
+      if ((await notify.count()) > 0) await expectReachable(notify);
       await page.keyboard.press('Escape');
 
       await page.getByRole('link', { name: 'Semaine', exact: true }).click();
