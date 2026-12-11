@@ -126,7 +126,10 @@ describe('<App />', () => {
     await user.click(screen.getByRole('link', { name: /^Courses/ }));
     await screen.findByRole('heading', { name: 'Mes courses', level: 1 });
     await user.click(screen.getByRole('link', { name: 'Moi' }));
-    expect(await screen.findByRole('heading', { name: 'Moi', level: 1 })).toBeVisible();
+    // « Moi », puis « Chez Nutry » dès que la maison est chargée (ADR 0016).
+    expect(
+      await screen.findByRole('heading', { name: /^(Moi|Chez Nutry)$/, level: 1 }),
+    ).toBeVisible();
     expect(screen.getByRole('link', { name: 'Moi' })).toHaveAttribute('aria-current', 'page');
     expect(screen.queryByRole('link', { name: 'Progrès' })).toBeNull();
     // Anciennes adresses : Profil et Progrès mènent à « Moi ».

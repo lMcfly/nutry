@@ -171,3 +171,45 @@
     display: none;
   }
 }
+
+/* Plan : une grande carte (même cadre que la pièce), la maison en coupe dedans. */
+.planCard {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  margin-inline: calc((100% - var(--slide-w)) / 2);
+  overflow: hidden;
+  border-radius: 1.5rem;
+  background: #e4f1f4;
+  box-shadow:
+    0 12px 32px rgb(58 36 22 / 16%),
+    0 1px 3px rgb(58 36 22 / 10%);
+  isolation: isolate;
+}
+
+/* Pièce : elle prend le relais du zoom en fondu. */
+.roomLayer {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  animation: room-in 0.24s ease-out 1;
+}
+
+@keyframes room-in {
+  from {
+    opacity: 0.4;
+  }
+}
+
+@media (min-width: 768px) and (min-height: 540px) {
+  .planCard {
+    border-radius: 1.75rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .roomLayer {
+    animation: none;
+  }
+}

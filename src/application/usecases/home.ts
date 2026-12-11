@@ -1,15 +1,20 @@
 import {
   ACHIEVEMENTS,
+  DEFAULT_SEASONAL,
   ROOM_IDS,
   ROOM_LEVELS,
   ROOM_SLOTS,
   SEED_RULES,
   SHOP_ITEMS,
   acknowledgeNews,
+  activeEvent,
   buy,
   dayPeriod,
   declareMission as declareInDomain,
+  findEvent,
+  furnishOpenedRooms,
   homeNews,
+  isInSeason,
   isOwned,
   levelOf,
   levelProgress,
@@ -22,6 +27,7 @@ import {
   purchaseCount,
   recordGesture,
   refreshLedgers,
+  setSeasonalPrefs,
   syncAchievements,
 } from '@domain/home';
 import type {
@@ -37,6 +43,8 @@ import type {
   MissionId,
   RoomId,
   RoomLayout,
+  SeasonalEventId,
+  SeasonalPrefs,
   SeedSource,
   ShopItem,
   ShopItemId,
@@ -58,10 +66,36 @@ import type { AppPorts, SerialRunner } from './context';
 /** Un objet de la boutique tel que l'interface le présente. */
 export interface ShopEntry {
   readonly item: ShopItem;
-  /** `owned` : possédé ; `buyable` : prix payable ; `expensive` : pas encore assez de graines ; `locked` : palier. */
-  readonly status: 'owned' | 'buyable' | 'expensive' | 'locked';
+  /**
+   * `owned` : possédé ; `buyable` : prix payable ; `expensive` : pas encore assez de graines ;
+   * `locked` : palier ; `hors-saison` : objet limité dont l'événement n'est pas en cours.
+   */
+  readonly status: 'owned' | 'buyable' | 'expensive' | 'locked' | 'hors-saison';
   /** Palier à atteindre (objets à palier pas encore obtenus). */
   readonly unlock?: HomeUnlock;
+}
+
+/** Événement de saison en cours (ADR 0016, section 13). */
+export interface EventView {
+  readonly id: SeasonalEventId;
+  readonly label: string;
+  readonly emoji: string;
+  readonly year: number;
+  /** Jours restants, aujourd'hui compris. */
+  readonly daysLeft: number;
+  readonly end: string;
+  readonly missions: readonly MissionView[];
+  /** Badge de l'édition obtenu (jour), absent sinon. */
+  readonly badgeOn?: string;
+}
+
+/** Badge d'une édition d'événement (« Noël 2026 »). */
+export interface BadgeView {
+  readonly event: SeasonalEventId;
+  readonly year: number;
+  readonly title: string;
+  readonly emoji: string;
+  readonly on: string;
 }
 
 export interface MissionView {
@@ -127,6 +161,11 @@ export interface HomeView {
   readonly season: Season;
   /** Règles des graines, pour « Comment gagner des graines ». */
   readonly rules: Readonly<Record<SeedSource, { readonly seeds: number; readonly perDay: number }>>;
+  /** Événement de saison en cours (absent hors événement). */
+  readonly event?: EventView;
+  readonly badges: readonly BadgeView[];
+  /** Décor de saison et bonnet de Nutry. */
+  readonly seasonal: SeasonalPrefs;
 }
 
 export interface HomeNewsView {
@@ -154,6 +193,8 @@ export interface HomeUseCases {
   /** « C'est fait » sur une mission bien-être du jour. */
   readonly declareMission: (id: MissionId) => Promise<HomeActionResult>;
   readonly setGamification: (enabled: boolean) => Promise<HomeView>;
+  /** Décor de saison (neige, guirlande, sapin) et bonnet de Nutry : activés par défaut. */
+  readonly setSeasonalDecor: (prefs: Partial<SeasonalPrefs>) => Promise<HomeView>;
 }
 
 /** Recettes distinctes notées (« recettes testées »). */
@@ -226,7 +267,8 @@ async function achievementStats(
 
 /** Succès à jour (avec le niveau qui a pu changer) ; enregistre si besoin. */
 async function settle(ports: AppPorts, state: HomeState): Promise<HomeState> {
-  const next = state;
+  // Une pièce qui vient de s'ouvrir reçoit son meuble d'accueil (lit, baignoire).
+  const next = furnishOpenedRooms(state);
   // Un succès rapporte des graines mais jamais d'XP : une seule passe suffit.
   const progress = await homeProgress(ports, next);
   return syncAchievements(next, await achievementStats(ports, next, progress), ports.clock.today());
@@ -268,6 +310,8 @@ function missionView(id: MissionId, counts: Record<string, number>, done: boolea
     declared: def.progress.kind === 'declaree',
   };
 }
+
+const badgeTitle = (event: SeasonalEventId, year: number) => `${findEvent(event).label} ${year}`;
 
 const unlockOf = (item: ShopItem): HomeUnlock | undefined =>
   item.acquisition.kind === 'palier' ? item.acquisition.unlock : undefined;
@@ -324,6 +368,15 @@ export function createHomeUseCases(ports: AppPorts, serial: SerialRunner): HomeU
     const day = state.day;
     const week = state.week;
     const earned = new Map(state.achievements.map((a) => [a.id, a.on]));
+    const current = activeEvent(today);
+    const ledger =
+      current && state.event?.id === current.id && state.event.year === current.year
+        ? state.event
+        : undefined;
+    const badges = state.badges ?? [];
+    const badge = current
+      ? badges.find((b) => b.event === current.id && b.year === current.year)
+      : undefined;
     return {
       enabled: settings.gamification !== false,
       seeds: state.seeds,
@@ -342,6 +395,7 @@ export function createHomeUseCases(ports: AppPorts, serial: SerialRunner): HomeU
         const unlock = unlockOf(item);
         if (isOwned(item, state, progress)) return { item, status: 'owned' };
         if (unlock) return { item, status: 'locked', unlock };
+        if (!isInSeason(item, today)) return { item, status: 'hors-saison' };
         return {
           item,
           status:
@@ -364,6 +418,30 @@ export function createHomeUseCases(ports: AppPorts, serial: SerialRunner): HomeU
       period: dayPeriod(ports.clock.now().getHours()),
       season: seasonOf(today),
       rules: SEED_RULES,
+      ...(current
+        ? {
+            event: {
+              id: current.id,
+              label: current.label,
+              emoji: current.emoji,
+              year: current.year,
+              daysLeft: current.daysLeft,
+              end: current.end,
+              missions: (ledger?.missions ?? []).map((id) =>
+                missionView(id, ledger?.counts ?? {}, ledger?.done.includes(id) ?? false),
+              ),
+              ...(badge ? { badgeOn: badge.on } : {}),
+            },
+          }
+        : {}),
+      badges: badges.map((b) => ({
+        event: b.event,
+        year: b.year,
+        title: badgeTitle(b.event, b.year),
+        emoji: findEvent(b.event).emoji,
+        on: b.on,
+      })),
+      seasonal: state.seasonal ?? DEFAULT_SEASONAL,
     };
   };
 
@@ -422,7 +500,7 @@ export function createHomeUseCases(ports: AppPorts, serial: SerialRunner): HomeU
         if (next !== state) await ports.home.save(next);
       }),
 
-    buyHomeItem: (id) => act((state, progress) => buy(state, id, progress)),
+    buyHomeItem: (id) => act((state, progress) => buy(state, id, progress, ports.clock.today())),
 
     placeHomeItem: ({ room, slot, itemId }) =>
       act((state, progress) => place(state, room, slot, itemId, progress)),
@@ -435,6 +513,14 @@ export function createHomeUseCases(ports: AppPorts, serial: SerialRunner): HomeU
         const next = await settle(ports, result.state);
         await ports.home.save(next);
         return { status: 'ok', home: await view(next) };
+      }),
+
+    setSeasonalDecor: (prefs) =>
+      serial(async () => {
+        const state = await load();
+        const next = setSeasonalPrefs(state, prefs);
+        if (next !== state) await ports.home.save(next);
+        return view(next);
       }),
 
     setGamification: (enabled) =>

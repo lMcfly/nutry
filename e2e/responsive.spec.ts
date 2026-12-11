@@ -80,10 +80,10 @@ for (const wide of WIDE) {
         report[tab] = await seriousViolations(page);
       }
 
-      // Chez Nutry : une grande pièce, le dock flotte en bas de la pièce ; sur ordinateur, le
-      // panneau des missions et des succès est à droite.
+      // Chez Nutry : un grand plan de la maison (on entre en un clic), le dock flotte en bas ;
+      // sur ordinateur, le panneau des missions et des succès est à droite.
       await page.getByRole('link', { name: 'Moi' }).click();
-      const room = await page.getByTestId('home-room').boundingBox();
+      const room = await page.getByTestId('apartment-plan').boundingBox();
       const shop = await page.getByRole('button', { name: 'Boutique' }).boundingBox();
       expect(room?.height ?? 0).toBeGreaterThan(wide.size.height * 0.6);
       expect(shop?.y ?? 0).toBeGreaterThan((room?.y ?? 0) + (room?.height ?? 0) * 0.7);

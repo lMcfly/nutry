@@ -1,7 +1,18 @@
 import type { IsoDate } from '../shared';
 
-/** Pièces de la maison, dans l'ordre de déblocage (ADR 0016, section 5). */
-export const ROOM_IDS = ['salon', 'cuisine', 'balcon', 'salle-de-sport'] as const;
+/**
+ * Pièces de la maison, dans l'ordre de déblocage (ADR 0016, sections 5 et 12) : le salon et la
+ * cuisine au rez-de-chaussée, la salle de sport et le balcon (une loggia) au premier, la chambre
+ * et la salle de bain au second.
+ */
+export const ROOM_IDS = [
+  'salon',
+  'cuisine',
+  'balcon',
+  'salle-de-sport',
+  'chambre',
+  'salle-de-bain',
+] as const;
 export type RoomId = (typeof ROOM_IDS)[number];
 
 /**
@@ -19,6 +30,7 @@ export const SLOT_IDS = [
   'sol-droit',
   'tapis',
   'animal',
+  'porte',
 ] as const;
 export type SlotId = (typeof SLOT_IDS)[number];
 
@@ -34,6 +46,7 @@ export const ITEM_CATEGORIES = [
   'sport',
   'animaux',
   'tenues',
+  'noel',
 ] as const;
 export type ItemCategory = (typeof ITEM_CATEGORIES)[number];
 
@@ -99,6 +112,19 @@ export const HOME_ITEM_IDS = [
   'chat-plante',
   'escargot',
   'oiseau',
+  // Chambre et salle de bain (ADR 0016, section 12)
+  'lit-douillet',
+  'veilleuse-lune',
+  'baignoire',
+  'canard',
+  // Édition Noël (objets limités, gardés pour toujours, section 13)
+  'sapin-noel',
+  'boules-noel',
+  'chaussettes-noel',
+  'couronne-noel',
+  'lampe-flocon',
+  'bonhomme-neige',
+  'chocolat-chaud',
 ] as const;
 export type HomeItemId = (typeof HOME_ITEM_IDS)[number];
 
@@ -109,6 +135,7 @@ export const OUTFIT_IDS = [
   'noeud-papillon',
   'lunettes-de-soleil',
   'pull-tricot',
+  'pull-de-noel',
 ] as const;
 export type OutfitId = (typeof OUTFIT_IDS)[number];
 
@@ -128,6 +155,13 @@ export type HomeAcquisition =
   | { readonly kind: 'prix'; readonly seeds: number }
   | { readonly kind: 'palier'; readonly unlock: HomeUnlock };
 
+/**
+ * Événements de saison (ADR 0016, section 13) : datés, déterministes à partir du jour. Seul Noël
+ * est dessiné ; les autres sont prévus (dates, structure) sans contenu.
+ */
+export const SEASONAL_EVENT_IDS = ['noel', 'nouvel-an', 'printemps', 'ete', 'halloween'] as const;
+export type SeasonalEventId = (typeof SEASONAL_EVENT_IDS)[number];
+
 interface ShopItemBase {
   readonly label: string;
   readonly emoji: string;
@@ -135,6 +169,8 @@ interface ShopItemBase {
   readonly acquisition: HomeAcquisition;
   /** Ce que dit Nutry quand on touche l'objet (tutoiement, bienveillant). */
   readonly line: string;
+  /** Objet limité : achetable seulement pendant cet événement, gardé pour toujours ensuite. */
+  readonly event?: SeasonalEventId;
 }
 
 export interface HomeItem extends ShopItemBase {
@@ -144,6 +180,8 @@ export interface HomeItem extends ShopItemBase {
   readonly slots: readonly SlotId[];
   /** Plante : compte pour le succès « jardinier ». */
   readonly plant?: boolean;
+  /** Objet propre à certaines pièces (le lit dans la chambre, la baignoire dans la salle de bain). */
+  readonly rooms?: readonly RoomId[];
 }
 
 export interface OutfitItem extends ShopItemBase {
@@ -207,11 +245,19 @@ export const WEEKLY_MISSION_IDS = [
   'deux-seances',
 ] as const;
 export type WeeklyMissionId = (typeof WEEKLY_MISSION_IDS)[number];
-export type MissionId = DailyMissionId | WeeklyMissionId;
+
+/** Missions d'événement (toute la durée de l'événement). */
+export const EVENT_MISSION_IDS = [
+  'recette-de-saison',
+  'seance-mobilite',
+  'partage-courses',
+] as const;
+export type EventMissionId = (typeof EVENT_MISSION_IDS)[number];
+export type MissionId = DailyMissionId | WeeklyMissionId | EventMissionId;
 
 export interface MissionDef {
   readonly id: MissionId;
-  readonly scope: 'jour' | 'semaine';
+  readonly scope: 'jour' | 'semaine' | 'evenement';
   readonly title: string;
   readonly emoji: string;
   /** Geste compté ; `declaree` : validée par « C'est fait ». */
@@ -274,6 +320,30 @@ export interface EarnedAchievement {
   readonly on: IsoDate;
 }
 
+/** Journal d'un événement de saison (une édition : `noel` 2026). */
+export interface EventLedger {
+  readonly id: SeasonalEventId;
+  readonly year: number;
+  readonly missions: readonly EventMissionId[];
+  readonly done: readonly EventMissionId[];
+  readonly counts: GestureCounts;
+}
+
+/** Badge d'une édition d'événement (« Noël 2026 »), gardé pour toujours. */
+export interface EventBadge {
+  readonly event: SeasonalEventId;
+  readonly year: number;
+  readonly on: IsoDate;
+}
+
+/** Réglages du décor de saison (absent : tout est activé). */
+export interface SeasonalPrefs {
+  /** Neige à la fenêtre, guirlande, petit sapin. */
+  readonly decor: boolean;
+  /** Nutry porte le bonnet de saison chez lui. */
+  readonly hat: boolean;
+}
+
 /** Compteurs cumulés tenus par la maison (le reste est dérivé des autres données). */
 export interface HomeTotals {
   readonly gestures: number;
@@ -305,6 +375,11 @@ export interface HomeState {
   readonly rooms: Partial<Record<RoomId, RoomLayout>>;
   readonly achievements: readonly EarnedAchievement[];
   readonly seen: HomeSeen;
+  /** Événement de saison en cours (missions de l'édition). */
+  readonly event?: EventLedger;
+  /** Badges d'événements obtenus. */
+  readonly badges?: readonly EventBadge[];
+  readonly seasonal?: SeasonalPrefs;
 }
 
 /** Ce qu'il faut savoir pour les paliers et les succès (dérivé des autres données). */
@@ -335,5 +410,5 @@ export type HomeGesture =
   | { readonly kind: 'courses' }
   | { readonly kind: 'seance' };
 
-export type BuyRefusal = 'inconnu' | 'deja-possede' | 'palier' | 'graines';
+export type BuyRefusal = 'inconnu' | 'deja-possede' | 'palier' | 'graines' | 'hors-saison';
 export type PlaceRefusal = 'piece-verrouillee' | 'emplacement' | 'non-possede' | 'incompatible';

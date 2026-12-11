@@ -138,3 +138,43 @@ describe('sauvegarde de Chez Nutry (v5)', () => {
     );
   });
 });
+
+describe('sauvegarde : événements de saison (champs facultatifs de la v5)', () => {
+  it('garde le journal de l’événement, les badges et le décor ; un ancien fichier reste valide', async () => {
+    const raw = await homeBackup();
+    expect(errorsOf(raw)).toEqual([]);
+    const seasonal = withHome(raw, {
+      event: {
+        id: 'noel',
+        year: 2026,
+        missions: ['recette-de-saison', 'seance-mobilite', 'partage-courses'],
+        done: ['seance-mobilite'],
+        counts: { repas: 1 },
+      },
+      badges: [{ event: 'noel', year: 2025, on: '2025-12-20' }],
+      seasonal: { decor: false, hat: true },
+    });
+    const result = parseBackupFile(seasonal);
+    if (!result.ok) throw new Error(result.errors.join(' | '));
+    expect(result.snapshot.home.badges).toHaveLength(1);
+    expect(result.snapshot.home.seasonal).toEqual({ decor: false, hat: true });
+  });
+
+  it('refuse un événement inconnu, une mission faite hors programme ou un badge en double', async () => {
+    const raw = await homeBackup();
+    const event = {
+      id: 'noel',
+      year: 2026,
+      missions: ['seance-mobilite'],
+      done: ['partage-courses'],
+      counts: {},
+    };
+    expect(errorsOf(withHome(raw, { event: { ...event, id: 'paques' } }))).toContain('home.event');
+    expect(errorsOf(withHome(raw, { event }))).toContain('home.event.done');
+    const badge = { event: 'noel', year: 2025, on: '2025-12-20' };
+    expect(errorsOf(withHome(raw, { badges: [badge, badge] }))).toContain('home.badges');
+    expect(errorsOf(withHome(raw, { badges: [{ ...badge, on: '2999-12-20' }] }))).toContain(
+      'home.badges',
+    );
+  });
+});

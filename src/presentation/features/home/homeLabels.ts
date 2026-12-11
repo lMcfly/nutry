@@ -26,6 +26,16 @@ export const seedsText = (n: number): string => plural(n, 'graine');
 export const shortRoom = (id: RoomId): string =>
   id === 'salle-de-sport' ? 'Sport' : ROOM_LABELS[id];
 
+/** Nom lu d'une case fermée du plan : « Chambre, verrouillée, niveau 6 ». */
+export const lockedRoomLabel = (room: HomeView['rooms'][number]): string =>
+  `${ROOM_LABELS[room.id]}, verrouillée, niveau ${room.level}`;
+
+/** « Encore 22 jours » : compte à rebours doux d'un événement (sans pression). */
+export function daysLeftText(days: number): string {
+  if (days <= 1) return 'Dernier jour, profites-en tranquillement';
+  return `Encore ${plural(days, 'jour')}`;
+}
+
 /** Nom lu d'une pièce : « Cuisine, s’ouvre au niveau 2 » si elle est fermée. */
 export const roomLabel = (room: HomeView['rooms'][number]): string =>
   room.unlocked ? shortRoom(room.id) : `${shortRoom(room.id)}, s’ouvre au niveau ${room.level}`;

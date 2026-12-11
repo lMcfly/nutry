@@ -35,7 +35,7 @@ export const HEAD_ACCESSORY_IDS = [
 ] as const;
 export const FACE_ACCESSORY_IDS = ['lunettes-rondes', 'lunettes-de-soleil'] as const;
 export const NECK_ACCESSORY_IDS = ['echarpe', 'serviette', 'medaille', 'noeud-papillon'] as const;
-export const BODY_ACCESSORY_IDS = ['tablier', 'pull-tricot'] as const;
+export const BODY_ACCESSORY_IDS = ['tablier', 'pull-tricot', 'pull-de-noel'] as const;
 
 export const ACCESSORY_IDS = [
   ...HEAD_ACCESSORY_IDS,

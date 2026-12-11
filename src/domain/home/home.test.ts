@@ -213,14 +213,17 @@ describe('niveaux et pièces', () => {
     expect(levelProgress(HOME_MAX_VALUE)).toEqual({ level: 99, into: 0, span: 0 });
   });
 
-  it('salon au niveau 1, cuisine 2, balcon 3, salle de sport 4', () => {
+  it('salon au niveau 1, cuisine 2, balcon 3, salle de sport 4, chambre 6, salle de bain 8', () => {
     expect(unlockedRooms(1)).toEqual(['salon']);
     expect(unlockedRooms(2)).toEqual(['salon', 'cuisine']);
-    expect(unlockedRooms(4)).toEqual([...ROOM_IDS]);
+    expect(unlockedRooms(4)).toEqual(['salon', 'cuisine', 'balcon', 'salle-de-sport']);
+    expect(unlockedRooms(6)).toContain('chambre');
+    expect(unlockedRooms(8)).toEqual([...ROOM_IDS]);
     expect(isRoomUnlocked('balcon', 2)).toBe(false);
     expect(isRoomUnlocked('balcon', 3)).toBe(true);
     expect(nextRoom(1)).toEqual({ room: 'cuisine', level: 2 });
-    expect(nextRoom(4)).toBeUndefined();
+    expect(nextRoom(4)).toEqual({ room: 'chambre', level: 6 });
+    expect(nextRoom(8)).toBeUndefined();
   });
 });
 
@@ -613,7 +616,7 @@ describe('succès', () => {
       sessions: 10,
       recipesTried: 25,
       quizCorrect: 50,
-      level: 4,
+      level: 8,
       gestures: 1,
       missions: 30,
       purchases: 1,

@@ -169,6 +169,15 @@ export const COMPANION_ACCESSORIES: readonly Accessory[] = [
     emoji: '🧶',
     unlockAt: boutique,
   },
+  // Édition Noël de Chez Nutry : achetable en décembre, gardé pour toujours.
+  {
+    kind: 'accessory',
+    id: 'pull-de-noel',
+    slot: 'corps',
+    label: 'Pull de Noël',
+    emoji: '🧥',
+    unlockAt: boutique,
+  },
 ];
 
 export const ACCESSORY_SLOT_LABELS: Readonly<Record<AccessorySlot, string>> = {

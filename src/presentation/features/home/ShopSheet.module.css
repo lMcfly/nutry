@@ -108,7 +108,8 @@
     0 6px 16px rgb(58 36 22 / 10%);
 }
 
-.card[data-status='locked'] .thumb {
+.card[data-status='locked'] .thumb,
+.card[data-status='hors-saison'] .thumb {
   opacity: 0.45;
   filter: grayscale(0.6);
 }
@@ -157,7 +158,8 @@
   color: var(--color-success);
 }
 
-.card[data-status='locked'] .price {
+.card[data-status='locked'] .price,
+.card[data-status='hors-saison'] .price {
   background: var(--color-surface-alt);
   color: var(--color-text-muted);
   font-weight: var(--font-weight-medium);
@@ -198,4 +200,27 @@
   .thumb {
     height: 3rem;
   }
+}
+
+/* Bandeau de l'édition de saison : étiquette et compte à rebours doux. */
+.edition {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  margin: 0 0 var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-lg);
+  background: color-mix(in srgb, #d0574c 10%, var(--color-surface));
+  color: var(--color-text);
+  font-size: var(--font-size-xs);
+  line-height: 1.35;
+}
+
+.editionTag {
+  padding: 1px 8px;
+  border-radius: var(--radius-pill);
+  background: #a8423a;
+  color: #fff;
+  font-weight: var(--font-weight-bold);
 }

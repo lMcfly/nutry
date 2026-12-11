@@ -122,6 +122,8 @@ const INDOOR: Readonly<Record<SlotId, SlotPlace>> = {
   'sol-droit': onFloor(296, 0.93, 114, 168),
   tapis: onFloor(184, 0.74, 252, 84),
   animal: onFloor(140, 0.6, 82, 98),
+  // Couronne sur la porte du mur de droite (en perspective, à hauteur d'yeux).
+  porte: { ...project(WALL.right, 165, 0.895), scale: 1 / 0.895, maxW: 40, maxH: 54 },
 };
 
 /** Cuisine : le plan de travail occupe le fond à gauche, le meuble du sol gauche vient devant. */
@@ -167,6 +169,7 @@ export function slotTarget(room: RoomId, slot: SlotId): Box {
     case 'plafond':
       return [p.x - w / 2, p.y + 6, w, Math.min(h, 70)];
     case 'mur':
+    case 'porte':
     case 'fenetre':
     case 'murs':
     case 'tapis':

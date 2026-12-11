@@ -16,48 +16,73 @@ const rich = (seeds: number) => {
   return existing;
 };
 
+type User = ReturnType<typeof renderScreen>['user'];
+
+/** Du plan, entrer dans le salon (sans animation en test). */
+async function enterSalon(user: User): Promise<void> {
+  await user.click(await screen.findByRole('button', { name: 'Salon, entrer' }));
+  expect(await screen.findByTestId('home-room')).toBeVisible();
+}
+
 describe('Chez Nutry (onglet Moi)', () => {
-  it('l’appartement : titre, pièces, objets de progrès, niveau et actions', async () => {
+  it('le plan : toutes les pièces en cases nommées, ouvertes ou verrouillées', async () => {
     renderScreen(<MePage />);
     expect(await screen.findByRole('heading', { name: 'Chez Nutry', level: 1 })).toBeVisible();
-    expect(await screen.findByTestId('home-room')).toBeVisible();
+    expect(await screen.findByTestId('apartment-plan')).toBeVisible();
+    const cells = within(screen.getByRole('list', { name: 'Pièces de l’appartement' }));
+    expect(cells.getAllByRole('button')).toHaveLength(ROOM_IDS.length);
+    expect(cells.getByRole('button', { name: 'Salon, entrer' })).toBeVisible();
+    for (const name of [
+      'Cuisine, verrouillée, niveau 2',
+      'Balcon, verrouillée, niveau 3',
+      'Salle de sport, verrouillée, niveau 4',
+      'Chambre, verrouillée, niveau 6',
+      'Salle de bain, verrouillée, niveau 8',
+    ]) {
+      expect(cells.getByRole('button', { name })).toBeVisible();
+    }
+    // Niveau, graines et dock restent sur le plan.
+    expect(screen.getByRole('img', { name: 'Tu as 0 graine' })).toBeVisible();
+    const dock = screen.getByRole('group', { name: 'Actions de Chez Nutry' });
+    expect(within(dock).getAllByRole('button')).toHaveLength(4);
+    expect(document.body.textContent).not.toMatch(/\d\s?%/);
+    expect(screen.queryByTestId('home-room')).toBeNull();
+  });
+
+  it('entrer dans le salon : objets de progrès, Nutry, puis « Plan » ou Échap pour ressortir', async () => {
+    const { user } = renderScreen(<MePage />);
+    await enterSalon(user);
     for (const name of [
       'Ma semaine : l’équilibre des repas',
       /Mes recettes favorites/,
       'Ma série',
       'Mon coin sport',
       'Pouf tressé',
-      'Boutique',
-      /^Missions/,
-      'Succès',
-      'Personnaliser Nutry',
+      'Ma mesure de la semaine',
     ]) {
       expect(screen.getByRole('button', { name })).toBeVisible();
     }
-    // Balance seulement avec le suivi du poids (profil standard : activé).
-    expect(screen.getByRole('button', { name: 'Ma mesure de la semaine' })).toBeVisible();
-    expect(screen.getByRole('group', { name: 'Pièces' })).toBeVisible();
-    expect(screen.getByRole('button', { name: /Cuisine, s’ouvre au niveau 2/ })).toBeVisible();
-    expect(screen.getByRole('img', { name: 'Tu as 0 graine' })).toBeVisible();
-    expect(document.body.textContent).not.toMatch(/\d\s?%/);
-    // Dock : quatre boutons ronds nommés ; la pièce affichée est marquée dans les points.
-    const dock = screen.getByRole('group', { name: 'Actions de Chez Nutry' });
-    expect(within(dock).getAllByRole('button')).toHaveLength(4);
-    expect(screen.getByRole('button', { name: 'Salon' })).toHaveAttribute('aria-pressed', 'true');
+    const plan = screen.getByRole('button', {
+      name: /^Plan de l’appartement \(tu es dans : salon\)/,
+    });
+    await user.click(plan);
+    expect(await screen.findByTestId('apartment-plan')).toBeVisible();
+    expect(screen.queryByTestId('home-room')).toBeNull();
+    await enterSalon(user);
+    await user.keyboard('{Escape}');
+    expect(await screen.findByTestId('apartment-plan')).toBeVisible();
   });
 
-  it('pièces : glisser ou toucher un point ; une pièce fermée montre sa porte et son niveau', async () => {
+  it('une pièce verrouillée dit ce qu’il faut pour l’ouvrir, sans y entrer', async () => {
     const { user } = renderScreen(<MePage />);
-    await user.click(await screen.findByRole('button', { name: /Cuisine, s’ouvre au niveau 2/ }));
-    expect(screen.getByRole('button', { name: /Cuisine, s’ouvre au niveau 2/ })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
-    expect(screen.getByText(/La cuisine s’ouvre au niveau 2/)).toBeInTheDocument();
+    await user.click(await screen.findByRole('button', { name: 'Cuisine, verrouillée, niveau 2' }));
+    expect(screen.getByText(/Cuisine : s’ouvre au niveau 2 \(encore 1 niveau\)/)).toBeVisible();
+    expect(screen.queryByTestId('home-room')).toBeNull();
   });
 
   it('la mission du jour tient dans une petite bulle repliable', async () => {
     const { user } = renderScreen(<MePage />);
+    await enterSalon(user);
     const fold = await screen.findByRole('button', { name: 'Replier la mission du jour' });
     expect(fold).toHaveAttribute('aria-expanded', 'true');
     await user.click(fold);
@@ -69,6 +94,7 @@ describe('Chez Nutry (onglet Moi)', () => {
 
   it('toucher Nutry le fait parler ; toucher un objet aussi', async () => {
     const { user } = renderScreen(<MePage />);
+    await enterSalon(user);
     const nutry = await screen.findByRole('button', { name: /^Nutry/ });
     await user.click(nutry);
     const status = screen.getAllByRole('status').find((el) => el.textContent !== '');
@@ -79,6 +105,7 @@ describe('Chez Nutry (onglet Moi)', () => {
 
   it('les objets de progrès ouvrent leurs feuilles', async () => {
     const { user } = renderScreen(<MePage />);
+    await enterSalon(user);
     await user.click(
       await screen.findByRole('button', { name: 'Ma semaine : l’équilibre des repas' }),
     );
@@ -183,7 +210,7 @@ describe('Chez Nutry (onglet Moi)', () => {
 
   it('désactiver la gamification ramène la page Moi sobre', async () => {
     const { user, ports } = renderScreen(<MePage />);
-    await screen.findByTestId('home-room');
+    await screen.findByTestId('apartment-plan');
     await user.click(screen.getByRole('button', { name: 'Réglages' }));
     const settings = await screen.findByRole('dialog', { name: 'Réglages' });
     await user.click(within(settings).getByRole('button', { name: 'Apparence et suivi' }));
@@ -194,7 +221,7 @@ describe('Chez Nutry (onglet Moi)', () => {
     });
     await user.keyboard('{Escape}');
     expect(await screen.findByRole('heading', { name: 'Moi', level: 1 })).toBeVisible();
-    expect(screen.queryByTestId('home-room')).toBeNull();
+    expect(screen.queryByTestId('apartment-plan')).toBeNull();
     expect(screen.getByRole('button', { name: /Favoris/ })).toBeVisible();
   });
 });

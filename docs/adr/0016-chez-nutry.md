@@ -117,9 +117,10 @@ achat, puis **placement en touchant un emplacement** surligné dans la pièce.
 
 - L'**XP vient des missions** (10 par mission du jour, 40 par mission de la semaine).
 - Seuils cumulés : 0, 40, 100, 180, 280, 400, 550, 750, 1 000, 1 300, puis + 400 par niveau.
-- Pièces : **salon** au niveau 1, **cuisine** au 2, **balcon** au 3, **salle de sport** au 4. Les
-  niveaux suivants offrent un cadeau (objet à palier « niveau »). Une pièce verrouillée se voit
-  dans le sélecteur avec « niveau N ».
+- Pièces : **salon** au niveau 1, **cuisine** au 2, **balcon** au 3, **salle de sport** au 4,
+  **chambre** au 6, **salle de bain** au 8 (section 12). Les niveaux suivants offrent un cadeau
+  (objet à palier « niveau »). Une pièce verrouillée se voit sur le plan, estompée, avec
+  « Niveau N ».
 
 ### 6. Succès
 
@@ -200,20 +201,100 @@ séance, quiz). Rien ne s'affiche quand la gamification est désactivée.
   objets, va d'un coin à l'autre (devant, tapis, fenêtre, canapé, plante) en sautillant, plus
   petit au fond (perspective). Tout s'arrête avec `prefers-reduced-motion`.
 - **Interface minimale** : pastilles translucides (niveau, graines), mission du jour dans une
-  bulle repliable, points des pièces, dock de quatre boutons ronds. On glisse d'une pièce à
+  bulle repliable, dock de quatre boutons ronds (les points des pièces sont remplacés par le
+  bouton « Plan » et son mini-plan, section 12). On glisse d'une pièce à
   l'autre (carrousel des repas réutilisé) ; une pièce fermée montre une porte close et son
   niveau. Ordinateur : grande pièce presque carrée et panneau compact (missions du jour,
   étagère à trophées).
 - **Objets** : les 50 dessins partagent un contour commun, un dégradé de volume et une ombre
   de contact (`drawings/kit.tsx`).
 
+### 12. L'appartement en plan : toutes les pièces, on entre case par case (2026-12-09)
+
+Demande : « que Chez Nutry soit un appartement avec toutes les salles visibles mais pas
+accessibles, et tu rentres case par case ».
+
+- **Vue d'ensemble** (`ApartmentPlan.tsx`, `plan.ts`) : le point d'entrée de l'onglet Moi est la
+  maison **en coupe de maison de poupée** : trois niveaux, deux pièces par niveau de part et
+  d'autre d'une cage d'escalier (volées en lacet, portes de palier, porte d'entrée sous
+  l'escalier), toit à deux pentes avec œil-de-bœuf et cheminée, jardin. Rez-de-chaussée : salon
+  et cuisine ; premier : salle de sport et balcon (une loggia : le paysage derrière) ; second :
+  chambre et salle de bain. La coupe est dessinée en pixels de l'écran (`planLayout`) : rien ne
+  se déforme, les cases gardent des proportions de 0,95 à 1,75 et au moins 44 px (testé).
+- **Cases** : une pièce ouverte montre sa **miniature réelle**, le même composant `Room` que la
+  pièce plein écran, cadré sur le mur du fond et le sol (`cellView`) : mêmes objets, mêmes
+  couleurs, même lumière (jour, soir, nuit, thème sombre) et même décor de saison. Nutry est
+  dans la dernière pièce visitée (mémorisée dans le navigateur seulement : simple confort). Une
+  pièce fermée est estompée (grisée, voile hachuré), avec un cadenas et « Niveau N » ; la
+  toucher affiche une bulle non modale (« Chambre : s'ouvre au niveau 6 (encore 2 niveaux). Les
+  missions font monter la maison. ») sans y entrer.
+- **Accessibilité** : chaque case est un bouton nommé (« Salon, entrer », « Chambre,
+  verrouillée, niveau 6 »), dans une liste « Pièces de l'appartement » ; Tab puis Entrée pour
+  entrer ; au retour, le focus revient sur la case de la pièce quittée.
+- **Entrer** : la case grandit jusqu'à couvrir l'écran (Web Animations, 520 ms, sur un seul
+  élément transformé), puis la pièce prend le relais en fondu (même dessin : le raccord ne se
+  voit pas). **Sortir** : bouton « Plan » (avec un mini-plan qui montre la pièce où l'on est), le
+  retour du navigateur (la pièce est dans l'adresse : `#/moi?piece=salon`), Échap ou un
+  pincement à deux doigts ; la case repart de plein écran vers sa place. On passe à la pièce
+  voisine en glissant (carrousel des pièces ouvertes seulement). `prefers-reduced-motion` :
+  changement immédiat, sans zoom.
+- **Toujours accessibles sur le plan** : niveau, graines, pastille de l'événement en cours,
+  dock (boutique, missions, succès, Nutry). Ordinateur : le plan est grand, on entre en un clic,
+  le panneau garde les missions du jour et celles de l'édition en cours.
+- **Domaine** : `ROOM_IDS` gagne `chambre` (niveau 6) et `salle-de-bain` (niveau 8) ; l'économie
+  ne change pas (~330 XP par semaine de missions : la chambre vers la 2ᵉ semaine, la salle de
+  bain vers la 3ᵉ). Nouvel emplacement `porte` (couronne) dans les pièces intérieures. Objets
+  propres aux pièces (`rooms` sur l'objet, vérifié au placement) : **lit douillet** (cadeau du
+  niveau 6, chambre) et **baignoire à pieds** (cadeau du niveau 8, salle de bain), posés
+  d'office à l'ouverture si la pièce n'a jamais été touchée (`furnishOpenedRooms`) ; **veilleuse
+  lune** (30) et **canard de bain** (15). Décor fixe : table de chevet et lampe (chambre),
+  faïence, lavabo et miroir (salle de bain). Le succès « Toutes les pièces » suit la dernière
+  pièce (niveau 8 ; un succès déjà obtenu reste acquis).
+
+### 13. Événements de saison, Noël d'abord (2026-12-09)
+
+- **Domaine** (`domain/home/events.ts`, pur) : `activeEvent(jour)` rend l'édition en cours
+  (identifiant, année, début, fin, jours restants) d'après la date seule, sans horloge.
+  `SEASONAL_EVENTS` déclare **Noël (1er – 31 décembre)**, et prévoit **Nouvel An** (1er – 7
+  janvier), **printemps** (20 mars – 20 avril), **été** (21 juin – 31 juillet) et **Halloween**
+  (20 – 31 octobre), marqués `ready: false` : dates et structure seulement, ils ne s'activent
+  pas tant que leur contenu n'est pas dessiné. Les fenêtres ne se chevauchent pas (testé).
+- **Décor saisonnier automatique** pendant l'édition : neige à la fenêtre (flocons, congère,
+  givre), guirlande lumineuse le long de la corniche (allumée le soir), petit sapin au salon
+  (s'efface si un sapin est posé), neige et couronnes sur la maison du plan, et le **bonnet de
+  Noël** de Nutry (il remplace son chapeau, chez lui seulement : prop `headwear` de `Nutry`).
+  Décor et bonnet se désactivent séparément (`setSeasonalDecor`, feuille de l'édition).
+- **Objets limités** (catégorie « Édition Noël », étiquette et compte à rebours doux « Encore
+  23 jours », jamais de minuterie ni d'alerte) : sapin (60), boules (25), chaussettes au mur
+  (30), couronne de porte (35), lampe flocon (30), bonhomme de neige (45), chocolat chaud (15) et
+  le **pull de Noël** de Nutry (50, tenue). `buy` refuse un objet limité hors de son édition
+  (« Celui-ci reviendra avec sa saison, rien ne presse. ») ; un objet acheté est **gardé pour
+  toujours** et reste plaçable toute l'année (la catégorie reste visible si l'on en possède).
+- **Missions de l'édition** (trois au plus, tirées de façon déterministe de l'événement et de
+  l'année ; pour Noël, les trois) : « Teste une recette de saison » (un repas noté), « Fais une
+  séance de mobilité » et « Partage ta liste de courses » (déclarées, « C'est fait »). 10
+  graines et 20 XP chacune ; journal propre à l'édition (`event`), remis à zéro à l'édition
+  suivante.
+- **Badge** « Noël 2026 » : toutes les missions de l'édition accomplies, 15 graines, gardé pour
+  toujours (`badges`), affiché en tête de la vitrine des succès.
+- **Persistance** : `HomeState` gagne trois champs **facultatifs** (`event`, `badges`,
+  `seasonal`) et les nouveaux identifiants s'ajoutent aux vocabulaires fermés ; le schéma Zod
+  les borne (édition connue, missions uniques et faites parmi celles du programme, badges
+  uniques et datés au plus tard à l'export). Ajout strictement compatible : `SNAPSHOT_SCHEMA_VERSION`
+  reste 5, sans migration (un export v5 antérieur reste valide tel quel) ; la table Dexie ne
+  change pas.
+
 ## Conséquences
 
-- Captures : `docs/captures/chez-nutry*.png` (téléphone, boutique, missions, succès, cuisine,
-  balcon, salle de sport, sombre, nuit, tablette, ordinateur), via `CAPTURES=1`.
+- Captures : `docs/captures/chez-nutry*.png` (plan de jour, de nuit, sombre, 360 × 640,
+  tablette, ordinateur ; pièce fermée touchée ; salon, cuisine, balcon, salle de sport, chambre ;
+  boutique et Édition Noël ; feuille de l'édition ; entrée en quatre images
+  `chez-nutry-entree-1…4`), via `CAPTURES=1`.
 - Moi devient un écran de jeu : `e2e/sans-scroll.spec.ts` couvre l'appartement, la boutique, les
-  missions et la vitrine du 360 × 640 à l'ordinateur ; `e2e/appart.spec.ts` couvre achat,
-  placement, mission déclarée, désactivation et axe.
+  missions et la vitrine du 360 × 640 à l'ordinateur ; `e2e/appart.spec.ts` couvre le plan (cases
+  nommées, pièce fermée, clavier), plan → entrer → ressortir (bouton, retour, Échap, glissé),
+  achat, placement, mission déclarée, désactivation, axe (plan et pièce, clair et sombre) et
+  Noël avec une horloge simulée (`page.clock`).
 - Ajouter un objet : son identifiant dans `HOME_ITEM_IDS`, son entrée au catalogue, son dessin
   dans `drawings/` (un test vérifie la concordance) ; le schéma Zod suit.
 - Les prix et plafonds se règlent dans `economy.ts` et le catalogue ; les changer n'enlève rien à

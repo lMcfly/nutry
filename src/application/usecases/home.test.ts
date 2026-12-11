@@ -76,6 +76,8 @@ describe('getHome', () => {
       ['cuisine', false],
       ['balcon', false],
       ['salle-de-sport', false],
+      ['chambre', false],
+      ['salle-de-bain', false],
     ]);
     expect(home.rooms[0]?.layout).toEqual(INITIAL_HOME_STATE.rooms.salon);
     expect(home.daily).toHaveLength(3);
@@ -325,5 +327,66 @@ describe('nouvelles et gamification', () => {
     expect(env.ports.state.home).toEqual(INITIAL_HOME_STATE);
     await env.ports.userData.importAll(snapshot);
     expect(env.ports.state.home.owned).toEqual(['cactus']);
+  });
+});
+
+describe('événement de saison (Noël)', () => {
+  it('hors décembre : pas d’événement, objets de Noël hors saison', async () => {
+    const env = await setup();
+    const home = await env.uc.getHome();
+    expect(home.event).toBeUndefined();
+    expect(status(home, 'sapin-noel')).toBe('hors-saison');
+    withSeeds(env, 500);
+    expect(await env.uc.buyHomeItem('sapin-noel')).toEqual({
+      status: 'refused',
+      message: HOME_TEXTS.refused['hors-saison'],
+    });
+  });
+
+  it('en décembre : compte à rebours, missions, achat gardé pour toujours, badge', async () => {
+    const env = await setup('2026-12-09T10:00:00.000Z');
+    const home = await env.uc.getHome();
+    expect(home.event).toMatchObject({ id: 'noel', year: 2026, daysLeft: 23 });
+    expect(home.event?.missions.map((m) => m.id)).toEqual([
+      'recette-de-saison',
+      'seance-mobilite',
+      'partage-courses',
+    ]);
+    expect(home.seasonal).toEqual({ decor: true, hat: true });
+    withSeeds(env, 500);
+    const bought = await env.uc.buyHomeItem('sapin-noel');
+    expect(bought.status).toBe('ok');
+    for (const id of ['seance-mobilite', 'partage-courses'] as const) {
+      expect((await env.uc.declareMission(id)).status).toBe('ok');
+    }
+    const first = must((await meals(env))[0]);
+    await env.uc.rateMeal({ ...first, verdict: 'up' });
+    const after = await env.uc.getHome();
+    expect(after.event?.missions.every((m) => m.done)).toBe(true);
+    expect(after.event?.badgeOn).toBe('2026-12-09');
+    expect(after.badges).toMatchObject([{ title: 'Noël 2026', on: '2026-12-09' }]);
+    // En janvier : l'objet reste à toi, le badge aussi.
+    env.ports.clock.set('2027-01-05T10:00:00.000Z');
+    const january = await env.uc.getHome();
+    expect(january.event).toBeUndefined();
+    expect(status(january, 'sapin-noel')).toBe('owned');
+    expect(january.badges).toHaveLength(1);
+  });
+
+  it('décor et bonnet se désactivent', async () => {
+    const env = await setup('2026-12-02T10:00:00.000Z');
+    const off = await env.uc.setSeasonalDecor({ decor: false });
+    expect(off.seasonal).toEqual({ decor: false, hat: true });
+    expect(env.ports.state.home.seasonal).toEqual({ decor: false, hat: true });
+  });
+
+  it('la chambre s’ouvre meublée de son lit au niveau 6', async () => {
+    const env = await setup();
+    env.ports.state.home = { ...env.ports.state.home, xp: 400 };
+    const home = await env.uc.getHome();
+    expect(home.rooms.find((r) => r.id === 'chambre')).toMatchObject({
+      unlocked: true,
+      layout: { 'sol-gauche': 'lit-douillet' },
+    });
   });
 });

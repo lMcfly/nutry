@@ -166,6 +166,14 @@ export function MissionsSheet({
               : 'Toutes les pièces sont ouvertes. Chaque niveau offre encore un cadeau.'}
           </p>
         </section>
+        {home.event && (
+          <section aria-labelledby="missions-evenement">
+            <h3 id="missions-evenement" className={styles.heading}>
+              {home.event.emoji} Édition {home.event.label}
+            </h3>
+            <MissionList missions={home.event.missions} onDeclare={declare} />
+          </section>
+        )}
         <section aria-labelledby="missions-jour">
           <h3 id="missions-jour" className={styles.heading}>
             Aujourd’hui
@@ -190,6 +198,7 @@ export function MissionsSheet({
             ))}
             <li>Une mission du jour : 5 graines ; de la semaine : 15 graines</li>
             <li>Un succès : 10 graines</li>
+            <li>Une mission de saison : 10 graines ; le badge de l’édition : 15 graines</li>
           </ul>
         </details>
       </div>
@@ -208,16 +217,48 @@ export function TrophiesSheet({
   readonly onClose: () => void;
 }) {
   const earned = home.achievements.filter((a) => a.on !== undefined).length;
+  const event = home.event;
+  const pendingBadge =
+    event && !home.badges.some((b) => b.event === event.id && b.year === event.year)
+      ? event
+      : undefined;
   return (
     <Sheet
       open={open}
       variant="full"
       title="Succès"
-      description={`${earned} sur ${home.achievements.length}`}
+      description={`${earned} sur ${home.achievements.length}${
+        home.badges.length > 0 ? ` · ${plural(home.badges.length, 'badge')} de saison` : ''
+      }`}
       onClose={onClose}
     >
       <ScrollArea label="Vitrine des succès" className={styles.showcaseArea}>
         <ul className={styles.showcase}>
+          {home.badges.map((b) => (
+            <li
+              key={`${b.event}${b.year}`}
+              className={styles.trophy}
+              data-earned="oui"
+              data-badge="saison"
+            >
+              <span className={styles.trophyStand} aria-hidden="true">
+                <span className={styles.trophyEmoji}>{b.emoji}</span>
+              </span>
+              <span className={styles.trophyTitle}>{b.title}</span>
+              <span className={styles.trophyMeta}>Obtenu le {formatDateFull(b.on)}</span>
+            </li>
+          ))}
+          {pendingBadge && (
+            <li className={styles.trophy} data-earned="non" data-badge="saison">
+              <span className={styles.trophyStand} aria-hidden="true">
+                <span className={styles.trophyEmoji}>{pendingBadge.emoji}</span>
+              </span>
+              <span className={styles.trophyTitle}>
+                {pendingBadge.label} {pendingBadge.year}
+              </span>
+              <span className={styles.trophyMeta}>Accomplir les missions de saison</span>
+            </li>
+          )}
           {home.achievements.map((a) => (
             <li key={a.id} className={styles.trophy} data-earned={a.on ? 'oui' : 'non'}>
               <span className={styles.trophyStand} aria-hidden="true">

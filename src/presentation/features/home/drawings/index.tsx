@@ -6,6 +6,7 @@ import type { Box } from '../geometry';
 import { FLOOR_DRAWINGS } from './floor';
 import { SceneDefs } from './kit';
 import { P } from './palette';
+import { SEASONAL_DRAWINGS } from './seasonal';
 import { SMALL_DRAWINGS } from './small';
 import {
   DEFAULT_WINDOW,
@@ -122,6 +123,7 @@ export const ITEM_DRAWINGS: Readonly<Record<HomeItemId, Drawing>> = Object.fromE
     const drawing =
       FLOOR_DRAWINGS[id] ??
       SMALL_DRAWINGS[id] ??
+      SEASONAL_DRAWINGS[id] ??
       RUG_DRAWINGS[id] ??
       wallpaperSwatch(id) ??
       floorSwatch(id) ??

@@ -87,6 +87,8 @@ export { PHOTO_CREDITS_TEXTS } from './catalog';
 export type { CompanionView, CustomizeResult } from './companion';
 export type {
   AchievementView,
+  BadgeView,
+  EventView,
   HomeActionResult,
   HomeFixtures,
   HomeNewsView,

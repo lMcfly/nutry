@@ -74,6 +74,10 @@
   animation: perch 3.5s ease-in-out infinite;
 }
 
+.room :global(.home-steam) {
+  animation: steam 2.6s ease-in-out infinite;
+}
+
 .room :global(.home-snow) {
   animation: snow 6s linear infinite;
 }
@@ -143,6 +147,7 @@
   .room :global(.home-fish),
   .room :global(.home-bird),
   .room :global(.home-snow),
+  .room :global(.home-steam),
   .room :global(.home-star),
   .beam {
     animation: none;

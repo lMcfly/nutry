@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { useId } from 'react';
 import { COMPANION_ACCESSORIES, COMPANION_COLORS, COMPANION_EYES } from '@domain/companion';
 import type { AccessoryId, CompanionLook, CompanionMood, EyeId } from '@domain/companion';
@@ -13,6 +14,11 @@ interface NutryProps {
   readonly size?: NutrySize;
   /** Regard : un peu à gauche (-1) ou à droite (1) — Nutry jette un œil aux objets. */
   readonly gaze?: -1 | 0 | 1;
+  /**
+   * Couvre-chef de saison dessiné à la place de l'accessoire de tête (repère 120 × 134), par
+   * exemple le bonnet de Noël de Chez Nutry. Il suit le flottement de Nutry.
+   */
+  readonly headwear?: ReactNode;
   readonly className?: string | undefined;
 }
 
@@ -144,7 +150,14 @@ function Mouth({ mood }: { mood: CompanionMood }) {
  * (humeur). SVG pur, animé par CSS (flottement, clignement, rebond) ; les animations sont
  * coupées par `prefers-reduced-motion`.
  */
-export function Nutry({ look, mood = 'content', size = 'm', gaze = 0, className }: NutryProps) {
+export function Nutry({
+  look,
+  mood = 'content',
+  size = 'm',
+  gaze = 0,
+  headwear,
+  className,
+}: NutryProps) {
   const uid = useId().replace(/[^a-zA-Z0-9]/g, '');
   const bodyId = `nutry-body-${uid}`;
   const shineId = `nutry-shine-${uid}`;
@@ -243,7 +256,7 @@ export function Nutry({ look, mood = 'content', size = 'm', gaze = 0, className 
 
         {layer(accessories.cou)}
         {layer(accessories.visage)}
-        {layer(accessories.tete)}
+        {headwear ?? layer(accessories.tete)}
 
         {asleep && (
           <g className={styles.zzz} fontWeight="800" fontFamily="system-ui, sans-serif">

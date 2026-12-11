@@ -298,6 +298,7 @@ export const UNLOCK_PHRASES: Readonly<Record<string, string>> = {
   'lunettes-de-soleil': 'les lunettes de soleil',
   'noeud-papillon': 'le nœud papillon',
   'pull-tricot': 'le pull tricoté',
+  'pull-de-noel': 'le pull de Noël',
   aurore: 'la teinte Aurore',
   cosmos: 'la teinte Cosmos',
   'arc-en-ciel': 'la teinte Arc-en-ciel',

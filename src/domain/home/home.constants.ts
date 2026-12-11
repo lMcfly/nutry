@@ -1,6 +1,7 @@
 import type {
   AchievementId,
   DailyMissionId,
+  EventMissionId,
   HomeItemId,
   HomeState,
   MissionDef,
@@ -24,6 +25,9 @@ export const SEED_RULES: Readonly<Record<SeedSource, { seeds: number; perDay: nu
 
 /** Graines d'un succès. */
 export const ACHIEVEMENT_SEEDS = 10;
+
+/** Graines du badge d'une édition d'événement (« Noël 2026 »). */
+export const EVENT_BADGE_SEEDS = 15;
 
 /** Plafond absolu du solde et de l'XP (garde-fou de l'import). */
 export const HOME_MAX_VALUE = 10_000_000;
@@ -240,6 +244,43 @@ export const WEEKLY_MISSIONS: readonly (MissionDef & { id: WeeklyMissionId })[] 
   },
 ];
 
+/**
+ * Missions d'événement (ADR 0016, section 13) : saines, jamais culpabilisantes, valables toute
+ * la durée de l'édition. Les gestes de l'app comptent d'eux-mêmes ; les autres sont déclarées.
+ */
+export const EVENT_MISSIONS: readonly (MissionDef & { id: EventMissionId })[] = [
+  {
+    id: 'recette-de-saison',
+    scope: 'evenement',
+    title: 'Teste une recette de saison',
+    emoji: '🍲',
+    progress: geste({ kind: 'geste', gesture: 'repas' }),
+    target: 1,
+    seeds: 10,
+    xp: 20,
+  },
+  {
+    id: 'seance-mobilite',
+    scope: 'evenement',
+    title: 'Fais une séance de mobilité',
+    emoji: '🤸',
+    progress: { kind: 'declaree' },
+    target: 1,
+    seeds: 10,
+    xp: 20,
+  },
+  {
+    id: 'partage-courses',
+    scope: 'evenement',
+    title: 'Partage ta liste de courses',
+    emoji: '🧺',
+    progress: { kind: 'declaree' },
+    target: 1,
+    seeds: 10,
+    xp: 20,
+  },
+];
+
 /** Succès : titre, emoji et condition en clair (ADR 0016, section 6). */
 export const ACHIEVEMENTS: readonly {
   readonly id: AchievementId;
@@ -288,7 +329,7 @@ export const ACHIEVEMENTS: readonly {
     id: 'toutes-les-pieces',
     title: 'Toutes les pièces',
     emoji: '🗝️',
-    condition: 'Ouvrir la salle de sport',
+    condition: 'Ouvrir la salle de bain, la dernière pièce',
   },
 ];
 
@@ -321,6 +362,7 @@ export const HOME_TEXTS = {
     emplacement: 'Il n’y a pas cet emplacement ici.',
     'non-possede': 'Cet objet n’est pas encore à toi.',
     incompatible: 'Cet objet ne va pas à cet endroit.',
+    'hors-saison': 'Celui-ci reviendra avec sa saison, rien ne presse.',
   },
   missionUnknown: 'Cette mission n’est pas au programme aujourd’hui.',
   howToEarn: 'Les graines se gagnent avec tes bons gestes, sans jamais se perdre.',
@@ -332,4 +374,6 @@ export const ROOM_UNLOCK_TEXT: Readonly<Record<RoomId, string>> = {
   cuisine: 'la cuisine',
   balcon: 'le balcon',
   'salle-de-sport': 'la salle de sport',
+  chambre: 'la chambre',
+  'salle-de-bain': 'la salle de bain',
 };
